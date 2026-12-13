@@ -1,0 +1,206 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: fritzbox
+name: FRITZ!Box
+description: Reads and, where you allow it, changes an AVM FRITZ!Box in the home network through TR-064, never through MyFRITZ! or another cloud (internet line, Wi-Fi, devices of the home network, mesh, port forwardings, DECT, smart home, calls, voice messages, event log, updates, every other action of TR-064).
+de:
+  name: FRITZ!Box
+  description: Liest und ändert, wo du es erlaubst, eine AVM FRITZ!Box im Heimnetz über TR-064, nie über MyFRITZ! oder eine andere Cloud (Internetleitung, WLAN, Geräte im Heimnetz, Mesh, Portfreigaben, DECT, Smart Home, Anrufe, Anrufbeantworter, Ereignisse, Updates und jede weitere Aktion von TR-064).
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories:
+  - network
+  - smart_home
+icon: package
+dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
+code:
+  module: code/fritzbox.wasm
+  instances: many
+  addresses:
+    - address
+  settings:
+    - key: address
+      name: Address of the FRITZ!Box
+      type: address
+      required: true
+      example: https://192.168.178.1:49443
+      help: The address of TR-064 with its port, HTTPS on 49443 (or HTTP on 49000), the IP address or fritz.box. In the FRITZ!Box, "Allow access for applications" must be on (Home Network, Network, Network Settings). Over HTTPS the box shows a self-signed certificate; trust it below once the address is saved.
+      de:
+        name: Adresse der FRITZ!Box
+        help: Die Adresse von TR-064 mit Port, HTTPS auf 49443 (oder HTTP auf 49000), die IP-Adresse oder fritz.box. In der FRITZ!Box muss „Zugriff für Anwendungen zulassen“ an sein (Heimnetz, Netzwerk, Netzwerkeinstellungen). Über HTTPS zeigt die Box ein selbst signiertes Zertifikat; vertrau ihm unten, sobald die Adresse gespeichert ist.
+    - key: user
+      name: User name
+      type: text
+      maxLength: 120
+      help: A FRITZ!Box user of its own for CustosHome (System, FRITZ!Box Users), with the right "FRITZ!Box settings"; for calls and the answering machine also "Voice messages, fax messages, FRITZ!App Fon and call list", for smart home "Smart Home". Empty only when the box signs in with its password alone.
+      de:
+        name: Benutzername
+        help: Ein eigener FRITZ!Box-Benutzer für CustosHome (System, FRITZ!Box-Benutzer) mit dem Recht „FRITZ!Box Einstellungen“; für Anrufe und Anrufbeantworter auch „Sprachnachrichten, Faxnachrichten, FRITZ!App Fon und Anrufliste“, für Smart Home „Smart Home“. Nur leer, wenn die Box allein mit ihrem Kennwort anmeldet.
+    - key: password
+      name: Password
+      type: secret
+      required: true
+      help: The password of that user.
+      de:
+        name: Kennwort
+        help: Das Kennwort dieses Benutzers.
+  tools:
+    - name: overview
+      title: FRITZ!Box overview
+      de:
+        title: FRITZ!Box-Überblick
+      description: "Shows the model, FRITZ!OS and whether an update is due, the internet line (connected since, type, public IPv4 and IPv6, line speed), every Wi-Fi network (on or off, channel, devices), how many devices of the home network are online (LAN, Wi-Fi, guests, without internet) and the DECT handsets. More: fritzbox.devices.list and fritzbox.box.read."
+      kind: read
+      input:
+        type: object
+        properties: {}
+        additionalProperties: false
+    - name: devices.list
+      title: Devices of the home network
+      de:
+        title: Geräte im Heimnetz
+      description: "Lists the devices the FRITZ!Box knows, online ones first, with name, IP, MAC address, LAN port or Wi-Fi, speed, guest, VPN and whether their internet is blocked. Offline ones only with all. With device: everything about that one device, and for Wi-Fi its signal and rates."
+      kind: read
+      input:
+        type: object
+        properties:
+          query:
+            type: string
+            maxLength: 80
+            description: Part of the name, IP, MAC address or model.
+          all:
+            type: boolean
+            description: "true: also devices that are offline now."
+          device:
+            type: string
+            maxLength: 80
+            description: Name, IP or MAC address of one device, for its details.
+        additionalProperties: false
+    - name: box.read
+      title: Read the FRITZ!Box
+      de:
+        title: FRITZ!Box lesen
+      description: "Reads one area: system (model, FRITZ!OS, time, rights of the package's user), internet (line, DSL values, traffic, IPv6, DNS, DynDNS), wlan (every Wi-Fi network in detail), lan (DHCP, network), mesh (repeaters and their links), ports (port forwardings), dect (handsets), smarthome (switches, power, temperature, radiator controls; query narrows), phone (numbers, telephones, call forwarding), calls (call list; days, kind missed, incoming, outgoing or rejected, query, limit), answering_machine (messages), log (event log; query, limit), firmware (updates of the box, the mesh and the handsets). Or the whole TR-064: find searches every action of this box by words (service narrows, details adds the answers), service with soap_action calls one reading action (Get…) with arguments. Secrets such as Wi-Fi keys and passwords are never shown."
+      kind: read
+      input:
+        type: object
+        properties:
+          area:
+            type: string
+            enum:
+              - system
+              - internet
+              - wlan
+              - lan
+              - mesh
+              - ports
+              - dect
+              - smarthome
+              - phone
+              - calls
+              - answering_machine
+              - log
+              - firmware
+          query:
+            type: string
+            maxLength: 80
+            description: "calls, smarthome, log: only entries with these words (a number, name, device)."
+          kind:
+            type: string
+            enum:
+              - all
+              - missed
+              - incoming
+              - outgoing
+              - rejected
+            description: "calls: which calls; all unless given."
+          days:
+            type: integer
+            minimum: 1
+            maximum: 365
+            description: "calls: how many days back, 7 unless given."
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 500
+            description: "calls, answering_machine, log, find: at most this many entries."
+          find:
+            type: string
+            maxLength: 120
+            description: Words that must all appear in the service, action or argument names, in English as in TR-064, for example 'wlan enable' or 'call list'.
+          details:
+            type: boolean
+            description: "With find: also the answers (out arguments) of every action."
+          service:
+            type: string
+            maxLength: 80
+            description: A service as find names it, for example WLANConfiguration1 or X_AVM-DE_Homeauto1.
+          soap_action:
+            type: string
+            maxLength: 80
+            description: "With service: a reading action, for example GetInfo or X_AVM-DE_GetWLANExtInfo."
+          arguments:
+            type: object
+            description: 'With soap_action: its in arguments as names and values, for example {"NewIndex": 0}.'
+        additionalProperties: false
+    - name: box.change
+      title: Change the FRITZ!Box
+      de:
+        title: FRITZ!Box ändern
+      description: "Changes something on the FRITZ!Box; you see first what would happen. action: wlan_on / wlan_off (wlan: its name, guest or number 1 to 4; a name switches every band with it), device_wake (device: Wake on LAN), device_rename (device, name), internet_block / internet_allow (device: its internet only, the home network stays), switch_on / switch_off / switch_toggle (switch: a smart home outlet by name or AIN), reconnect (the internet connects anew, usually with a new public IP), reboot (the box restarts, two to three minutes without internet), call (service, soap_action, arguments: any other action of TR-064, as fritzbox.box.read with find names it). A factory reset is never done. Secrets read before are shown as (hidden); never send that text back."
+      kind: write
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum:
+              - wlan_on
+              - wlan_off
+              - device_wake
+              - device_rename
+              - internet_block
+              - internet_allow
+              - switch_on
+              - switch_off
+              - switch_toggle
+              - reconnect
+              - reboot
+              - call
+          wlan:
+            type: string
+            maxLength: 80
+            description: Name (SSID) of the Wi-Fi network, guest, or its number 1 to 4.
+          device:
+            type: string
+            maxLength: 80
+            description: Name, IP or MAC address of a device of the home network.
+          name:
+            type: string
+            minLength: 1
+            maxLength: 63
+            description: "device_rename: the new name."
+          switch:
+            type: string
+            maxLength: 80
+            description: Name or AIN of a smart home switch (FRITZ!DECT outlet).
+          service:
+            type: string
+            maxLength: 80
+            description: "call: the service, for example WLANConfiguration3."
+          soap_action:
+            type: string
+            maxLength: 80
+            description: "call: the action, for example SetEnable."
+          arguments:
+            type: object
+            description: 'call: its in arguments as names and values, for example {"NewEnable": 1}.'
+        required:
+          - action
+        additionalProperties: false

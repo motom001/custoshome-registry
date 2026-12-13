@@ -44,6 +44,16 @@ packages:
     note: own app; its tools come live from the MCP server of DomusVox, nothing fixed to watch
     watch: []
 
+  fritzbox:
+    docs: https://avm.de/service/schnittstellen/
+    note: AVM publishes the TR-064 descriptions as PDF without a feed; every FRITZ!Box describes its own actions (/tr64desc.xml)
+    watch:
+      - name: fritzconnection (community library of TR-064)
+        kind: release
+        repo: kbr/fritzconnection
+        compare: minor
+        known: "1.15"
+
   google_cast:
     docs: https://developers.google.com/cast
     watch:
