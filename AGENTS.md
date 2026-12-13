@@ -8,4 +8,4 @@ The rules of the family hold here: [basis-app/AGENTS.md](https://github.com/moto
 
 - What more than one app needs goes into `basis-app` as a package, not here.
 - Personas, labels and milestones follow once the first issues are written.
-- A package with a new content kind goes out only after the CustosHome image that knows the kind is published (`ghcr.io/motom001/custoshome:next`). Add the kind to `registry.yaml` in that order: CustosHome first, then the registry. `npm run check` enforces it (`scripts/published-kinds.mjs`).
+- A package that needs something new of CustosHome (a content kind, a host function such as `net_header`) goes out only after the CustosHome image that offers it is published (`ghcr.io/motom001/custoshome:next`). The order: CustosHome first (with the newer `@basis-app/packages`, or the kind in `registry.yaml`), then the registry. `npm run check` enforces it (`scripts/published-app.mjs`).

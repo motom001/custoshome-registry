@@ -12,17 +12,17 @@ CustosHome mountet den Docker-Socket und reicht diesem Paket nur eine feste List
 
 ## Werkzeuge
 
-| Werkzeug                    | Was es beantwortet                                                                                  |
-| --------------------------- | --------------------------------------------------------------------------------------------------- |
-| `docker.containers.list`    | laufende Container (alle mit `all: true`) mit Zustand, Laufzeit und Image                           |
-| `docker.containers.inspect` | Zustand, Health, Start, Exit-Code, Neustarts eines Containers; keine Umgebungsvariablen oder Labels |
-| `docker.containers.logs`    | die letzten Zeilen des Logs eines Containers (Standard 100, höchstens 500)                          |
-| `docker.containers.stats`   | Speicher aller laufenden Container; für einen Container auch CPU, Netzwerkverkehr, Prozesse         |
-| `docker.projects.list`      | Compose-Stacks mit ihren Diensten und welcher Stack nicht vollständig ist                           |
-| `docker.volumes.list`       | Volumes, ihr Treiber und die Container, die sie nutzen                                              |
-| `docker.networks.list`      | Netzwerke mit Treiber, Subnetz und ihren laufenden Containern                                       |
-| `docker.images.list`        | Images mit Tag, Größe und Datum                                                                     |
-| `docker.system.info`        | Docker-Version, Container laufend/pausiert/gestoppt, Images, CPUs, Speicher                         |
-| `docker.discovery.findings` | laufende Container mit Image und veröffentlichten Ports, für die Seite „Gefunden“ von CustosHome    |
+| Werkzeug                    | Was es beantwortet                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker.containers.list`    | laufende Container (alle mit `all: true`) mit Zustand, Laufzeit und Image                                                                           |
+| `docker.containers.inspect` | Zustand, Health, Start, Exit-Code, Neustarts, Netzwerkmodus, Adressen und Ports eines Containers; keine Umgebungsvariablen oder Labels              |
+| `docker.containers.logs`    | die letzten Zeilen des Logs eines Containers (Standard 100, höchstens 500)                                                                          |
+| `docker.containers.stats`   | Speicher aller laufenden Container; für einen Container auch CPU, Netzwerkverkehr, Prozesse                                                         |
+| `docker.projects.list`      | Compose-Stacks mit ihren Diensten und welcher Stack nicht vollständig ist                                                                           |
+| `docker.volumes.list`       | Volumes, ihr Treiber und die Container, die sie nutzen                                                                                              |
+| `docker.networks.list`      | Netzwerke mit Treiber, Subnetz und ihren laufenden Containern                                                                                       |
+| `docker.images.list`        | Images mit Tag, Größe und Datum                                                                                                                     |
+| `docker.system.info`        | Docker-Version, Container laufend/pausiert/gestoppt, Images, CPUs, Speicher                                                                         |
+| `docker.discovery.findings` | laufende Container mit Image, Ports, Adressen in den Docker-Netzen und Namen, die wie eine Domain aussehen, für die Seite „Gefunden“ von CustosHome |
 
 Logs können alles enthalten, was die Container schreiben. Wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.

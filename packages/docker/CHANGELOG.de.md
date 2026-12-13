@@ -1,8 +1,13 @@
 # Änderungen
 
-## 0.3.1
+## 0.4.1
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
+
+## 0.4.0
+
+- `discovery.findings` nennt je Container auch Zustand, Netzwerkmodus, Adressen in Docker-Netzen, nicht veröffentlichte Ports und Namen, die wie eine Domain aussehen (Containername, `VIRTUAL_HOST`, Traefik-`Host`), damit CustosHome eine Adresse findet, die wirklich antwortet, statt `127.0.0.1`.
+- `containers.inspect` zeigt den Netzwerkmodus, die Adresse in jedem Netz und die Port-Zuordnung mit Protokoll.
 
 ## 0.3.0
 
