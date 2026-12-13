@@ -17,6 +17,7 @@ icon: package
 dependencies: {}
 code:
   module: code/docker.wasm
+  instances: many
   addresses: [proxy]
   settings:
     - key: proxy

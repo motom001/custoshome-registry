@@ -17,6 +17,7 @@ icon: package
 dependencies: {}
 code:
   module: code/reolink.wasm
+  instances: many
   addresses: [address]
   settings:
     - key: address
