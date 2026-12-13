@@ -13,7 +13,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * The docker package in the real runner of @basis-app/packages, against a made-up socket proxy. Made-up data only.
+ * The docker package in the real runner of @basis-app/packages, against a made-up Docker API. Made-up data only.
  * Needs the module: run code/build.sh first (CI does).
  */
 const dir = fileURLToPath(new URL("..", import.meta.url));

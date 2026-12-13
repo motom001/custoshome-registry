@@ -2,11 +2,11 @@
 schema: 1
 id: docker
 name: Docker
-description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through a read-only socket proxy. Changes nothing.
+description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through the reading list of CustosHome. Changes nothing.
 de:
   name: Docker
-  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über einen lesenden Socket-Proxy. Ändert nichts.
-version: 0.2.0
+  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Ändert nichts.
+version: 0.2.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -20,14 +20,14 @@ code:
   addresses: [proxy]
   settings:
     - key: proxy
-      name: Socket proxy
+      name: Docker address
       type: address
-      required: true
-      example: http://docker-proxy:2375
-      help: Address of the read-only Docker socket proxy, never the socket itself.
+      required: false
+      example: http://192.168.1.30:2375
+      help: Leave empty when the Docker socket is mounted into CustosHome. Only for Docker on another host its read-only address.
       de:
-        name: Socket-Proxy
-        help: Adresse des lesenden Docker-Socket-Proxys, nie der Socket selbst.
+        name: Docker-Adresse
+        help: Leer lassen, wenn der Docker-Socket in CustosHome gemountet ist. Nur für Docker auf einem anderen Host dessen lesende Adresse.
   tools:
     - name: containers.list
       title: List containers

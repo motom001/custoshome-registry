@@ -4,7 +4,7 @@
  * read-only socket proxy. Changes nothing; every tool is kind "read".
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
- *   {"action":"tool","tool":"containers.list","input":{...},"preview":false,"settings":{"proxy":"http://…:2375"}}
+ *   {"action":"tool","tool":"containers.list","input":{...},"preview":false,"settings":{"proxy":"http://127.0.0.1:2375"}}
  * and gets plain text through `result`.
  */
 #include <stdarg.h>
@@ -495,9 +495,9 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (strcmp(json_str(call, "action", ""), "tool") != 0) return fail("Unknown action.");
   proxy = json_str(json_get(call, "settings"), "proxy", NULL);
   if (!proxy || (strncmp(proxy, "http://", 7) && strncmp(proxy, "https://", 8)))
-    return fail("The address of the socket proxy is missing in the settings.");
+    return fail("Docker is not reachable: mount the Docker socket into CustosHome, or enter the address of Docker on another host.");
   for (const char *p = proxy; *p; p++)
-    if (*p == '"' || *p == '\\' || *p < 0x20) return fail("The address of the socket proxy is not valid.");
+    if (*p == '"' || *p == '\\' || *p < 0x20) return fail("The Docker address is not valid.");
   size_t n = strlen(proxy);
   if (n && proxy[n - 1] == '/') ((char *)proxy)[n - 1] = 0;
 
