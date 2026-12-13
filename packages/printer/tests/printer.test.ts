@@ -100,7 +100,8 @@ interface Request {
 
 function decode(b: Buffer): Request {
   const op = b.readUInt16BE(2);
-  const attrs: Record<string, string[]> = {};
+  // A Map, not an object: names come off the wire, and one such as __proto__ must stay a plain name.
+  const attrs = new Map<string, string[]>();
   let i = 8;
   let last = "";
   while (i < b.length) {
@@ -115,9 +116,9 @@ function decode(b: Buffer): Request {
     i += 2 + vl;
     if (name) last = name;
     const value = tag === T.int || tag === T.enum ? String(v.readInt32BE()) : v.toString();
-    (attrs[last] ??= []).push(value);
+    attrs.set(last, [...(attrs.get(last) ?? []), value]);
   }
-  return { op, attrs };
+  return { op, attrs: Object.fromEntries(attrs) };
 }
 
 // ---- The made-up printers ----
