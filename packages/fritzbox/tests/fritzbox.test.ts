@@ -28,6 +28,9 @@ const SID = "made0up0session0";
 const WIFI_KEY = "made-up-wifi-key";
 const PPP_USER = "made-up-provider-user";
 
+// HTTP digest authentication is MD5 by protocol (RFC 7616, as the FRITZ!Box asks for it). Like a real server, the
+// made-up box keeps only HA1 = MD5(user:realm:password) of its one user, for USER and PASSWORD below.
+const HA1 = "6baecd9f019ff7dc08a552d0a0c8799d";
 const md5 = (s: string) => createHash("md5").update(s).digest("hex");
 
 /** The services of the made-up box: id, type name, control path. */
@@ -261,114 +264,123 @@ const wlanOn: Record<string, number> = {
   WLANConfiguration2: 1,
   WLANConfiguration3: 0,
 };
-const ACTIONS: Record<string, (a: Record<string, string>) => Answer> = {
-  "DeviceInfo1#GetInfo": () => ({
-    NewManufacturerName: "AVM",
-    NewModelName: "FRITZ!Box 7590 AX",
-    NewSoftwareVersion: "226.08.02",
-    NewUpTime: 3 * 86400 + 7200,
-  }),
-  "DeviceInfo1#GetDeviceLog": () => ({
-    NewDeviceLog:
-      "13.12.26 18:00:01 Internet connection established.\n13.12.26 17:59:40 Wi-Fi device signed off.\n13.12.26 07:00:00 Time synchronised.",
-  }),
-  "UserInterface1#GetInfo": () => ({ NewUpgradeAvailable: 1, "NewX_AVM-DE_Version": "226.08.03" }),
-  "LANConfigSecurity1#X_AVM-DE_GetUserList": () => ({
-    "NewX_AVM-DE_UserList": `&lt;List&gt;&lt;Username last="0"&gt;other&lt;/Username&gt;&lt;Username last="1"&gt;${USER}&lt;/Username&gt;&lt;/List&gt;`,
-  }),
-  "Layer3Forwarding1#GetDefaultConnectionService": () => ({
-    NewDefaultConnectionService: "1.WANPPPConnection.1",
-  }),
-  "WANCommonInterfaceConfig1#GetCommonLinkProperties": () => ({
-    NewWANAccessType: "DSL",
-    NewLayer1UpstreamMaxBitRate: 40_000_000,
-    NewLayer1DownstreamMaxBitRate: 250_000_000,
-    NewPhysicalLinkStatus: "Up",
-  }),
-  "WANPPPConnection1#GetInfo": () => ({
-    NewEnable: 1,
-    NewConnectionStatus: "Connected",
-    NewUptime: 7260,
-    NewExternalIPAddress: "203.0.113.7",
-    NewUserName: PPP_USER,
-  }),
-  "WANIPConnection1#X_AVM-DE_GetExternalIPv6Address": () => ({
-    NewExternalIPv6Address: "2001:db8::7",
-  }),
-  "WANPPPConnection1#GetPortMappingNumberOfEntries": () => ({ NewPortMappingNumberOfEntries: 1 }),
-  "WANPPPConnection1#GetGenericPortMappingEntry": () => ({
-    NewRemoteHost: "0.0.0.0",
-    NewExternalPort: 8443,
-    NewProtocol: "TCP",
-    NewInternalPort: 443,
-    NewInternalClient: "192.168.178.30",
-    NewEnabled: 1,
-    NewPortMappingDescription: "NAS",
-  }),
-  "WANPPPConnection1#ForceTermination": () => ({}),
-  "Hosts1#X_AVM-DE_GetHostListPath": () => ({
-    "NewX_AVM-DE_HostListPath": `/devicehostlist.lua?sid=${SID}`,
-  }),
-  "Hosts1#X_AVM-DE_GetMeshListPath": () => ({
-    "NewX_AVM-DE_MeshListPath": `/meshlist.lua?sid=${SID}`,
-  }),
-  "Hosts1#X_AVM-DE_WakeOnLANByMACAddress": () => ({}),
-  "Hosts1#X_AVM-DE_SetHostNameByMACAddress": () => ({}),
-  "X_AVM-DE_HostFilter1#GetWANAccessByIP": (a) => ({
-    NewDisallow: a.NewIPv4Address === "192.168.179.5" ? 1 : 0,
-    NewWANAccess: a.NewIPv4Address === "192.168.179.5" ? "denied" : "granted",
-  }),
-  "X_AVM-DE_HostFilter1#DisallowWANAccessByIP": () => ({}),
-  "X_AVM-DE_Homeauto1#GetGenericDeviceInfos": (a) =>
-    SMART[Number(a.NewIndex)] ?? { fault: 713, why: "SpecifiedArrayIndexInvalid" },
-  "X_AVM-DE_Homeauto1#SetSwitch": () => ({}),
-  "X_AVM-DE_OnTel1#GetCallList": () => ({
-    NewCallListURL: `https://fritz.box:49443/calllist.lua?sid=${SID}`,
-  }),
-  "X_AVM-DE_TAM1#GetList": () => ({
-    NewTAMList:
-      "&lt;List&gt;&lt;Item&gt;&lt;Index&gt;0&lt;/Index&gt;&lt;Display&gt;1&lt;/Display&gt;&lt;Enable&gt;1&lt;/Enable&gt;&lt;Name&gt;Answering machine&lt;/Name&gt;&lt;/Item&gt;&lt;/List&gt;",
-  }),
-  "X_AVM-DE_TAM1#GetMessageList": () => ({ NewURL: `/tamcalllist.lua?sid=${SID}&amp;tamindex=0` }),
-  "X_AVM-DE_Dect1#GetNumberOfDectEntries": () => ({ NewNumberOfEntries: 1 }),
-  "X_AVM-DE_Dect1#GetGenericDectEntry": () => ({
-    NewID: 1,
-    NewActive: 1,
-    NewName: "Handset kitchen",
-    NewModel: "FRITZ!Fon C6",
-    NewUpdateAvailable: 0,
-  }),
-  "DeviceConfig1#Reboot": () => ({}),
-};
+type Handler = (a: Map<string, string>) => Answer;
+const ACTIONS = new Map<string, Handler>(
+  Object.entries({
+    "DeviceInfo1#GetInfo": () => ({
+      NewManufacturerName: "AVM",
+      NewModelName: "FRITZ!Box 7590 AX",
+      NewSoftwareVersion: "226.08.02",
+      NewUpTime: 3 * 86400 + 7200,
+    }),
+    "DeviceInfo1#GetDeviceLog": () => ({
+      NewDeviceLog:
+        "13.12.26 18:00:01 Internet connection established.\n13.12.26 17:59:40 Wi-Fi device signed off.\n13.12.26 07:00:00 Time synchronised.",
+    }),
+    "UserInterface1#GetInfo": () => ({
+      NewUpgradeAvailable: 1,
+      "NewX_AVM-DE_Version": "226.08.03",
+    }),
+    "LANConfigSecurity1#X_AVM-DE_GetUserList": () => ({
+      "NewX_AVM-DE_UserList": `&lt;List&gt;&lt;Username last="0"&gt;other&lt;/Username&gt;&lt;Username last="1"&gt;${USER}&lt;/Username&gt;&lt;/List&gt;`,
+    }),
+    "Layer3Forwarding1#GetDefaultConnectionService": () => ({
+      NewDefaultConnectionService: "1.WANPPPConnection.1",
+    }),
+    "WANCommonInterfaceConfig1#GetCommonLinkProperties": () => ({
+      NewWANAccessType: "DSL",
+      NewLayer1UpstreamMaxBitRate: 40_000_000,
+      NewLayer1DownstreamMaxBitRate: 250_000_000,
+      NewPhysicalLinkStatus: "Up",
+    }),
+    "WANPPPConnection1#GetInfo": () => ({
+      NewEnable: 1,
+      NewConnectionStatus: "Connected",
+      NewUptime: 7260,
+      NewExternalIPAddress: "203.0.113.7",
+      NewUserName: PPP_USER,
+    }),
+    "WANIPConnection1#X_AVM-DE_GetExternalIPv6Address": () => ({
+      NewExternalIPv6Address: "2001:db8::7",
+    }),
+    "WANPPPConnection1#GetPortMappingNumberOfEntries": () => ({ NewPortMappingNumberOfEntries: 1 }),
+    "WANPPPConnection1#GetGenericPortMappingEntry": () => ({
+      NewRemoteHost: "0.0.0.0",
+      NewExternalPort: 8443,
+      NewProtocol: "TCP",
+      NewInternalPort: 443,
+      NewInternalClient: "192.168.178.30",
+      NewEnabled: 1,
+      NewPortMappingDescription: "NAS",
+    }),
+    "WANPPPConnection1#ForceTermination": () => ({}),
+    "Hosts1#X_AVM-DE_GetHostListPath": () => ({
+      "NewX_AVM-DE_HostListPath": `/devicehostlist.lua?sid=${SID}`,
+    }),
+    "Hosts1#X_AVM-DE_GetMeshListPath": () => ({
+      "NewX_AVM-DE_MeshListPath": `/meshlist.lua?sid=${SID}`,
+    }),
+    "Hosts1#X_AVM-DE_WakeOnLANByMACAddress": () => ({}),
+    "Hosts1#X_AVM-DE_SetHostNameByMACAddress": () => ({}),
+    "X_AVM-DE_HostFilter1#GetWANAccessByIP": (a) => ({
+      NewDisallow: a.get("NewIPv4Address") === "192.168.179.5" ? 1 : 0,
+      NewWANAccess: a.get("NewIPv4Address") === "192.168.179.5" ? "denied" : "granted",
+    }),
+    "X_AVM-DE_HostFilter1#DisallowWANAccessByIP": () => ({}),
+    "X_AVM-DE_Homeauto1#GetGenericDeviceInfos": (a) =>
+      SMART[Number(a.get("NewIndex"))] ?? { fault: 713, why: "SpecifiedArrayIndexInvalid" },
+    "X_AVM-DE_Homeauto1#SetSwitch": () => ({}),
+    "X_AVM-DE_OnTel1#GetCallList": () => ({
+      NewCallListURL: `https://fritz.box:49443/calllist.lua?sid=${SID}`,
+    }),
+    "X_AVM-DE_TAM1#GetList": () => ({
+      NewTAMList:
+        "&lt;List&gt;&lt;Item&gt;&lt;Index&gt;0&lt;/Index&gt;&lt;Display&gt;1&lt;/Display&gt;&lt;Enable&gt;1&lt;/Enable&gt;&lt;Name&gt;Answering machine&lt;/Name&gt;&lt;/Item&gt;&lt;/List&gt;",
+    }),
+    "X_AVM-DE_TAM1#GetMessageList": () => ({
+      NewURL: `/tamcalllist.lua?sid=${SID}&amp;tamindex=0`,
+    }),
+    "X_AVM-DE_Dect1#GetNumberOfDectEntries": () => ({ NewNumberOfEntries: 1 }),
+    "X_AVM-DE_Dect1#GetGenericDectEntry": () => ({
+      NewID: 1,
+      NewActive: 1,
+      NewName: "Handset kitchen",
+      NewModel: "FRITZ!Fon C6",
+      NewUpdateAvailable: 0,
+    }),
+    "DeviceConfig1#Reboot": () => ({}),
+  } satisfies Record<string, Handler>),
+);
 for (const [id, ssid, channel, clients, ap] of [
   ["WLANConfiguration1", "Home", 6, 2, "normal"],
   ["WLANConfiguration2", "Home", 36, 1, "normal"],
   ["WLANConfiguration3", "Guests", 6, 0, "guest"],
 ] as const) {
-  ACTIONS[`${id}#GetInfo`] = () => ({
+  ACTIONS.set(`${id}#GetInfo`, () => ({
     NewEnable: wlanOn[id]!,
     NewStatus: wlanOn[id] ? "Up" : "Disabled",
     NewSSID: ssid,
     NewChannel: channel,
     NewStandard: "ax",
     "NewX_AVM-DE_PreSharedKey": WIFI_KEY,
-  });
-  ACTIONS[`${id}#X_AVM-DE_GetWLANExtInfo`] = () => ({ "NewX_AVM-DE_APType": ap });
-  ACTIONS[`${id}#GetTotalAssociations`] = () => ({ NewTotalAssociations: clients });
-  ACTIONS[`${id}#GetSecurityKeys`] = () => ({ NewKeyPassphrase: WIFI_KEY, NewWEPKey0: "" });
-  ACTIONS[`${id}#SetEnable`] = (a) => {
-    wlanOn[id] = Number(a.NewEnable);
+  }));
+  ACTIONS.set(`${id}#X_AVM-DE_GetWLANExtInfo`, () => ({ "NewX_AVM-DE_APType": ap }));
+  ACTIONS.set(`${id}#GetTotalAssociations`, () => ({ NewTotalAssociations: clients }));
+  ACTIONS.set(`${id}#GetSecurityKeys`, () => ({ NewKeyPassphrase: WIFI_KEY, NewWEPKey0: "" }));
+  ACTIONS.set(`${id}#SetEnable`, (a) => {
+    wlanOn[id] = Number(a.get("NewEnable"));
     return {};
-  };
+  });
 }
-ACTIONS["WLANConfiguration2#GetSpecificAssociatedDeviceInfo"] = (a) =>
-  a.NewAssociatedDeviceMACAddress === "AA:00:00:00:00:01"
+ACTIONS.set("WLANConfiguration2#GetSpecificAssociatedDeviceInfo", (a) =>
+  a.get("NewAssociatedDeviceMACAddress") === "AA:00:00:00:00:01"
     ? {
         NewAssociatedDeviceIPAddress: "192.168.178.20",
         "NewX_AVM-DE_SignalStrength": 61,
         "NewX_AVM-DE_Speed": 866,
       }
-    : { fault: 714, why: "NoSuchEntryInArray" };
+    : { fault: 714, why: "NoSuchEntryInArray" },
+);
 
 let server: Server;
 let box: string;
@@ -383,13 +395,19 @@ const answers: string[] = [];
 /** Checks a digest Authorization header as the FRITZ!Box does. */
 function signedIn(header: string | undefined, uri: string): boolean {
   if (!header?.startsWith("Digest ")) return false;
-  const p: Record<string, string> = {};
-  for (const m of header.slice(7).matchAll(/(\w+)=(?:"([^"]*)"|([^,\s]*))/g))
-    p[m[1]!] = m[2] ?? m[3] ?? "";
-  if (p.realm !== REALM || p.nonce !== NONCE || p.uri !== uri || p.qop !== "auth") return false;
-  const ha1 = md5(`${p.username}:${REALM}:${PASSWORD}`);
-  const expected = md5(`${ha1}:${NONCE}:${p.nc}:${p.cnonce}:auth:${md5(`POST:${uri}`)}`);
-  return p.username === USER && p.response === expected;
+  // A Map, not an object, and no regex: the header comes off the wire.
+  const p = new Map<string, string>();
+  for (const part of header.slice(7).split(", ")) {
+    const eq = part.indexOf("=");
+    if (eq < 1) continue;
+    const v = part.slice(eq + 1);
+    p.set(part.slice(0, eq), v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v);
+  }
+  const g = (k: string) => p.get(k) ?? "";
+  if (g("realm") !== REALM || g("nonce") !== NONCE || g("uri") !== uri || g("qop") !== "auth")
+    return false;
+  const expected = md5(`${HA1}:${NONCE}:${g("nc")}:${g("cnonce")}:auth:${md5(`POST:${uri}`)}`);
+  return g("username") === USER && g("response") === expected;
 }
 
 const envelope = (body: string) =>
@@ -398,6 +416,26 @@ const fault = (code: number, why: string) =>
   envelope(
     `<s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:dslforum-org:control-1-0"><errorCode>${code}</errorCode><errorDescription>${why}</errorDescription></UPnPError></detail></s:Fault>`,
   );
+
+/** The arguments inside <u:Action>…</u:Action>, as a Map (names come off the wire), read without a regex. */
+function soapArgs(body: string, action: string): Map<string, string> {
+  const args = new Map<string, string>();
+  const open = body.indexOf(`<u:${action} `);
+  const start = open < 0 ? -1 : body.indexOf(">", open) + 1;
+  const end = body.indexOf(`</u:${action}>`);
+  if (start <= 0 || end < start) return args;
+  const inner = body.slice(start, end);
+  for (let i = inner.indexOf("<"); i >= 0; i = inner.indexOf("<", i + 1)) {
+    const close = inner.indexOf(">", i);
+    if (close < 0 || inner[i + 1] === "/") continue;
+    const name = inner.slice(i + 1, close);
+    const stop = inner.indexOf(`</${name}>`, close);
+    if (stop < 0) continue;
+    args.set(name, inner.slice(close + 1, stop));
+    i = stop;
+  }
+  return args;
+}
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -440,11 +478,10 @@ beforeAll(async () => {
           .end("<html>401 Unauthorized</html>");
         return;
       }
-      const args: Record<string, string> = {};
-      const inner = /<u:[^ >]+[^>]*>([\s\S]*)<\/u:/.exec(body)?.[1] ?? "";
-      for (const m of inner.matchAll(/<([\w-]+)>([^<]*)<\/\1>/g)) args[m[1]!] = m[2]!;
-      if (!/^(X_AVM-DE_)?Get/.test(action)) changes.push(`${key} ${JSON.stringify(args)}`);
-      const handler = ACTIONS[key];
+      const args = soapArgs(body, action);
+      if (!/^(X_AVM-DE_)?Get/.test(action))
+        changes.push(`${key} ${JSON.stringify(Object.fromEntries(args))}`);
+      const handler = ACTIONS.get(key);
       if (!handler) return xml(500, fault(401, "Invalid Action"));
       const a = handler(args);
       if ("fault" in a && typeof a.fault === "number")
