@@ -108,6 +108,7 @@ packages:
         kind: commits
         repo: motom001/netcup-ccp
         path: src/server
+        known: "e18857f648f9"
 
   npm:
     docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
