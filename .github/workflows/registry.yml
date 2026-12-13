@@ -23,8 +23,10 @@ jobs:
     with:
       # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip), net_ws (zigbee2mqtt), net_tls (google_cast) and net_header (ugreen) need 0.11.1-next.202612131649.
       tools: "0.11.1-next.202612131649"
-      publish: false
+      publish: true
     permissions:
       contents: read
       pages: write
       id-token: write
+    secrets:
+      signing-key: ${{ secrets.BASIS_REGISTRY_KEY }}
