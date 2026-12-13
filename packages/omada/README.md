@@ -34,6 +34,6 @@ The package talks to the Omada controller **in the home network** (software cont
 | `omada.network.change`   | change | one `action`: block or unblock, rename or reconnect a client; restart, locate or update a device; switch a Wi-Fi network on or off; change a switch port or restart its PoE                                                         |
 | `omada.api.change`       | change | any POST, PUT, PATCH or DELETE of the Open API; the preview shows what the endpoint holds now                                                                                                                                       |
 
-Change tools ask for your confirmation on every call and are logged; a new connection of an assistant starts without them. Wi-Fi passwords, VPN keys and other secrets of the network are never shown, also not by `omada.api.read`.
+Change tools ask for your confirmation on every call and are logged; a new connection of an assistant starts without them. Wi-Fi passwords, VPN keys, RADIUS secrets, the sign-in data of the provider (PPPoE) and other secrets of the network are never shown (they read `(hidden)`), also not by `omada.api.read`.
 
 Client lists show the devices of everyone in the home. Who may read them decides the rights matrix of CustosHome.

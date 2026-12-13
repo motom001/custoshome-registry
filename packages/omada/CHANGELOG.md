@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Also hides the provider's sign-in data (PPPoE, L2TP, PPTP: user names too), RADIUS passwords (`pwd`) and other credentials.
+- Paged lists of `omada.network.read` say how many entries there are, and when the controller holds more than were read.
+
 ## 0.3.0
 
 - Reaches the whole Open API of the controller with only eight tools, so an assistant asks for each just once.

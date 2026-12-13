@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.1
+
+- Verbirgt auch die Zugangsdaten des Providers (PPPoE, L2TP, PPTP: auch Benutzernamen), RADIUS-Passwörter (`pwd`) und andere Zugangsdaten.
+- Seitenweise Listen von `omada.network.read` nennen die Anzahl der Einträge und sagen, wenn der Controller mehr hält als gelesen wurde.
+
 ## 0.3.0
 
 - Erreicht die ganze Open API des Controllers mit nur acht Werkzeugen, damit ein Assistent jedes nur einmal erlauben lässt.

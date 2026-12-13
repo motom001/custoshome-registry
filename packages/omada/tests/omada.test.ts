@@ -309,6 +309,8 @@ beforeAll(async () => {
             service: "made-up-ddns",
             hostname: "home.example",
             password: "made-up-ddns-password",
+            username: "made-up-provider-user",
+            radiusPwd: "made-up-radius-secret",
             status: 1,
           },
         ]);
@@ -510,9 +512,14 @@ describe("omada package", () => {
   it("reads settings and insights, and hides secrets", async () => {
     const ddns = await run("omada.network.read", { area: "ddns" });
     expect(ddns).toContain(
-      "Site Home, Dynamic DNS:\n  - service: made-up-ddns\n    hostname: home.example",
+      "Site Home, Dynamic DNS:\n  1 entry\n  - service: made-up-ddns\n    hostname: home.example",
     );
+    expect(ddns).toContain("  1 entry\n");
     expect(ddns).toContain("password: (hidden)");
+    expect(ddns).toContain("username: (hidden)");
+    expect(ddns).toContain("radiusPwd: (hidden)");
+    expect(ddns).not.toContain("made-up-provider-user");
+    expect(ddns).not.toContain("made-up-radius-secret");
     expect(ddns).not.toContain("made-up-ddns-password");
     expect(await run("omada.network.read", { area: "wifi_summary", hours: 6 })).toBe(
       "Site Home, Wi-Fi summary (last 6 hours):\n  clientNum: 101\n  apNum: 2\n",
