@@ -482,7 +482,7 @@ beforeAll(async () => {
       if (!/^(X_AVM-DE_)?Get/.test(action))
         changes.push(`${key} ${JSON.stringify(Object.fromEntries(args))}`);
       const handler = ACTIONS.get(key);
-      if (!handler) return xml(500, fault(401, "Invalid Action"));
+      if (typeof handler !== "function") return xml(500, fault(401, "Invalid Action"));
       const a = handler(args);
       if ("fault" in a && typeof a.fault === "number")
         return xml(500, fault(a.fault, String((a as { why: string }).why)));
