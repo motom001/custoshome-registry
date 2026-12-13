@@ -577,6 +577,26 @@ static void add_reach(Text *t, const JValue *c) {
     add(t, "%s%.0f", any ? "," : "", priv);
     any = 1;
   }
+  /* A container on the host's network (or one that lists no ports) names its ports only in its own settings: the
+   * ports its image exposes, from the inspect call. Only the keys ("80/tcp"), never the environment. */
+  const char *id = json_str(c, "Id", "");
+  if (!any && valid_name(id)) {
+    char path[200];
+    snprintf(path, sizeof path, "/containers/%s/json", id);
+    int32_t status;
+    JValue *full = get_json(path, &status);
+    JValue *exposed = json_get(json_get(full, "Config"), "ExposedPorts");
+    int count = 0;
+    for (JValue *e = exposed && exposed->type == J_OBJECT ? exposed->child : NULL; e && count < 16; e = e->next) {
+      const char *k = e->key ? e->key : "";
+      const char *slash = strchr(k, '/');
+      if (!slash || strcmp(slash, "/tcp")) continue;
+      int port = atoi(k);
+      if (port <= 0 || port > 65535) continue;
+      add(t, "%s%d", count ? "," : "", port);
+      count++;
+    }
+  }
   add(t, "],\"domains\":[");
   const char *seen[8];
   int n = 0;
