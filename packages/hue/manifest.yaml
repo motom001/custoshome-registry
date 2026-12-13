@@ -1,0 +1,111 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: hue
+name: Philips Hue
+description: Reads rooms, zones, lights, sensors, scenes and automations of a Philips Hue Bridge in the home network through its local API, never through the cloud. Changes nothing.
+de:
+  name: Philips Hue
+  description: Liest Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge im Heimnetz über ihre lokale API, nie über die Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+code:
+  module: code/hue.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of the Hue Bridge
+      type: address
+      required: true
+      pattern: "^https://"
+      message: The Hue Bridge answers only over HTTPS; start the address with https://.
+      example: https://192.168.1.40
+      help: The local address of the bridge, with https. The Hue app shows its IP address under Settings, My Hue system, the bridge. Then check and trust its certificate below.
+      de:
+        name: Adresse der Hue Bridge
+        help: Die lokale Adresse der Bridge, mit https. Die Hue-App zeigt ihre IP-Adresse unter Einstellungen, Mein Hue-System, die Bridge. Danach unten ihr Zertifikat prüfen und ihm vertrauen.
+        message: Die Hue Bridge antwortet nur über HTTPS; die Adresse beginnt mit https://.
+    - key: application_key
+      name: Application key
+      type: secret
+      required: true
+      minLength: 20
+      maxLength: 100
+      help: Created once with the link button of the bridge, as the README of the package shows.
+      de:
+        name: Anwendungsschlüssel
+        help: Einmal mit dem Link-Button der Bridge erzeugt, wie es das README des Pakets zeigt.
+  tools:
+    - name: rooms.list
+      title: List rooms
+      de: { title: Räume auflisten }
+      description: Lists the rooms and zones of the Hue system, how many devices each holds and how many of its lights are on. Hue has no floors; zones often stand for them.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: devices.list
+      title: List devices
+      de: { title: Geräte auflisten }
+      description: Lists the lights, plugs, switches and sensors with room, kind and the value that says most about them (on/off, motion, open/closed, temperature …). Filter by room or zone, kind or part of the name.
+      kind: read
+      input:
+        type: object
+        properties:
+          room: { type: string, maxLength: 80, description: Name of a room or zone, or part of it. }
+          kind:
+            type: string
+            description: Kind of device, after Matter.
+            enum:
+              [
+                light,
+                dimmable_light,
+                color_light,
+                plug,
+                switch,
+                contact_sensor,
+                occupancy_sensor,
+                temperature_sensor,
+                other,
+              ]
+          query: { type: string, maxLength: 80, description: Part of the device name. }
+        additionalProperties: false
+    - name: devices.get
+      title: Show a device
+      de: { title: Gerät anzeigen }
+      description: Shows all values of one device with unit and, for sensors, when each last changed; battery, product, software and whether it is reachable.
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 120,
+              description: Id from devices.list or the name of the device.,
+            }
+        required: [device]
+        additionalProperties: false
+    - name: automations.list
+      title: List automations
+      de: { title: Automationen auflisten }
+      description: Lists the automations of the Hue app (wake up, go to sleep, timers, coming home …), what kind each is and whether it is on.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: scenes.list
+      title: List scenes
+      de: { title: Szenen auflisten }
+      description: Lists the scenes and smart scenes with their room or zone, and which are active.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: system.info
+      title: Hue Bridge overview
+      de: { title: Hue-Bridge-Überblick }
+      description: Shows the model and software of the Hue Bridge, how many devices are not reachable and how many wait for a software update.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
