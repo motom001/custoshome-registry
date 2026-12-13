@@ -1,8 +1,12 @@
 # Änderungen
 
-## 0.2.1
+## 0.2.2
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
+
+## 0.2.1
+
+- CustosHome erkennt auf seiner Seite „Gefunden“ auch das Komplett-Image `ghcr.io/motom001/dms-komplett`.
 
 ## 0.2.0
 

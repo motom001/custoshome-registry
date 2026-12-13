@@ -6,7 +6,7 @@ description: Reads rooms, devices, flows, moods and history of a Homey Pro in th
 de:
   name: Homey
   description: Liest Räume, Geräte, Flows, Stimmungen und Verläufe eines Homey Pro im Heimnetz über seine lokale API, nie über die Cloud. Ändert nichts.
-version: 0.1.1
+version: 0.2.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -15,6 +15,8 @@ app: ">=0.0.0"
 categories: [smart_home]
 icon: package
 dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
 code:
   module: code/homey.wasm
   addresses: [address]
