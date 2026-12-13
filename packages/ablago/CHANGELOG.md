@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- CustosHome also recognises the complete image `ghcr.io/motom001/dms-komplett` on its page "Found".
+
 ## 0.2.0
 
 - CustosHome recognises this package by its Docker image and suggests it on the page "Found" with the address filled in.
