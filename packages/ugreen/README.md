@@ -21,9 +21,9 @@ The sign-in works like the web interface: the NAS hands out a public key, the pa
 
 ## Tools
 
-| Tool                  | What it answers                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| `ugreen.system.info`  | model, UGOS version, system state, temperature, fans, CPU load and temperature, memory, uptime |
-| `ugreen.storage.list` | storage pools (RAID level, state, fill level), volumes, disks (model, size, state, hours, °C)  |
+| Tool                  | What it answers                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ugreen.system.info`  | model, UGOS version, system state, temperature, fans, CPU load and temperature, memory, uptime             |
+| `ugreen.storage.list` | storage pools (RAID level, state, fill level), volumes, disks (slot, model, size, state, hours, °C, SMART) |
 
-Disk temperatures come from the task manager of UGOS, not from SMART, so no sleeping disk is woken.
+States come in words (normal, warning, degraded …), as the web interface of UGOS names them; a code nobody has named yet shows as "code N". Disk temperatures come from the disk list of UGOS, not from SMART. The SMART readings (for an NVMe SSD its wear, the life left and the data written) are read only for disks that are awake: UGOS runs smartctl for them, which would wake a sleeping disk.

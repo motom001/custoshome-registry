@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.2.0
+
+- Zustände in Worten statt Codes: System, Temperatur, Lüfter, Speicherpools, Volumes und Platten („normal“, „degraded“, „warning“ …).
+- Platten nennen ihren echten Steckplatz (`sata1`, `nvme1`) statt „slot 0“ und zeigen wieder ihre Temperatur; eine schlafende Platte sagt „asleep“.
+- `ugreen.storage.list` bringt die SMART-Werte jeder wachen Platte mit: den letzten Test und bei einer NVMe-SSD Abnutzung, verbleibende Lebensdauer und geschriebene Daten in TB. Kein neues Werkzeug, der Assistent fragt also nicht neu nach einer Erlaubnis.
+
 ## 0.1.1
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
