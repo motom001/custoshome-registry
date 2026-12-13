@@ -1,0 +1,119 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: tvheadend
+name: TVHeadend
+description: Reads channels, the programme guide, recordings, tuners and who is watching from a TVHeadend server in the home network, through its own API, never through a cloud. Changes nothing.
+de:
+  name: TVHeadend
+  description: Liest Sender, Programmführer, Aufnahmen, Tuner und wer gerade schaut von einem TVHeadend-Server im Heimnetz, über seine eigene API, nie über eine Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [media]
+icon: package
+dependencies: {}
+code:
+  module: code/tvheadend.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of TVHeadend
+      type: address
+      required: true
+      example: http://192.168.1.40:9981
+      help: The local address of the web interface of TVHeadend, usually on port 9981. Inside Docker an IP address works better than a name ending in .local.
+      de:
+        name: Adresse von TVHeadend
+        help: Die lokale Adresse der Weboberfläche von TVHeadend, meist auf Port 9981. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+    - key: username
+      name: User name
+      type: text
+      required: false
+      maxLength: 80
+      help: A user of TVHeadend for CustosHome, set up as in the README of the package. Leave empty if an access entry lets the address of CustosHome in without a password.
+      de:
+        name: Benutzername
+        help: Ein Benutzer von TVHeadend für CustosHome, eingerichtet wie im README des Pakets. Leer lassen, wenn ein Zugangseintrag die Adresse von CustosHome ohne Passwort hereinlässt.
+    - key: password
+      name: Password
+      type: secret
+      required: false
+      help: The password of this user. TVHeadend must accept plain authentication (Configuration, General, Base, "Both plain and digest").
+      de:
+        name: Passwort
+        help: Das Passwort dieses Benutzers. TVHeadend muss einfache Anmeldung annehmen (Konfiguration, Allgemein, Basis, „Both plain and digest“).
+  tools:
+    - name: channels.list
+      title: List channels
+      de: { title: Sender auflisten }
+      description: Lists the channels of TVHeadend with number and whether each is on. Filter by part of the name.
+      kind: read
+      input:
+        type: object
+        properties:
+          query: { type: string, maxLength: 80, description: Part of the channel name. }
+        additionalProperties: false
+    - name: epg.now
+      title: What is on now
+      de: { title: Was läuft gerade }
+      description: Shows what runs now on every channel, or on one, from the programme guide, with start and end in UTC.
+      kind: read
+      input:
+        type: object
+        properties:
+          channel:
+            {
+              type: string,
+              maxLength: 80,
+              description: Name of a channel. All channels unless given.,
+            }
+        additionalProperties: false
+    - name: epg.search
+      title: Search the programme guide
+      de: { title: Programmführer durchsuchen }
+      description: Finds coming programmes by title, on one channel or all, with start and end in UTC. Give a title, a channel or both.
+      kind: read
+      input:
+        type: object
+        properties:
+          title: { type: string, maxLength: 120, description: Part of the title, e.g. Tatort. }
+          channel: { type: string, maxLength: 80, description: Name of a channel. }
+          limit:
+            { type: integer, minimum: 1, maximum: 100, description: How many; 20 unless given. }
+        additionalProperties: false
+    - name: recordings.list
+      title: List recordings
+      de: { title: Aufnahmen auflisten }
+      description: Lists the planned, finished or failed recordings with channel, start in UTC, state and size.
+      kind: read
+      input:
+        type: object
+        properties:
+          status:
+            {
+              type: string,
+              enum: [upcoming, finished, failed],
+              description: Which recordings; upcoming unless given.,
+            }
+        additionalProperties: false
+    - name: tuners.list
+      title: Show tuners
+      de: { title: Tuner anzeigen }
+      description: Shows each tuner (also SAT>IP inputs) with what it receives, signal, SNR, bitrate and errors. Needs an admin user in TVHeadend.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: clients.list
+      title: Who is watching
+      de: { title: Wer schaut gerade }
+      description: Lists the running streams and recordings with client, user, channel, state and errors. Needs an admin user in TVHeadend.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: system.info
+      title: TVHeadend overview
+      de: { title: TVHeadend-Überblick }
+      description: Shows name and version of TVHeadend, how many recordings are planned and failed and how many tuners are in use.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

@@ -10,6 +10,7 @@ categories:
   - { key: network, en: Network, de: Netzwerk }
   - { key: storage, en: Storage, de: Speicher }
   - { key: smart_home, en: Smart home, de: Smart Home }
+  - { key: media, en: Media, de: Medien }
 anchors: anchors.yaml
 # CustosHome offers package code no events and no rights of its own API yet: packages bring MCP tools.
 code:
