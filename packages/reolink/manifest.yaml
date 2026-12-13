@@ -1,0 +1,107 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: reolink
+name: Reolink cameras
+description: Reads Reolink cameras, NVRs and Home Hubs in the home network through their local API, never through the Reolink cloud. Device, channels, motion and AI detection, recordings with what triggered them, storage and stream addresses. Changes nothing and shows no pictures.
+de:
+  name: Reolink-Kameras
+  description: Liest Reolink-Kameras, NVRs und Home Hubs im Heimnetz über ihre lokale API, nie über die Reolink-Cloud. Gerät, Kanäle, Bewegungs- und KI-Erkennung, Aufnahmen mit ihrem Auslöser, Speicher und Stream-Adressen. Ändert nichts und zeigt keine Bilder.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [security]
+icon: package
+dependencies: {}
+code:
+  module: code/reolink.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of the camera or NVR
+      type: address
+      required: true
+      example: http://192.168.1.50
+      help: The address of the web interface of the Reolink camera, NVR or Home Hub in the home network, with its port if it is not 80 or 443.
+      de:
+        name: Adresse der Kamera oder des NVR
+        help: Die Adresse der Weboberfläche der Reolink-Kamera, des NVR oder Home Hub im Heimnetz, mit Port, wenn er nicht 80 oder 443 ist.
+    - key: username
+      name: User name
+      type: text
+      required: true
+      maxLength: 31
+      help: A user of the device only for CustosHome, with the level "guest" (user), not "admin". Set it up in the Reolink app or web interface under Settings > User management.
+      de:
+        name: Benutzername
+        help: Ein Benutzer des Geräts nur für CustosHome, mit der Stufe „Gast“ (Benutzer), nicht „Admin“. Anlegen in der Reolink-App oder Weboberfläche unter Einstellungen > Benutzerverwaltung.
+    - key: password
+      name: Password
+      type: secret
+      required: true
+      help: The password of this user. CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort
+        help: Das Passwort dieses Benutzers. CustosHome hält es versiegelt, der Assistent sieht es nie.
+  tools:
+    - name: device.info
+      title: Reolink overview
+      de: { title: Reolink-Überblick }
+      description: Shows model, kind (camera, NVR or Home Hub), name, hardware and firmware, how many channels are online, the storage, the time on the device and which ports (HTTP, HTTPS, RTSP, RTMP, ONVIF) are on.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: channels.list
+      title: List channels
+      de: { title: Kanäle auflisten }
+      description: Lists the channels (cameras) with number, name, model and whether each is online. A single camera has channel 0.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: detection.state
+      title: Read detection right now
+      de: { title: Erkennung jetzt lesen }
+      description: Says per channel whether the camera sees motion right now and, where it can, a person, vehicle, animal, face or package (AI detection). Every online channel, or only channel.
+      kind: read
+      input:
+        type: object
+        properties:
+          channel: { type: integer, minimum: 0, maximum: 63, description: Number of the channel. }
+        additionalProperties: false
+    - name: recordings.list
+      title: List recordings
+      de: { title: Aufnahmen auflisten }
+      description: Lists the recordings of one day on the storage of the device, newest first, with time, length, size and what triggered each (person, vehicle, animal, motion, timer, doorbell, package), how many per trigger, and the days of the month with recordings. Today on the device and channel 0 unless date and channel say otherwise; 50 unless limit says otherwise (at most 200). Shows no picture and no video.
+      kind: read
+      input:
+        type: object
+        properties:
+          channel: { type: integer, minimum: 0, maximum: 63, description: Number of the channel. }
+          date:
+            {
+              type: string,
+              pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              description: "The day, e.g. 2026-12-13.",
+            }
+          stream:
+            type: string
+            enum: [main, sub]
+            description: Recordings of the main stream (default) or the sub stream.
+          limit: { type: integer, minimum: 1, maximum: 200, description: How many recordings. }
+        additionalProperties: false
+    - name: storage.info
+      title: Read storage and recording
+      de: { title: Speicher und Aufnahme lesen }
+      description: Shows the SD cards and hard disks with size, free space and state, and per channel whether recording is on and what happens when the storage is full.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: streams.list
+      title: List stream addresses
+      de: { title: Stream-Adressen auflisten }
+      description: Shows per channel resolution, codec, frame rate and bit rate of the main and sub stream, their RTSP and FLV addresses with placeholders for user and password, and a ready streams block for go2rtc (WebRTC). Every channel, or only channel. Opens no stream.
+      kind: read
+      input:
+        type: object
+        properties:
+          channel: { type: integer, minimum: 0, maximum: 63, description: Number of the channel. }
+        additionalProperties: false
