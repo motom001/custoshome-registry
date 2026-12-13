@@ -2,24 +2,26 @@
 schema: 1
 id: omada
 name: Omada
-description: Reads the network of a TP-Link Omada controller in the home network through its Open API, never through the cloud (internet line, network devices, connected clients, alerts). Changes nothing.
+description: Reads and, where you allow it, changes the network of a TP-Link Omada controller in the home network through its Open API, never through the cloud (internet line, network devices, clients, Wi-Fi networks, VLANs, switch ports, firewall, firmware, and every other endpoint of the Open API).
 de:
   name: Omada
-  description: Liest das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, verbundene Geräte, Warnungen). Ändert nichts.
-version: 0.2.1
+  description: Liest und ändert, wo du es erlaubst, das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, Clients, WLANs, VLANs, Switch-Ports, Firewall, Firmware und jeder weitere Endpunkt der Open API).
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
 licence: Apache-2.0
 app: ">=0.0.0"
-categories: [network]
+categories:
+  - network
 icon: package
 dependencies: {}
 contents:
   discovery: contents/discovery.yaml
 code:
   module: code/omada.wasm
-  addresses: [address]
+  addresses:
+    - address
   settings:
     - key: address
       name: Address of the controller
@@ -35,10 +37,10 @@ code:
       type: text
       required: true
       maxLength: 200
-      help: From Global View, Settings, Platform Integration, Open API, an application in client mode with the role Viewer.
+      help: From Global View, Settings, Platform Integration, Open API, an application in client mode. Role Viewer for reading only; Admin so the write tools can change something too.
       de:
         name: Client-ID
-        help: Aus Globale Ansicht, Einstellungen, Plattform-Integration, Open API, eine Anwendung im Client-Modus mit der Rolle Viewer.
+        help: Aus Globale Ansicht, Einstellungen, Plattform-Integration, Open API, eine Anwendung im Client-Modus. Rolle Viewer nur zum Lesen; Admin, damit die Schreibwerkzeuge auch etwas ändern können.
     - key: client_secret
       name: Client secret
       type: secret
@@ -58,73 +60,293 @@ code:
   tools:
     - name: network.overview
       title: Network overview
-      de: { title: Netzwerk-Überblick }
+      de:
+        title: Netzwerk-Überblick
       description: Shows per site whether the internet line is online (IP, provider, latency, loss), how many gateways, switches and access points are connected, the clients, and which device is not connected.
       kind: read
       input:
         type: object
         properties:
-          site:
-            {
-              type: string,
-              maxLength: 80,
-              description: Name or id of a site; without it all sites.,
-            }
+          site: &id001
+            type: string
+            maxLength: 80
+            description: "Name or id of a site; without it all sites (for one device, client or change: only needed with several sites)."
         additionalProperties: false
     - name: devices.list
-      title: List network devices
-      de: { title: Netzwerkgeräte auflisten }
-      description: Lists gateways, switches and access points with state, IP, uptime, CPU, memory, firmware and uplink.
+      title: Network devices
+      de:
+        title: Netzwerkgeräte
+      description: "Lists gateways, switches and access points with state, IP, uptime, CPU, memory, firmware and uplink. With device: everything about that one device (for an access point the radios with channel, width, power and utilisation; for a gateway its WAN ports) and whether newer firmware exists."
       kind: read
       input:
         type: object
         properties:
-          site:
-            {
-              type: string,
-              maxLength: 80,
-              description: Name or id of a site; without it all sites.,
-            }
-          query: { type: string, maxLength: 80, description: Part of the device name or model. }
+          site: *id001
+          query:
+            type: string
+            maxLength: 80
+            description: Part of the device name or model.
+          device:
+            type: string
+            maxLength: 80
+            description: Name or MAC address of one network device, for its details.
         additionalProperties: false
     - name: clients.list
-      title: List connected clients
-      de: { title: Verbundene Geräte auflisten }
-      description: Lists the clients connected now with IP, Wi-Fi (network, access point, signal) or wired port, how long and how much traffic.
+      title: Clients
+      de:
+        title: Clients
+      description: "Lists the clients connected now with IP, Wi-Fi (network, access point, signal) or wired port, how long and how much traffic. With known true: every client the controller knows, offline ones too, newest first (hours narrows). With client: everything about that one client (VLAN, channel, SNR, rates, rate limit, fixed IP, blocked)."
       kind: read
       input:
         type: object
         properties:
-          site:
-            {
-              type: string,
-              maxLength: 80,
-              description: Name or id of a site; without it all sites.,
-            }
+          site: *id001
           query:
-            {
-              type: string,
-              maxLength: 80,
-              description: Part of the name,
-              IP,
-              MAC address or vendor.,
-            }
-          wireless: { type: boolean, description: true only Wi-Fi clients, false only wired ones. }
+            type: string
+            maxLength: 80
+            description: Part of the name, IP, MAC address, vendor or SSID.
+          wireless:
+            type: boolean
+            description: true only Wi-Fi clients
+            false only wired ones.: null
+          client:
+            type: string
+            maxLength: 128
+            description: Name, IP or MAC address of one client, for its details.
+          known:
+            type: boolean
+            description: "true: also clients that are offline now."
+          hours:
+            type: integer
+            minimum: 1
+            maximum: 8760
+            description: "With known: only clients seen in the last hours."
         additionalProperties: false
     - name: logs.list
       title: Read alerts and events
-      de: { title: Warnungen und Ereignisse lesen }
+      de:
+        title: Warnungen und Ereignisse lesen
       description: Returns the alerts (or with kind events the events) of the last hours, 24 unless hours says otherwise (at most 720).
       kind: read
       input:
         type: object
         properties:
-          site:
-            {
-              type: string,
-              maxLength: 80,
-              description: Name or id of a site; without it all sites.,
-            }
-          kind: { type: string, enum: [alerts, events], description: alerts unless given. }
-          hours: { type: integer, minimum: 1, maximum: 720, description: How many hours back. }
+          site: *id001
+          kind:
+            type: string
+            enum:
+              - alerts
+              - events
+            description: alerts unless given.
+          hours:
+            type: integer
+            minimum: 1
+            maximum: 720
+            description: How many hours back.
+        additionalProperties: false
+    - name: network.read
+      title: Read network settings and statistics
+      de:
+        title: Netzwerk-Einstellungen und Statistiken lesen
+      description: "Reads one area of a site. Structure: sites, wlans (Wi-Fi networks per WLAN group: on/off, bands, security, hidden, guest, VLAN), networks (LAN networks and VLANs with subnet and DHCP), ports (switch ports: link, speed, PoE with power, profile; device and port narrow), firmware (newer firmware per device). Settings: internet (WAN, load balancing), firewall, gateway_acls, switch_acls, ap_acls, port_forwardings, one_to_one_nat, static_routes, policy_routes, dhcp_reservations, dhcp_leases, ddns, lan_dns, vpn, wireguard, wireguard_peers, vpn_tunnels, port_profiles, ap_groups, ip_groups, time_ranges, rate_limits, radius, ntp. Statistics (hours back, 24 unless given): dashboard, wifi_summary, traffic, traffic_distribution, isp_load, channels, interference, retries, top_aps, active_clients, poe_usage, switch_summary, health, rogue_aps (foreign access points nearby), wids, vpn_status. Secrets such as Wi-Fi passwords are never shown. For anything else: omada.api.read."
+      kind: read
+      input:
+        type: object
+        properties:
+          area:
+            type: string
+            enum:
+              - sites
+              - wlans
+              - networks
+              - ports
+              - firmware
+              - internet
+              - firewall
+              - gateway_acls
+              - switch_acls
+              - ap_acls
+              - port_forwardings
+              - one_to_one_nat
+              - static_routes
+              - policy_routes
+              - dhcp_reservations
+              - dhcp_leases
+              - ddns
+              - lan_dns
+              - vpn
+              - wireguard
+              - wireguard_peers
+              - vpn_tunnels
+              - port_profiles
+              - ap_groups
+              - ip_groups
+              - time_ranges
+              - rate_limits
+              - radius
+              - ntp
+              - dashboard
+              - wifi_summary
+              - traffic
+              - traffic_distribution
+              - isp_load
+              - channels
+              - interference
+              - retries
+              - top_aps
+              - active_clients
+              - poe_usage
+              - switch_summary
+              - health
+              - rogue_aps
+              - wids
+              - vpn_status
+          site: *id001
+          device:
+            type: string
+            maxLength: 80
+            description: "With ports: one switch (name or MAC address)."
+          port:
+            type: integer
+            minimum: 1
+            maximum: 512
+            description: "With ports: only this port."
+          hours:
+            type: integer
+            minimum: 1
+            maximum: 720
+            description: "For statistics: how many hours back."
+        required:
+          - area
+        additionalProperties: false
+    - name: api.read
+      title: Search and read the whole Open API
+      de:
+        title: Gesamte Open API durchsuchen und lesen
+      description: "Reaches every endpoint of the Open API (about 2,500 on controller version 6). With find: searches the description the controller serves itself and names method, path, summary and, with details or few hits, parameters, body and result fields. With path: reads that GET endpoint and returns the answer as text; {omadacId} and {siteId} are filled in, other placeholders must be; page=1 and pageSize=100 are added unless query gives them. Secrets are hidden."
+      kind: read
+      input:
+        type: object
+        properties:
+          find:
+            type: string
+            maxLength: 120
+            description: Words that must all appear in path, summary or group, in English as in the API, for example 'ssid rate limit'.
+          method:
+            type: string
+            enum:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+            description: "With find: only this method."
+          details:
+            type: boolean
+            description: "With find: also parameters, body and result fields."
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 60
+            description: "With find: at most this many endpoints, 25 unless given."
+          path:
+            type: string
+            maxLength: 400
+            description: An endpoint to read, for example /openapi/v1/{omadacId}/sites/{siteId}/devices.
+          site: *id001
+          query:
+            type: object
+            description: "With path: query parameters as names and values."
+        additionalProperties: false
+    - name: network.change
+      title: Change the network
+      de:
+        title: Netzwerk ändern
+      description: "Changes something in the Omada network; you see first what would happen. action: client_block / client_unblock (client), client_rename (client, name), client_reconnect (client, Wi-Fi only), device_reboot (device), device_locate (device; on false stops the LED), device_upgrade (device, to the newest firmware), wlan_on / wlan_off (wlan), port_set (device = switch, port, and any of enabled, poe, profile, name), port_power_cycle (device = switch, port: PoE off and on, the powered device restarts). For anything else: omada.api.change."
+      kind: write
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum:
+              - client_block
+              - client_unblock
+              - client_rename
+              - client_reconnect
+              - device_reboot
+              - device_locate
+              - device_upgrade
+              - wlan_on
+              - wlan_off
+              - port_set
+              - port_power_cycle
+          client:
+            type: string
+            maxLength: 128
+            description: Name, IP or MAC address of the client.
+          device:
+            type: string
+            maxLength: 80
+            description: Name or MAC address of the network device or switch.
+          wlan:
+            type: string
+            maxLength: 80
+            description: Name or id of the Wi-Fi network (SSID).
+          port:
+            type: integer
+            minimum: 1
+            maximum: 512
+            description: Port number of the switch.
+          name:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: New name of the client or port.
+          enabled:
+            type: boolean
+            description: "port_set: switch the port on (true) or off (false)."
+          poe:
+            type: boolean
+            description: "port_set: PoE on (true) or off (false)."
+          profile:
+            type: string
+            maxLength: 128
+            description: "port_set: port profile by name or id (network.read port_profiles)."
+          "on":
+            type: boolean
+            description: "device_locate: false stops flashing."
+          site: *id001
+        required:
+          - action
+        additionalProperties: false
+    - name: api.change
+      title: Change through any endpoint
+      de:
+        title: Über beliebigen Endpunkt ändern
+      description: Sends a change (POST, PUT, PATCH or DELETE) to any endpoint of the Open API, as omada.api.read with find names it, with a JSON body. The preview shows the request and, for PUT, PATCH and DELETE, what the endpoint holds now. Use omada.network.change where it fits. Secrets read before are shown as (hidden); never send that text back.
+      kind: write
+      input:
+        type: object
+        properties:
+          method:
+            type: string
+            enum:
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+          path:
+            type: string
+            maxLength: 400
+            description: The path, for example /openapi/v1/{omadacId}/sites/{siteId}/clients/AA-BB-CC-DD-EE-FF/ratelimit.
+          site: *id001
+          query:
+            type: object
+            description: Query parameters as names and values.
+          body:
+            description: The JSON body.
+        required:
+          - method
+          - path
         additionalProperties: false
