@@ -1,0 +1,244 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; values: patterns for settings, filled from the finding ({host}, {port}).
+# TR-064 of the FRITZ!Box answers on 49000 (HTTP) and 49443 (HTTPS); the package uses HTTPS.
+- key: "ssdp:urn:dslforum-org:device:InternetGatewayDevice:1"
+  name: FRITZ!Box (TR-064)
+  values: { address: "https://{host}:49443" }
+- key: "http.title:FRITZ!Box"
+  name: FRITZ!Box web page
+  values: { address: "https://{host}:49443" }
+# Network cards of AVM (IEEE OUI list): only a hint, a FRITZ!Repeater or FRITZ!Powerline has them too.
+- {
+    key: "mac:00:04:0E",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:00:15:0C",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:00:1A:4F",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:00:1C:4A",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:00:1F:3F",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:00:24:FE",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:04:B4:FE",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:08:96:D7",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:0C:72:74",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:1C:ED:6F",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:24:65:11",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:2C:3A:FD",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:2C:91:AB",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:34:31:C4",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:34:81:C4",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:38:10:D5",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:3C:37:12",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:3C:A6:2F",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:44:4E:6D",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:48:5D:35",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:50:E6:36",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:5C:49:79",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:74:42:7F",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:7C:FF:4D",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:98:9B:CB",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:9C:C7:A6",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:B0:F2:08",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:BC:05:43",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:C0:25:06",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:C8:0E:14",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:CC:CE:1E",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:D0:12:CB",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:D4:24:DD",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:DC:15:C8",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:DC:39:6F",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:E0:08:55",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:E0:28:6D",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:E8:DF:70",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
+- {
+    key: "mac:F0:B0:14",
+    name: AVM network card,
+    values: { address: "https://{host}:49443" },
+    hint: true,
+  }
