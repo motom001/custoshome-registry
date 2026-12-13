@@ -2,13 +2,13 @@
 
 Lets your assistant read what Docker runs at home: which containers are up, why one stopped, what its log says, which uses how much memory and CPU, whether every compose stack runs complete, which images take how much room. It changes nothing: every tool only reads.
 
-CustosHome reaches Docker only through a read-only socket proxy (see [docs/deploy.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.md) of CustosHome); this package never gets the Docker socket.
+CustosHome mounts the Docker socket and passes this package only a fixed list of reading requests (see [docs/deploy.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.md) of CustosHome); the package itself never gets the socket. There is nothing to enter.
 
 ## Setting
 
-| Setting      | What                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------ |
-| Socket proxy | address of the proxy, with the compose file of CustosHome `http://docker-proxy:2375` |
+| Setting        | What                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| Docker address | empty with the socket mounted into CustosHome; only for Docker on another host its address |
 
 ## Tools
 
@@ -30,8 +30,8 @@ Logs can contain whatever the containers write. Who may read them decides the ri
 
 Lässt deinen Assistenten lesen, was Docker zu Hause laufen lässt: welche Container laufen, warum einer stehen geblieben ist, was in seinem Log steht, wer wie viel Speicher und CPU braucht, ob jeder Compose-Stack vollständig läuft und welche Images wie viel Platz brauchen. Es ändert nichts: Jedes Werkzeug liest nur.
 
-CustosHome erreicht Docker nur über einen lesenden Socket-Proxy (siehe [docs/deploy.de.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.de.md) von CustosHome); dieses Paket bekommt nie den Docker-Socket.
+CustosHome mountet den Docker-Socket und reicht diesem Paket nur eine feste Liste lesender Anfragen weiter (siehe [docs/deploy.de.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.de.md) von CustosHome); das Paket selbst bekommt den Socket nie. Einzutragen ist nichts.
 
-Einstellung **Socket-Proxy**: Adresse des Proxys, mit der Compose-Datei von CustosHome `http://docker-proxy:2375`.
+Einstellung **Docker-Adresse**: leer, wenn der Socket in CustosHome gemountet ist; nur für Docker auf einem anderen Host dessen Adresse.
 
 Werkzeuge: Container auflisten, Container anzeigen (ohne Umgebungsvariablen und Labels), Log eines Containers lesen (Standard 100, höchstens 500 Zeilen), Ressourcen der Container (Speicher, für einen Container auch CPU, Netzwerk, Prozesse), Compose-Stacks auflisten, Volumes auflisten, Netzwerke auflisten, Images auflisten, Docker-Überblick. Logs können alles enthalten, was die Container schreiben; wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.
