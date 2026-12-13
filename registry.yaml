@@ -23,3 +23,31 @@ website:
   app: CustosHome
   rules: https://github.com/motom001/basis-app/blob/main/registry/RULES.md
   install_path: /workbench/packages?install=
+  home: https://motom001.github.io/custoshome-website/{lang}/
+  manual: https://motom001.github.io/custoshome-website/{lang}/manual/
+  logo: logo.svg
+  kinds:
+    mcpUpstream: { en: MCP server passed through, de: Durchgereichter MCP-Server }
+    discovery: { en: Findings, de: Funde }
+  # Icons (Lucide, site/icons of @basis-app/packages) per package; they win over the manifests' placeholder.
+  icons:
+    ablago: archive
+    adguard_home: shield
+    docker: container
+    domusvox: box
+    fritzbox: router
+    google_cast: cast
+    home_assistant: house
+    homey: workflow
+    hue: lightbulb
+    influxdb: database
+    jellyfin: film
+    netcup_ccp: server
+    npm: globe
+    omada: network
+    printer: printer
+    reolink: cctv
+    tvheadend: tv
+    ugreen: hard-drive
+    xoro_satip: satellite-dish
+    zigbee2mqtt: radio
