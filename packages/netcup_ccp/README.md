@@ -28,13 +28,3 @@ The package talks only to **your netcup-ccp container in the home network**, wit
 | `netcup_ccp.system.info`   | version of netcup-ccp, its accounts, whether its sign-in is on and whether it keeps its data                    |
 
 The account is found by the domain unless one is named. Changing DNS records or starting and stopping servers may follow as a second step, each with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten lesen, was dein eigenes [netcup-ccp](https://github.com/motom001/netcup-ccp)-Panel über deine netcup-Kundenkonten weiß: welche Domains du hast, welche DNS-Einträge eine Zone hat, ob eine DNS-Änderung schon weltweit angekommen ist, ob die Mail-Einstellungen einer Domain stimmen, welche Server laufen und ob deine Websites und ihre Zertifikate in Ordnung sind. Es ändert nichts: Jedes Werkzeug liest nur.
-
-Das Paket spricht nur mit **deinem netcup-ccp-Container im Heimnetz**, mit dessen Lese-Token. Mit netcup selbst spricht es nie: Die API-Schlüssel von netcup und die SCP-Anmeldung bleiben im Panel, und das Panel hält das Anfragelimit von netcup ein.
-
-**Einrichten:** In netcup-ccp `READ_TOKEN` (oder `READ_TOKEN_FILE`) auf mindestens 24 zufällige Zeichen setzen, etwa aus `openssl rand -hex 32`, und den Container neu starten. Das Token darf nur Konten, Domains, Zonen, Server, Websites und den Zustand des Containers lesen; Plesk-Anmeldungen, die SCP-Anmeldung und jede Änderung bleiben der Anmeldung im Panel vorbehalten. In CustosHome beim Paket **Adresse des Panels** (z. B. `http://192.168.1.20:8080`) und **Lese-Token** eintragen; CustosHome hält es versiegelt, der Assistent sieht es nie.
-
-**Werkzeuge:** Kundenkonten auflisten, Domains auflisten, DNS-Einträge anzeigen (Filter Typ, Host), prüfen, wo DNS-Änderungen angekommen sind, Mail-Einstellungen prüfen, Server auflisten, Websites und Zertifikate prüfen, Panel-Überblick. Das Konto wird über die Domain gefunden, wenn keins genannt ist. DNS-Einträge ändern oder Server starten und stoppen können als zweiter Schritt folgen, jeweils mit Vorschau und Bestätigung.

@@ -82,18 +82,3 @@ How Hue maps onto the standard:
 | tamper, button events, effects, Zigbee state, updates | under `other` with Hue's name                              |
 
 Hue has no floors: a zone such as "Ground floor" stands in, and the `room` filter finds it. The bridge keeps no history of values, so there is no `history.get`; `devices.get` shows when each sensor value last changed. Switching lights and starting scenes follow as level 2, each with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten dein Philips-Hue-System lesen: welche Räume und Zonen es gibt, welche Lampen an sind und wie hell, ob ein Bewegungsmelder jemanden gesehen hat, ob ein Türkontakt offen ist, welche Batterien schwach werden, welche Szenen und Automationen es gibt. Es ändert nichts: Jedes Werkzeug liest nur.
-
-Das Paket spricht mit der **Hue Bridge im Heimnetz**, über ihre lokale CLIP-API v2, mit einem Anwendungsschlüssel. Nichts geht über die Cloud von Signify, ein Hue-Konto ist nicht nötig. Es braucht eine Hue Bridge der zweiten Generation (die eckige) oder neuer mit aktueller Software.
-
-**Einrichten:**
-
-1. **Adresse finden:** In der Hue-App unter **Einstellungen → Bridges → ⓘ** neben deiner Bridge steht ihre IP-Adresse, z. B. `192.168.1.40`. Gib ihr im Router eine feste Adresse.
-2. **Anwendungsschlüssel erzeugen:** Hue kennt keine Schlüssel, die nur lesen dürfen; das Paket selbst liest aber nur (es sendet nur `GET`), und CustosHome hält den Schlüssel versiegelt. Im Browser `https://192.168.1.40/debug/clip.html` öffnen (deine Adresse), die Zertifikatswarnung für diese Seite annehmen, bei URL `/api` und als Message body `{"devicetype":"custoshome#gateway"}` eintragen, den runden **Link-Button** oben auf der Bridge drücken und innerhalb von 30 Sekunden **POST** klicken. Oder im Terminal: `curl -k -X POST https://192.168.1.40/api -d '{"devicetype":"custoshome#gateway"}'`. Ohne Knopfdruck antwortet die Bridge `"link button not pressed"`. Sonst steht in der Antwort `"username": "…"`: **Das ist der Anwendungsschlüssel.** Einmal kopieren und nirgends sonst aufheben.
-3. **In CustosHome eintragen:** beim Paket im Reiter **Einstellungen** die **Adresse der Hue Bridge** (`https://192.168.1.40`) und den **Anwendungsschlüssel** eintragen; der Assistent sieht ihn nie.
-4. **Zertifikat vertrauen:** Nach dem Speichern zeigt der Reiter das Zertifikat der Bridge mit seinem SHA-256-Fingerabdruck. Sein Name (CN) ist die ID deiner Bridge, die die Hue-App unter **Einstellungen → Bridges → ⓘ** zeigt. Zum Vergleich auf einem Rechner im Heimnetz: `openssl s_client -connect 192.168.1.40:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256`. Stimmt er, vertrauen. Ab dann gilt genau dieses Zertifikat; zeigt die Bridge einmal ein anderes, halten alle Werkzeuge an, bis du das neue geprüft hast.
-
-**Werkzeuge** (Stufe 1 der Smart-Home-Werkzeuge, Gerätearten und Werte nach Matter): Räume auflisten (Räume und Zonen), Geräte auflisten (Filter Raum oder Zone, Art, Namensteil), Gerät anzeigen, Automationen auflisten, Szenen auflisten, Hue-Bridge-Überblick. Hue kennt keine Etagen, eine Zone wie „Erdgeschoss“ steht dafür. Die Bridge speichert keinen Verlauf, deshalb gibt es kein `history.get`; `devices.get` zeigt, wann sich jeder Sensorwert zuletzt geändert hat. Lampen schalten und Szenen starten folgen als Stufe 2, jeweils mit Vorschau und Bestätigung.

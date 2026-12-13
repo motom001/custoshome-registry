@@ -31,13 +31,3 @@ Level 1 of the smart home tools of CustosHome ([docs/smart-home-tools.md](https:
 | `homey.system.info`      | model, version, uptime, how many devices are not reachable                                     |
 
 Switching devices, starting flows and moods follow as level 2, each with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten deinen Homey Pro lesen: welche Räume es gibt, welche Geräte an, offen oder nicht erreichbar sind, wie sich die Temperatur über den Tag entwickelt hat, welche Flows und Stimmungen es gibt. Es ändert nichts: Jedes Werkzeug liest nur.
-
-Das Paket spricht mit Homey **im Heimnetz**, über seine lokale Web-API, mit einem API-Schlüssel. Nichts geht über die Cloud von Athom.
-
-**Einrichten:** In der Homey-Web-App (my.homey.app) deinen Homey wählen, **Einstellungen → API-Schlüssel → Neuer API-Schlüssel**. Einen Namen wie „CustosHome“ geben und **nur diese Leserechte** ankreuzen: Geräte ansehen, Zonen ansehen, Flows ansehen, Stimmungen ansehen, Insights ansehen, System ansehen. Alle Rechte, die etwas steuern oder ändern, bleiben aus. Den Schlüssel einmal kopieren, Homey zeigt ihn nur jetzt. In CustosHome beim Paket **Adresse von Homey** (z. B. `http://192.168.1.30`, in Docker besser eine IP-Adresse als `.local`) und **API-Schlüssel** eintragen; CustosHome hält ihn versiegelt, der Assistent sieht ihn nie.
-
-**Werkzeuge** (Stufe 1 der Smart-Home-Werkzeuge, Gerätearten und Werte nach Matter): Räume auflisten, Geräte auflisten (Filter Raum, Art, Namensteil), Gerät anzeigen, Flows auflisten, Stimmungen auflisten, Verlauf eines Werts lesen (Stunde, Tag, Woche, Monat), Homey-Überblick. Geräte schalten, Flows und Stimmungen starten folgen als Stufe 2, jeweils mit Vorschau und Bestätigung.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.
+
 ## 0.3.0
 
 - New tool `discovery.findings`: the running containers with image and published ports, so CustosHome's page "Found" suggests the matching packages (Ablago, Nginx Proxy Manager …).

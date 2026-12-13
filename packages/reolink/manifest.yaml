@@ -6,7 +6,7 @@ description: Reads Reolink cameras, NVRs and Home Hubs in the home network throu
 de:
   name: Reolink-Kameras
   description: Liest Reolink-Kameras, NVRs und Home Hubs im Heimnetz über ihre lokale API, nie über die Reolink-Cloud. Gerät, Kanäle, Bewegungs- und KI-Erkennung, Aufnahmen mit ihrem Auslöser, Speicher und Stream-Adressen. Ändert nichts und zeigt keine Bilder.
-version: 0.1.0
+version: 0.1.1
 author:
   name: Thomas Meissner
   github: motom001

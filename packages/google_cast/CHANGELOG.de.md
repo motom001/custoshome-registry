@@ -1,0 +1,9 @@
+# Änderungen
+
+## 0.1.1
+
+- Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
+
+## 0.1.0
+
+- Erste Version: welche App läuft, was spielt, Lautstärke, Stumm und Standby von bis zu drei Cast-Geräten (Chromecast, Android TV, Google TV) über das lokale Cast-Protokoll. Nur lesend.

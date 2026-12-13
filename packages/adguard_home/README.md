@@ -30,13 +30,3 @@ With `https` and a self-signed certificate, check and trust its fingerprint in t
 | `adguard_home.rewrites.list` | DNS rewrites, domain and answer, on or off                                                                |
 
 Pausing protection, unblocking a domain or refreshing the lists follow later, each with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten dein AdGuard Home lesen: ob der Schutz an ist, wie viele Anfragen heute geblockt wurden, welches Gerät am meisten fragt, warum eine Seite nicht lädt und welche Regel welcher Liste sie blockt, welche Listen, eigenen Regeln, Clients und DNS-Umschreibungen es gibt. Es ändert nichts: Jedes Werkzeug liest nur, das Paket schickt nur GET.
-
-Das Paket spricht mit AdGuard Home **im Heimnetz**, über die HTTP-API seiner Weboberfläche (`/control/…`). Nichts geht über eine Cloud.
-
-**Einrichten:** Einen Benutzer von AdGuard Home für CustosHome wählen. AdGuard Home kennt keine reinen Lese-Benutzer, jeder Benutzer darf über die API Einstellungen ändern; das Paket selbst tut es nie. Wer einen eigenen Benutzer für CustosHome möchte, trägt ihn unter `users` in `AdGuardHome.yaml` ein (Passwort als bcrypt-Hash) und startet AdGuard Home neu. In CustosHome beim Paket **Adresse von AdGuard Home** (Weboberfläche mit Port, z. B. `http://192.168.1.2:3000`), **Benutzername** und **Passwort** eintragen; CustosHome hält das Passwort versiegelt, der Assistent sieht es nie. Bei `https` mit selbst signiertem Zertifikat dessen Fingerabdruck im Reiter Einstellungen prüfen und vertrauen.
-
-**Werkzeuge:** AdGuard-Home-Überblick, Statistik lesen, Abfrageprotokoll lesen (Filter Suche und Status), Domain prüfen (welche Regel welcher Liste entscheidet, auf Wunsch je Client), Filterlisten und Regeln auflisten, Clients auflisten, DNS-Umschreibungen auflisten. Schutz pausieren, eine Domain freigeben oder Listen aktualisieren folgen später, jeweils mit Vorschau und Bestätigung.
