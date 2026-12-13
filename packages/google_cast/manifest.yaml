@@ -1,0 +1,105 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: google_cast
+name: Google Cast
+description: Reads Chromecast, Android TV and Google TV with Cast in the home network over the local Cast protocol, never through the cloud. Which app runs, what plays, volume and standby. Changes nothing.
+de:
+  name: Google Cast
+  description: Liest Chromecast, Android TV und Google TV mit Cast im Heimnetz über das lokale Cast-Protokoll, nie über die Cloud. Welche App läuft, was spielt, Lautstärke und Standby. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [media]
+icon: package
+dependencies: {}
+code:
+  module: code/google_cast.wasm
+  addresses: [address, address_2, address_3]
+  settings:
+    - key: address
+      name: Address of the Cast device
+      type: address
+      required: true
+      example: https://192.168.1.50:8009
+      help: The IP address of the Chromecast or TV in the home network, written as https://<IP address>:8009 (the Cast port). Give the device a fixed address in your router.
+      de:
+        name: Adresse des Cast-Geräts
+        help: Die IP-Adresse des Chromecast oder Fernsehers im Heimnetz, geschrieben als https://<IP-Adresse>:8009 (der Cast-Port). Gib dem Gerät im Router eine feste Adresse.
+    - key: name
+      name: Name of the Cast device
+      type: text
+      maxLength: 60
+      example: Living room TV
+      help: Optional, how the assistant calls the device.
+      de:
+        name: Name des Cast-Geräts
+        help: Freiwillig, wie der Assistent das Gerät nennt.
+    - key: address_2
+      name: Address of a second Cast device
+      type: address
+      example: https://192.168.1.51:8009
+      help: Optional, the same for a second device.
+      de:
+        name: Adresse eines zweiten Cast-Geräts
+        help: Freiwillig, dasselbe für ein zweites Gerät.
+    - key: name_2
+      name: Name of the second Cast device
+      type: text
+      maxLength: 60
+      help: Optional.
+      de:
+        name: Name des zweiten Cast-Geräts
+        help: Freiwillig.
+    - key: address_3
+      name: Address of a third Cast device
+      type: address
+      example: https://192.168.1.52:8009
+      help: Optional, the same for a third device.
+      de:
+        name: Adresse eines dritten Cast-Geräts
+        help: Freiwillig, dasselbe für ein drittes Gerät.
+    - key: name_3
+      name: Name of the third Cast device
+      type: text
+      maxLength: 60
+      help: Optional.
+      de:
+        name: Name des dritten Cast-Geräts
+        help: Freiwillig.
+  tools:
+    - name: devices.list
+      title: List Cast devices
+      de: { title: Cast-Geräte auflisten }
+      description: Lists the Cast devices (Chromecast, Android TV, Google TV) with the app that runs, what plays, the volume and whether the device is in standby or not reachable. Filter by part of the name.
+      kind: read
+      input:
+        type: object
+        properties:
+          query: { type: string, maxLength: 60, description: Part of the device name. }
+        additionalProperties: false
+    - name: devices.get
+      title: Show a Cast device
+      de: { title: Cast-Gerät anzeigen }
+      description: Shows one Cast device in full, with app, its status text, title, series or artist, position, volume, mute, standby and whether the TV shows its input.
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 60,
+              description: Id from devices.list or the name of the device.,
+            }
+        required: [device]
+        additionalProperties: false
+    - name: system.info
+      title: Cast overview
+      de: { title: Cast-Überblick }
+      description: Shows how many Cast devices are set up and how many of them answer.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
