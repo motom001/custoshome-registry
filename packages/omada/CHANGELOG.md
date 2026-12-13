@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Reaches the whole Open API of the controller with only eight tools, so an assistant asks for each just once.
+- `omada.network.read` reads one area: sites, Wi-Fi networks, networks and VLANs, switch ports with PoE, firmware, the settings (internet, firewall, ACLs, port forwardings, routes, DHCP, DNS, VPN, profiles) and statistics (traffic, channels, interference, foreign access points, health).
+- `omada.devices.list` and `omada.clients.list` give one device or client in detail; `known` lists offline clients too.
+- `omada.api.read` searches the description of the Open API that the controller serves itself and reads any GET endpoint.
+- Changes with confirmation: `omada.network.change` (block, rename, reconnect a client; restart, locate, update a device; Wi-Fi network on or off; switch port and PoE) and `omada.api.change` for any other endpoint. They need an Open API application with the role Admin.
+- Secrets of the network (Wi-Fi passwords, VPN keys) are never shown.
+
 ## 0.2.1
 
 - The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.

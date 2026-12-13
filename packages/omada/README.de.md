@@ -1,12 +1,14 @@
 # Omada
 
-Lässt deinen Assistenten dein TP-Link-Omada-Netzwerk lesen: Ist die Internetleitung online und wie gut ist sie; welches Gateway, welcher Switch oder Access Point ist nicht verbunden; welche Geräte sind gerade im Netz, über welches WLAN und mit welchem Signal; wovor hat der Controller gewarnt. Es ändert nichts: Jedes Werkzeug liest nur.
+Lässt deinen Assistenten dein TP-Link-Omada-Netzwerk betreuen: Ist die Internetleitung online und wie gut ist sie; welches Gateway, welcher Switch oder Access Point ist nicht verbunden; welche Geräte sind gerade im Netz, über welches WLAN und mit welchem Signal; wie WLANs, VLANs, Switch-Ports, Firewall und VPN eingerichtet sind; welche Firmware fällig ist; wovor hat der Controller gewarnt. Wo du es erlaubst, ändert er auch etwas: sperrt einen Client, startet ein Gerät neu, schaltet ein WLAN oder einen Switch-Port ein oder aus. Jede Änderung wird zuerst gezeigt und läuft erst, wenn du sie bestätigst.
+
+Das Paket hat nur acht Werkzeuge, du erlaubst also jedes einmal in deinem Assistenten. Zwei davon erreichen die ganze Open API deines Controllers (rund 2.500 Endpunkte ab Version 6), eines zum Suchen und Lesen, eines zum Ändern.
 
 Das Paket spricht mit dem Omada-Controller **im Heimnetz** (Software-Controller oder OC200/OC300) über seine Open API. Nichts geht über die Omada-Cloud.
 
 ## Einrichten
 
-1. Öffne im Controller **Globale Ansicht → Einstellungen → Plattform-Integration → Open API** und leg eine neue Anwendung an: Modus **Client**, Rolle **Viewer** (nur lesen), Site-Rechte für die Sites, die der Assistent sehen darf.
+1. Öffne im Controller **Globale Ansicht → Einstellungen → Plattform-Integration → Open API** und leg eine neue Anwendung an: Modus **Client**, Rolle **Viewer** (nur lesen) oder **Admin** (dann gehen auch die zwei Änderungswerkzeuge), Site-Rechte für die Sites, die der Assistent sehen darf.
 2. Kopiere das **Client-Secret**; der Controller zeigt es nur einmal. Unter **Ansehen** findest du die Client-ID und die Interface-Adresse.
 3. Öffne in CustosHome das Paket und trag ein:
 
@@ -21,11 +23,17 @@ Das Paket spricht mit dem Omada-Controller **im Heimnetz** (Software-Controller 
 
 ## Werkzeuge
 
-| Werkzeug                 | Was es beantwortet                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `omada.network.overview` | je Site: Internetleitung (online, IP, Anbieter, Latenz, Verlust), verbundene Geräte, Clients, Probleme |
-| `omada.devices.list`     | Gateways, Switches, Access Points mit Zustand, IP, Laufzeit, CPU, Speicher, Firmware, Uplink           |
-| `omada.clients.list`     | gerade verbundene Clients: IP, WLAN, Access Point und Signal oder Kabel-Port; Zeit und Datenverkehr    |
-| `omada.logs.list`        | Warnungen (oder Ereignisse) der letzten Stunden                                                        |
+| Werkzeug                 | Art    | Was es beantwortet oder tut                                                                                                                                                                                                   |
+| ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `omada.network.overview` | lesen  | je Site: Internetleitung (online, IP, Anbieter, Latenz, Verlust), verbundene Geräte, Clients, Probleme                                                                                                                        |
+| `omada.devices.list`     | lesen  | Gateways, Switches, Access Points mit Zustand, IP, Laufzeit, CPU, Speicher, Firmware, Uplink; mit `device` eines im Detail (Funk, Kanäle, WAN-Ports, neuere Firmware)                                                         |
+| `omada.clients.list`     | lesen  | gerade verbundene Clients; mit `known` auch die offline; mit `client` einer im Detail (VLAN, Kanal, SNR, Ratenbegrenzung, feste IP)                                                                                           |
+| `omada.logs.list`        | lesen  | Warnungen (oder Ereignisse) der letzten Stunden                                                                                                                                                                               |
+| `omada.network.read`     | lesen  | ein Bereich (`area`): Sites, WLANs, Netzwerke und VLANs, Switch-Ports, Firmware; Einstellungen (Internet, Firewall, ACLs, Portweiterleitungen, Routen, DHCP, DNS, VPN, Profile …); Statistiken (Verkehr, Kanäle, Störungen …) |
+| `omada.api.read`         | lesen  | die ganze Open API: `find` durchsucht die Beschreibung, die der Controller selbst liefert, `path` liest jeden GET-Endpunkt                                                                                                    |
+| `omada.network.change`   | ändern | eine Aktion (`action`): Client sperren oder entsperren, umbenennen, neu verbinden; Gerät neu starten, orten, aktualisieren; WLAN ein- oder ausschalten; Switch-Port ändern oder sein PoE neu starten                          |
+| `omada.api.change`       | ändern | jedes POST, PUT, PATCH oder DELETE der Open API; die Vorschau zeigt, was der Endpunkt jetzt hält                                                                                                                              |
+
+Änderungswerkzeuge fragen bei jedem Aufruf nach deiner Bestätigung und werden protokolliert; eine neue Verbindung eines Assistenten beginnt ohne sie. WLAN-Passwörter, VPN-Schlüssel und andere Geheimnisse des Netzwerks werden nie gezeigt, auch nicht über `omada.api.read`.
 
 Die Client-Listen zeigen die Geräte aller im Haushalt. Wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.

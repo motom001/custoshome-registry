@@ -101,6 +101,43 @@ let valid = "token-1";
 let issued = 0;
 let tools: Map<string, PackageToolHandle>;
 const answers: string[] = [];
+const changes: Array<{ method: string; path: string; body: unknown }> = [];
+const SPEC = {
+  openapi: "3.0.1",
+  paths: {
+    "/openapi/v1/{omadacId}/sites/{siteId}/clients/{clientMac}/ratelimit": {
+      patch: {
+        tags: ["Client"],
+        summary: "Set ratelimit setting for given client",
+        parameters: [
+          { name: "omadacId", in: "path", required: true, schema: { type: "string" } },
+          { name: "clientMac", in: "path", required: true, schema: { type: "string" } },
+        ],
+        requestBody: {
+          content: { "application/json": { schema: { $ref: "#/components/schemas/RateLimit" } } },
+        },
+      },
+    },
+    "/openapi/v1/{omadacId}/sites/{siteId}/setting/service/ddns": {
+      get: { tags: ["DNS"], summary: "Get Dynamic DNS list" },
+    },
+    "/openapi/v1/{omadacId}/msp/{mspId}/clients": {
+      get: { tags: ["Client"], summary: "MSP client list" },
+    },
+  },
+  components: {
+    schemas: {
+      RateLimit: {
+        type: "object",
+        required: ["enable"],
+        properties: {
+          enable: { type: "boolean", description: "Rate limit enable." },
+          upUnit: { type: "integer", enum: [1, 2], description: "1: Kbps; 2: Mbps." },
+        },
+      },
+    },
+  },
+};
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -114,6 +151,7 @@ beforeAll(async () => {
       };
       const url = new URL(req.url ?? "/", "http://controller");
       if (url.pathname === "/api/info") return json(ok({ controllerVer: "5.15.0", omadacId: ID }));
+      if (url.pathname === "/v3/api-docs") return json(SPEC);
       if (url.pathname === "/openapi/authorize/token" && req.method === "POST") {
         bodies.push(body);
         const b = JSON.parse(body);
@@ -127,8 +165,17 @@ beforeAll(async () => {
       }
       if (req.headers.authorization !== `AccessToken=${valid}`)
         return json({ errorCode: -44112, msg: "The access token has expired." });
-      if (req.method !== "GET") return void res.writeHead(405).end();
       const base = `/openapi/v1/${ID}`;
+      if (req.method !== "GET") {
+        changes.push({
+          method: req.method ?? "?",
+          path: url.pathname.replace(`${base}/sites/${SITE}/`, ""),
+          body: body ? JSON.parse(body) : null,
+        });
+        if (url.pathname.endsWith("/reboot") && url.pathname.includes("AA-00-00-00-00-01"))
+          return json({ errorCode: -1005, msg: "No permission." });
+        return json(ok(null));
+      }
       const page = Number(url.searchParams.get("page") ?? 1);
       const size = Number(url.searchParams.get("pageSize") ?? 100);
       const paged = (rows: unknown[]) =>
@@ -189,6 +236,118 @@ beforeAll(async () => {
         ]);
       }
       if (url.pathname === `${base}/sites/${SITE}/logs/events`) return paged([]);
+      const site = `${base}/sites/${SITE}`;
+      if (url.pathname === `${site}/wireless-network/wlans`)
+        return json(ok([{ id: "wlan0", name: "Default", primary: true }]));
+      if (url.pathname === `${site}/wireless-network/wlans/wlan0/ssids`)
+        return paged([
+          { id: "ssid1", name: "Home", band: 3, security: 3, broadcast: true, vlanEnable: false },
+          {
+            id: "ssid2",
+            name: "Guests",
+            band: 1,
+            security: 0,
+            broadcast: false,
+            guestNetEnable: true,
+            vlanEnable: true,
+            vlanId: 30,
+          },
+        ]);
+      if (url.pathname === `${site}/wireless-network/ssids/ssid2`)
+        return json(
+          ok({ name: "Guests", ssidEnable: true, pskSetting: { securityKey: "made-up-wifi-key" } }),
+        );
+      if (url.pathname === `${site}/lan-networks`)
+        return paged([
+          {
+            id: "net1",
+            name: "LAN",
+            vlan: 1,
+            gatewaySubnet: "192.168.0.1/24",
+            dhcpSettingsVO: { enable: true },
+            primary: true,
+          },
+          {
+            id: "net2",
+            name: "IoT",
+            vlan: 20,
+            gatewaySubnet: "192.168.20.1/24",
+            dhcpSettingsVO: { enable: false },
+          },
+        ]);
+      if (url.pathname === `${site}/switches/ports/overview`)
+        return paged([
+          {
+            port: 4,
+            portName: "Printer",
+            switchMac: "AA-00-00-00-00-02",
+            switchName: "Switch office",
+            supportPoe: true,
+            poe: 1,
+            profileName: "All",
+            portStatus: { linkStatus: 1, linkSpeed: 3, duplex: 2, rx: 2_000_000, tx: 5_000_000 },
+          },
+          {
+            port: 5,
+            switchMac: "AA-00-00-00-00-02",
+            switchName: "Switch office",
+            supportPoe: false,
+            disable: true,
+            portStatus: { linkStatus: 0 },
+          },
+        ]);
+      if (url.pathname === `${site}/switches/ports/poe-info`)
+        return paged([{ port: 4, switchMac: "AA-00-00-00-00-02", power: 4.2, pdClass: "2" }]);
+      if (url.pathname === `${site}/lan-profiles`)
+        return paged([
+          { id: "prof1", name: "All" },
+          { id: "prof2", name: "IoT only" },
+        ]);
+      if (url.pathname === `${site}/setting/service/ddns`)
+        return paged([
+          {
+            service: "made-up-ddns",
+            hostname: "home.example",
+            password: "made-up-ddns-password",
+            status: 1,
+          },
+        ]);
+      if (url.pathname === `${site}/dashboard/wifi-summary`) {
+        expect(Number(url.searchParams.get("end")) - Number(url.searchParams.get("start"))).toBe(
+          6 * 3600,
+        );
+        return json(ok({ clientNum: 101, apNum: 2 }));
+      }
+      if (url.pathname.match(/devices\/AA-00-00-00-00-0\d\/latest-firmware-info$/))
+        return json(
+          ok(
+            url.pathname.includes("-02/")
+              ? { curFwVer: "5.0.1", lastFwVer: "5.0.3", fwReleaseLog: "Fixes made-up bugs." }
+              : { curFwVer: "2.2.6", lastFwVer: "2.2.6" },
+          ),
+        );
+      if (url.pathname === `${site}/switches/AA-00-00-00-00-02`)
+        return json(ok({ name: "Switch office", portNum: 10, poeRemain: 50.5 }));
+      if (url.pathname === `${site}/clients/BB-00-00-00-00-01`)
+        return json(
+          ok({
+            mac: "BB-00-00-00-00-01",
+            name: "Laptop",
+            ip: "192.168.0.50",
+            channel: 36,
+            snr: 40,
+            blocked: false,
+          }),
+        );
+      if (url.pathname === `${site}/insight/clients`)
+        return paged([
+          {
+            mac: "DD-00-00-00-00-01",
+            name: "Old phone",
+            lastSeen: Date.UTC(2026, 10, 1, 8, 0),
+            ssid: "Home",
+          },
+        ]);
       res.writeHead(404).end("{}");
     });
   });
@@ -236,14 +395,22 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 
 describe("omada package", () => {
-  it("offers four tools, all read-only", () => {
+  it("offers few tools: six read, two write with a preview", () => {
     expect([...tools.keys()].sort()).toEqual([
+      "omada.api.change",
+      "omada.api.read",
       "omada.clients.list",
       "omada.devices.list",
       "omada.logs.list",
+      "omada.network.change",
       "omada.network.overview",
+      "omada.network.read",
     ]);
-    expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+    for (const [name, t] of tools) {
+      const write = name.endsWith(".change");
+      expect(t.kind, name).toBe(write ? "write" : "read");
+      expect(Boolean(t.preview), name).toBe(write);
+    }
   });
 
   it("gives the network overview with the internet line", async () => {
@@ -299,12 +466,211 @@ describe("omada package", () => {
     expect(issued).toBe(2);
   });
 
-  it("only reads, and never shows the secret", () => {
-    expect(asked.filter((a) => !a.startsWith("GET "))).toEqual(
-      asked.filter((a) =>
-        a.startsWith("POST /openapi/authorize/token?grant_type=client_credentials"),
-      ),
+  it("read tools change nothing", () => {
+    expect(changes).toEqual([]);
+  });
+
+  it("lists Wi-Fi networks, networks and switch ports", async () => {
+    expect(await run("omada.network.read", { area: "wlans" })).toBe(
+      "- Home (site Home, WLAN group Default): 2.4/5 GHz, WPA Personal, id ssid1\n" +
+        "- Guests (site Home, WLAN group Default): 2.4 GHz, open, hidden, guest network, VLAN 30, id ssid2\n",
     );
+    expect(await run("omada.network.read", { area: "networks" })).toBe(
+      "Site Home:\n" +
+        "- LAN: VLAN 1, subnet 192.168.0.1/24, DHCP on, default network, id net1\n" +
+        "- IoT: VLAN 20, subnet 192.168.20.1/24, DHCP off, id net2\n",
+    );
+    expect(await run("omada.network.read", { area: "ports", device: "switch office" })).toBe(
+      "2 switch ports:\n" +
+        "- Switch office port 4 (Printer): link up 1 Gbit/s, PoE on 4.2 W (class 2), profile All, received 2.0 MB sent 5.0 MB\n" +
+        "- Switch office port 5: switched off\n",
+    );
+  });
+
+  it("gives a device and a client in detail, and the known clients", async () => {
+    const device = await run("omada.devices.list", { device: "aa:00:00:00:00:02" });
+    expect(device).toContain("Switch office (switch, site Home)");
+    expect(device).toContain("poeRemain: 50.50");
+    expect(device).toContain("Firmware: 5.0.1, newer: 5.0.3");
+    expect(await run("omada.devices.list", { device: "a" })).toContain(
+      "Several network devices fit",
+    );
+    const client = await run("omada.clients.list", { client: "192.168.0.50" });
+    expect(client).toContain("Laptop (site Home)");
+    expect(client).toContain("snr: 40");
+    expect(client).toContain("blocked: no");
+    expect(await run("omada.clients.list", { known: true, query: "phone" })).toBe(
+      "1 known client (online and offline, newest first):\n- Old phone (DD-00-00-00-00-01), Wi-Fi Home, last seen 2026-11-01 08:00 UTC\n",
+    );
+    expect(
+      asked.some((a) => a.includes("insight/clients?sorts.lastSeen=desc&searchKey=phone")),
+    ).toBe(true);
+  });
+
+  it("reads settings and insights, and hides secrets", async () => {
+    const ddns = await run("omada.network.read", { area: "ddns" });
+    expect(ddns).toContain(
+      "Site Home, Dynamic DNS:\n  - service: made-up-ddns\n    hostname: home.example",
+    );
+    expect(ddns).toContain("password: (hidden)");
+    expect(ddns).not.toContain("made-up-ddns-password");
+    expect(await run("omada.network.read", { area: "wifi_summary", hours: 6 })).toBe(
+      "Site Home, Wi-Fi summary (last 6 hours):\n  clientNum: 101\n  apNum: 2\n",
+    );
+    expect(await run("omada.network.read", { area: "nope" })).toContain(
+      "Name an area: sites, wlans, networks, ports, firmware, internet",
+    );
+  });
+
+  it("checks firmware", async () => {
+    const text = await run("omada.network.read", { area: "firmware" });
+    expect(text).toContain("1 of 3 network devices have a newer firmware:");
+    expect(text).toContain(
+      "- Switch office (switch SG2210P): 5.0.1, newer: 5.0.3\n  Changes: Fixes made-up bugs.",
+    );
+  });
+
+  it("finds endpoints in the controller's own description and reads any of them", async () => {
+    const found = await run("omada.api.read", { find: "client ratelimit" });
+    expect(found).toContain(
+      "1 endpoint of the Open API fit:\n- PATCH /openapi/v1/{omadacId}/sites/{siteId}/clients/{clientMac}/ratelimit – Set ratelimit setting for given client [Client]",
+    );
+    expect(found).toContain("path clientMac (required): string");
+    expect(found).toContain("enable (required): boolean – Rate limit enable.");
+    expect(found).toContain("upUnit: integer (1|2)");
+    expect(await run("omada.api.read", { find: "client" })).not.toContain("/msp/");
+    const ddns = await run("omada.api.read", {
+      path: "/openapi/v1/{omadacId}/sites/{siteId}/setting/service/ddns",
+      query: { searchKey: "home & co" },
+    });
+    expect(ddns).toContain(
+      `GET /openapi/v1/${ID}/sites/${SITE}/setting/service/ddns?searchKey=home%20%26%20co&page=1&pageSize=100`,
+    );
+    expect(ddns).not.toContain("made-up-ddns-password");
+    expect(await run("omada.api.read", { path: "/openapi/../api/info" })).toContain(
+      "must start with",
+    );
+    expect(
+      await run("omada.api.read", {
+        path: "/openapi/v1/{omadacId}/sites/{siteId}/clients/{clientMac}",
+      }),
+    ).toContain("Fill in {clientMac}");
+    expect(changes).toEqual([]);
+  });
+
+  it("previews a change without making it", async () => {
+    const t = (name: string) => tools.get(name)!;
+    expect(
+      await t("omada.network.change").preview!({ action: "client_block", client: "laptop" }),
+    ).toBe(
+      "Blocks Laptop (BB-00-00-00-00-01, IP 192.168.0.50) at site Home. It loses its connection and cannot connect again until it is unblocked.",
+    );
+    expect(
+      await t("omada.network.change").preview!({ action: "wlan_off", wlan: "guests" }),
+    ).toContain('Switches the Wi-Fi network "Guests" at site Home off.');
+    expect(
+      await t("omada.network.change").preview!({
+        action: "port_set",
+        device: "Switch office",
+        port: 4,
+        poe: false,
+        profile: "IoT only",
+      }),
+    ).toBe(
+      "Changes port 4 of Switch office at site Home: PoE off (a device powered over the cable goes off); port profile IoT only.",
+    );
+    expect(
+      await t("omada.network.change").preview!({
+        action: "device_upgrade",
+        device: "Switch office",
+      }),
+    ).toContain("from 5.0.1 to 5.0.3");
+    const change = await t("omada.api.change").preview!({
+      method: "PATCH",
+      path: "/openapi/v1/{omadacId}/sites/{siteId}/wireless-network/ssids/ssid2",
+      body: { name: "Visitors" },
+    });
+    expect(change).toContain(
+      `Sends PATCH /openapi/v1/${ID}/sites/${SITE}/wireless-network/ssids/ssid2 to the Omada controller with:\n{"name":"Visitors"}`,
+    );
+    expect(change).toContain("Now:\n  name: Guests");
+    expect(change).not.toContain("made-up-wifi-key");
+    expect(changes).toEqual([]);
+  });
+
+  it("makes the change once confirmed", async () => {
+    expect(
+      await run("omada.network.change", { action: "client_unblock", client: "BB-00-00-00-00-01" }),
+    ).toBe("Unblocked Laptop.");
+    expect(
+      await run("omada.network.change", {
+        action: "client_rename",
+        client: "printer",
+        name: "Printer hall",
+      }),
+    ).toBe('Renamed BB-00-00-00-00-02 to "Printer hall".');
+    expect(await run("omada.network.change", { action: "wlan_on", wlan: "ssid2" })).toBe(
+      'The Wi-Fi network "Guests" is on now.',
+    );
+    expect(
+      await run("omada.network.change", {
+        action: "port_set",
+        device: "Switch office",
+        port: 4,
+        enabled: false,
+        profile: "IoT only",
+      }),
+    ).toBe("Profile set. Port off. (port 4 of Switch office)");
+    expect(
+      await run("omada.network.change", {
+        action: "port_power_cycle",
+        device: "Switch office",
+        port: 4,
+      }),
+    ).toContain("switched off and on");
+    expect(await run("omada.network.change", { action: "device_locate", device: "AP attic" })).toBe(
+      "The LED of AP attic flashes now.",
+    );
+    expect(
+      await run("omada.api.change", {
+        method: "PATCH",
+        path: "/openapi/v1/{omadacId}/sites/{siteId}/clients/BB-00-00-00-00-01/ratelimit",
+        body: { enable: true, upUnit: 2, upLimit: 10.5 },
+      }),
+    ).toBe(`Done: PATCH /openapi/v1/${ID}/sites/${SITE}/clients/BB-00-00-00-00-01/ratelimit.\n`);
+    expect(changes).toEqual([
+      { method: "POST", path: "clients/BB-00-00-00-00-01/unblock", body: {} },
+      { method: "PATCH", path: "clients/BB-00-00-00-00-02/name", body: { name: "Printer hall" } },
+      { method: "PATCH", path: "wireless-network/ssids/ssid2/enable", body: { ssidEnable: true } },
+      {
+        method: "PUT",
+        path: "switches/AA-00-00-00-00-02/ports/4/profile",
+        body: { profileId: "prof2" },
+      },
+      { method: "PUT", path: "switches/AA-00-00-00-00-02/ports/4/status", body: { status: 0 } },
+      {
+        method: "POST",
+        path: "switches/AA-00-00-00-00-02/multi-ports/poe-recovery",
+        body: { ports: [4] },
+      },
+      { method: "POST", path: "devices/AA-00-00-00-00-03/locate", body: { locateEnable: true } },
+      {
+        method: "PATCH",
+        path: "clients/BB-00-00-00-00-01/ratelimit",
+        body: { enable: true, upUnit: 2, upLimit: 10.5 },
+      },
+    ]);
+  });
+
+  it("says when the role may not change, and never sends a change twice", async () => {
+    const before = changes.length;
+    expect(await run("omada.network.change", { action: "device_reboot", device: "Gateway" })).toBe(
+      "The Omada controller refused: No permission. (-1005). Changing needs an Open API application with the role Admin (or a role that may change this site).",
+    );
+    expect(changes.length).toBe(before + 1);
+  });
+
+  it("never shows the client secret", () => {
     expect(answers.join("\n")).not.toContain(SECRET);
   });
 });

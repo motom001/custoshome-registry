@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.0
+
+- Erreicht die ganze Open API des Controllers mit nur acht Werkzeugen, damit ein Assistent jedes nur einmal erlauben lässt.
+- `omada.network.read` liest einen Bereich: Sites, WLANs, Netzwerke und VLANs, Switch-Ports mit PoE, Firmware, die Einstellungen (Internet, Firewall, ACLs, Portweiterleitungen, Routen, DHCP, DNS, VPN, Profile) und Statistiken (Verkehr, Kanäle, Störungen, fremde Access Points, Zustand).
+- `omada.devices.list` und `omada.clients.list` zeigen ein Gerät oder einen Client im Detail; `known` listet auch Clients, die gerade offline sind.
+- `omada.api.read` durchsucht die Beschreibung der Open API, die der Controller selbst liefert, und liest jeden GET-Endpunkt.
+- Ändern mit Bestätigung: `omada.network.change` (Client sperren, umbenennen, neu verbinden; Gerät neu starten, orten, aktualisieren; WLAN ein oder aus; Switch-Port und PoE) und `omada.api.change` für jeden anderen Endpunkt. Dafür braucht die Open-API-Anwendung die Rolle Admin.
+- Geheimnisse des Netzwerks (WLAN-Passwörter, VPN-Schlüssel) werden nie gezeigt.
+
 ## 0.2.1
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
