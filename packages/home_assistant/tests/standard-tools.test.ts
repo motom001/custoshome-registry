@@ -254,10 +254,10 @@ describe("home_assistant standard tools", () => {
       unit: "°C",
     });
     expect(
-      asked.some((a) =>
-        /filter_entity_id=sensor\.living_temperature&end_time=.*&minimal_response&no_attributes$/.test(
-          a,
-        ),
+      asked.some(
+        (a) =>
+          a.includes("filter_entity_id=sensor.living_temperature&end_time=") &&
+          a.endsWith("&minimal_response&no_attributes"),
       ),
     ).toBe(true);
     expect(
