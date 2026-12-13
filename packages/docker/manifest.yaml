@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Ändert nichts.
-version: 0.3.0
+version: 0.4.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -42,7 +42,7 @@ code:
     - name: containers.inspect
       title: Show a container
       de: { title: Container anzeigen }
-      description: Shows state, health, start time, exit code, restarts and restart policy of one container. Leaves out environment variables and labels.
+      description: Shows state, health, start time, exit code, restarts, restart policy, network mode, the addresses on each network and the port mapping (container port, protocol, published host address) of one container. Leaves out environment variables and labels.
       kind: read
       input:
         type: object
@@ -121,6 +121,6 @@ code:
     - name: discovery.findings
       title: Findings for "Found"
       de: { title: Funde für „Gefunden“ }
-      description: Lists the running containers as findings for CustosHome's page "Found" - image, container name and published TCP ports - so CustosHome can suggest the matching packages. Names nothing else.
+      description: Lists the running containers as findings for CustosHome's page "Found" - image, container name, state, published and unpublished TCP ports, network mode, addresses on Docker networks and names that look like a domain (container name, VIRTUAL_HOST, Traefik Host rule) - so CustosHome can suggest the matching packages and find the address that answers. Leaves out environment variables and other labels.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

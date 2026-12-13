@@ -26,9 +26,15 @@ const CONTAINERS = [
     Image: "postgres:17",
     State: "running",
     Status: "Up 3 days",
-    Labels: { "com.docker.compose.project": "garden", "com.docker.compose.service": "db" },
+    Labels: {
+      "com.docker.compose.project": "garden",
+      "com.docker.compose.service": "db",
+      VIRTUAL_HOST: "db.example.org",
+      "traefik.http.routers.db.rule": "Host(`garden.example.org`)",
+    },
     Mounts: [{ Type: "volume", Name: "garden-data" }],
-    NetworkSettings: { Networks: { garden_default: {} } },
+    HostConfig: { NetworkMode: "garden_default" },
+    NetworkSettings: { Networks: { garden_default: { IPAddress: "172.20.0.5" } } },
     Ports: [
       { IP: "0.0.0.0", PrivatePort: 5432, PublicPort: 15432, Type: "tcp" },
       { IP: "::", PrivatePort: 5432, PublicPort: 15432, Type: "tcp" },
@@ -59,7 +65,11 @@ const INSPECT = {
     FinishedAt: "2026-12-12T10:00:00Z",
     Health: { Status: "unhealthy" },
   },
-  HostConfig: { RestartPolicy: { Name: "unless-stopped" } },
+  HostConfig: { RestartPolicy: { Name: "unless-stopped" }, NetworkMode: "bridge" },
+  NetworkSettings: {
+    Networks: { bridge: { IPAddress: "172.17.0.9" } },
+    Ports: { "8080/tcp": [{ HostIp: "0.0.0.0", HostPort: "18080" }], "9090/udp": null },
+  },
 };
 const STATS = {
   memory_stats: { usage: 300_000_000, limit: 1_000_000_000, stats: { inactive_file: 100_000_000 } },
@@ -202,6 +212,11 @@ describe("docker package", () => {
           ports: [15432, 9187],
           port: 15432,
           host: "",
+          status: "Up 3 days",
+          mode: "garden_default",
+          networks: [{ name: "garden_default", ip: "172.20.0.5" }],
+          private: [5432, 9187, 5433],
+          domains: ["db.example.org", "garden.example.org"],
         },
       ],
     });
@@ -223,6 +238,10 @@ describe("docker package", () => {
     expect(text).toContain("Exit code: 1");
     expect(text).toContain("Restarts: 4");
     expect(text).toContain("Restart policy: unless-stopped");
+    expect(text).toContain("Network mode: bridge");
+    expect(text).toContain("Network bridge: 172.17.0.9");
+    expect(text).toContain("Port 8080/tcp: published on 0.0.0.0:18080");
+    expect(text).toContain("Port 9090/udp: not published");
     expect(text).not.toContain("made-up-secret-123");
     expect(await run("docker.containers.inspect", { container: "nothing" })).toBe(
       "No container with that name.",
