@@ -1,13 +1,27 @@
 name: Registry
 
 # Checks, builds and (once the signing key is set) signs and publishes the catalogue, through the shared
-# registry workflow of basis-app. Until the secret BASIS_REGISTRY_KEY exists, nothing is published.
+# registry workflow of basis-app. The public key is catalogue.key; the private one lives only in the secret BASIS_REGISTRY_KEY.
 on:
   pull_request:
-    paths: ["packages/**", "registry.yaml", "anchors.yaml", ".github/workflows/registry.yml"]
+    paths:
+      [
+        "packages/**",
+        "registry.yaml",
+        "anchors.yaml",
+        "catalogue.key",
+        ".github/workflows/registry.yml",
+      ]
   push:
     branches: [main]
-    paths: ["packages/**", "registry.yaml", "anchors.yaml", ".github/workflows/registry.yml"]
+    paths:
+      [
+        "packages/**",
+        "registry.yaml",
+        "anchors.yaml",
+        "catalogue.key",
+        ".github/workflows/registry.yml",
+      ]
   workflow_dispatch:
 
 permissions:
@@ -23,8 +37,10 @@ jobs:
     with:
       # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip), net_ws (zigbee2mqtt), net_tls (google_cast) and net_header (ugreen) need 0.11.1-next.202612131649.
       tools: "0.11.1-next.202612131649"
-      publish: false
+      publish: true
     permissions:
       contents: read
       pages: write
       id-token: write
+    secrets:
+      signing-key: ${{ secrets.BASIS_REGISTRY_KEY }}
