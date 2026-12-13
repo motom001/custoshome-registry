@@ -101,7 +101,9 @@ let xoro: string;
 const asked: string[] = [];
 let tools: Map<string, PackageToolHandle>;
 let settings: Record<string, string> = {};
-let loggedIn = false;
+// Sessions the made-up Xoro handed out; it knows a client only by the cookie, as the real one does.
+const sessions = new Set<string>();
+let next = 1;
 const answers: string[] = [];
 
 beforeAll(async () => {
@@ -117,13 +119,19 @@ beforeAll(async () => {
       if (req.method !== "POST") return void res.writeHead(405).end();
       const form = new URLSearchParams(body);
       if (req.url === "/cgi-bin/login.cgi" && form.get("cmd") === "login") {
-        loggedIn = form.get("username") === USER && form.get("password") === PASSWORD;
+        if (form.get("username") === USER && form.get("password") === PASSWORD) {
+          const id = `made-up-session-${next++}`;
+          sessions.add(id);
+          res.setHeader("set-cookie", `SESSIONID=${id}; Path=/; HttpOnly`);
+        }
         res.setHeader("content-type", "text/html");
         return void res.end("<html><title>XORO-8100 > Basic Information</title></html>");
       }
       if (req.url === "/cgi-bin/index.cgi" && form.get("cmd") === "basic_info") {
         // Without a login the made-up Xoro answers with its login page, as a guess of what the real one does.
-        if (!loggedIn) return void res.end("<html><form action=/cgi-bin/login.cgi></form></html>");
+        const id = /SESSIONID=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+        if (!id || !sessions.has(id))
+          return void res.end("<html><form action=/cgi-bin/login.cgi></form></html>");
         res.setHeader("content-type", "text/plain");
         return void res.end(JSON.stringify(STATUS));
       }
@@ -185,7 +193,7 @@ describe("xoro_satip package", () => {
     expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
   });
 
-  it("logs in once when the status is refused, then gives an overview", async () => {
+  it("logs in when the status is refused, keeps the session cookie for the call, then gives an overview", async () => {
     expect(await run("xoro_satip.system.info")).toBe(
       'Xoro SAT>IP Server 8100 "Example SAT>IP", firmware 2.2.21, hardware 1.3, reachable.\n' +
         "Tuners: 8, 2 in use. Clients: 2.\nMemory used: 34%.\nRunning for 12 days; 03:10.\n",
@@ -257,8 +265,17 @@ describe("xoro_satip package", () => {
     settings = { ...settings, proxy_username: "", proxy_password: "" };
   });
 
+  it("starts every call without a session", async () => {
+    const before = asked.length;
+    await run("xoro_satip.system.info");
+    expect(asked.slice(before).map((a) => a.split(" ")[1])).toEqual([
+      "/cgi-bin/index.cgi",
+      "/cgi-bin/login.cgi",
+      "/cgi-bin/index.cgi",
+    ]);
+  });
+
   it("explains a refused login", async () => {
-    loggedIn = false;
     settings = { ...settings, password: "wrong" };
     expect(await run("xoro_satip.system.info")).toContain("The Xoro does not hand out its status.");
     settings = { ...settings, username: "" };

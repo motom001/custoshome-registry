@@ -11,7 +11,10 @@
  * and gets JSON: server_info (firmware, hardware, name, frontends, clients, memory, uptime) and one entry per
  * frontend (playing, lock, client, frequency, polarisation, symbol rate, standard, modulation, level, quality,
  * PIDs). The package sends only that command and, when the server does not answer it, the login of the web
- * interface (POST /cgi-bin/login.cgi, cmd=login) once before asking again. Nothing else is ever posted.
+ * interface (POST /cgi-bin/login.cgi, cmd=login) once before asking again. Nothing else is ever posted. The Xoro
+ * holds the login in a session cookie; the runner keeps it for the rest of the call (@basis-app/packages
+ * 0.11.1-next.202612131622 or newer), the package never sees it. gmi.cgi, which answers without a login and can
+ * reset the Xoro, is never called.
  * Level in dBm and quality in % are computed as the web interface does: (10 × sq − 3440) / 48 and ber × 20 / 3.
  */
 #include <math.h>
