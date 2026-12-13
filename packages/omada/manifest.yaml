@@ -1,0 +1,128 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: omada
+name: Omada
+description: Reads the network of a TP-Link Omada controller in the home network through its Open API, never through the cloud (internet line, network devices, connected clients, alerts). Changes nothing.
+de:
+  name: Omada
+  description: Liest das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, verbundene Geräte, Warnungen). Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network]
+icon: package
+dependencies: {}
+code:
+  module: code/omada.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of the controller
+      type: address
+      required: true
+      example: https://192.168.1.10:8043
+      help: The local address of the controller with its port, as under Open API "Interface Access Address". The controller shows a self-signed certificate; trust it below once the address is saved.
+      de:
+        name: Adresse des Controllers
+        help: Die lokale Adresse des Controllers mit Port, wie unter Open API "Interface Access Address". Der Controller zeigt ein selbst signiertes Zertifikat; vertrau ihm unten, sobald die Adresse gespeichert ist.
+    - key: client_id
+      name: Client ID
+      type: text
+      required: true
+      maxLength: 200
+      help: From Global View, Settings, Platform Integration, Open API, an application in client mode with the role Viewer.
+      de:
+        name: Client-ID
+        help: Aus Globale Ansicht, Einstellungen, Plattform-Integration, Open API, eine Anwendung im Client-Modus mit der Rolle Viewer.
+    - key: client_secret
+      name: Client secret
+      type: secret
+      required: true
+      help: Shown once when the application is created.
+      de:
+        name: Client-Secret
+        help: Wird beim Anlegen der Anwendung einmal angezeigt.
+    - key: omada_id
+      name: Omada ID
+      type: text
+      maxLength: 80
+      help: Only if the controller does not name it itself; shown on the same Open API page.
+      de:
+        name: Omada-ID
+        help: Nur falls der Controller sie nicht selbst nennt; steht auf derselben Open-API-Seite.
+  tools:
+    - name: network.overview
+      title: Network overview
+      de: { title: Netzwerk-Überblick }
+      description: Shows per site whether the internet line is online (IP, provider, latency, loss), how many gateways, switches and access points are connected, the clients, and which device is not connected.
+      kind: read
+      input:
+        type: object
+        properties:
+          site:
+            {
+              type: string,
+              maxLength: 80,
+              description: Name or id of a site; without it all sites.,
+            }
+        additionalProperties: false
+    - name: devices.list
+      title: List network devices
+      de: { title: Netzwerkgeräte auflisten }
+      description: Lists gateways, switches and access points with state, IP, uptime, CPU, memory, firmware and uplink.
+      kind: read
+      input:
+        type: object
+        properties:
+          site:
+            {
+              type: string,
+              maxLength: 80,
+              description: Name or id of a site; without it all sites.,
+            }
+          query: { type: string, maxLength: 80, description: Part of the device name or model. }
+        additionalProperties: false
+    - name: clients.list
+      title: List connected clients
+      de: { title: Verbundene Geräte auflisten }
+      description: Lists the clients connected now with IP, Wi-Fi (network, access point, signal) or wired port, how long and how much traffic.
+      kind: read
+      input:
+        type: object
+        properties:
+          site:
+            {
+              type: string,
+              maxLength: 80,
+              description: Name or id of a site; without it all sites.,
+            }
+          query:
+            {
+              type: string,
+              maxLength: 80,
+              description: Part of the name,
+              IP,
+              MAC address or vendor.,
+            }
+          wireless: { type: boolean, description: true only Wi-Fi clients, false only wired ones. }
+        additionalProperties: false
+    - name: logs.list
+      title: Read alerts and events
+      de: { title: Warnungen und Ereignisse lesen }
+      description: Returns the alerts (or with kind events the events) of the last hours, 24 unless hours says otherwise (at most 720).
+      kind: read
+      input:
+        type: object
+        properties:
+          site:
+            {
+              type: string,
+              maxLength: 80,
+              description: Name or id of a site; without it all sites.,
+            }
+          kind: { type: string, enum: [alerts, events], description: alerts unless given. }
+          hours: { type: integer, minimum: 1, maximum: 720, description: How many hours back. }
+        additionalProperties: false
