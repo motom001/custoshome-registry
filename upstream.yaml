@@ -1,0 +1,166 @@
+# The upstream of every package: the official docs of the API or app it talks to, and the sources the weekly
+# workflow "Upstream" watches (.github/workflows/upstream.yml, scripts/upstream.mjs). `known` is the state the
+# package was last checked against. When the workflow reports a change in an issue, check the package, then set
+# `known` to the new state here; the next run closes the issue.
+#
+# Kinds: release (GitHub release, else newest tag), commits (newest commit touching `path`), file (`pattern` or
+# hash), page (`pattern` required), feed (newest entry), npm. `compare: minor` or `major` ignores smaller releases.
+# Where a vendor publishes nothing to watch, a well-kept community library of the same API stands in.
+packages:
+  ablago:
+    docs: https://github.com/motom001/dms
+    watch:
+      - name: API v1
+        kind: commits
+        repo: motom001/dms
+        path: server/src/http/api-v1
+
+  adguard_home:
+    docs: https://github.com/AdguardTeam/AdGuardHome/tree/master/openapi
+    watch:
+      - name: API changelog
+        kind: file
+        url: https://raw.githubusercontent.com/AdguardTeam/AdGuardHome/master/openapi/CHANGELOG.md
+        pattern: "## (v[\\d.]+): API changes"
+        known: "v1.0.1"
+      - name: Release
+        kind: release
+        repo: AdguardTeam/AdGuardHome
+        compare: minor
+
+  docker:
+    docs: https://docs.docker.com/reference/api/engine/
+    watch:
+      - name: Engine API version history
+        kind: file
+        url: https://raw.githubusercontent.com/moby/moby/master/api/docs/CHANGELOG.md
+        pattern: "## (v[\\d.]+) API changes"
+        known: "v1.57"
+
+  domusvox:
+    docs: https://github.com/motom001/custoshome-registry/tree/main/packages/domusvox
+    note: own app; its tools come live from the MCP server of DomusVox, nothing fixed to watch
+    watch: []
+
+  google_cast:
+    docs: https://developers.google.com/cast
+    watch:
+      - name: pychromecast (community library of the Cast protocol)
+        kind: release
+        repo: home-assistant-libs/pychromecast
+        compare: minor
+
+  home_assistant:
+    docs: https://developers.home-assistant.io/docs/api/rest
+    watch:
+      - name: Release
+        kind: release
+        repo: home-assistant/core
+        compare: minor
+      - name: Developer blog (API changes are announced here)
+        kind: feed
+        url: https://developers.home-assistant.io/blog/rss.xml
+
+  homey:
+    docs: https://api.developer.homey.app
+    watch:
+      - name: homey-api (official Web API client)
+        kind: npm
+        package: homey-api
+        compare: minor
+        known: "3.21"
+
+  hue:
+    docs: https://developers.meethue.com/develop/hue-api-v2/
+    watch:
+      - name: Bridge software
+        kind: page
+        url: https://www.philips-hue.com/en-gb/support/release-notes/bridge
+        pattern: "Bridge v2 Software version (\\d+\\.\\d+)"
+
+  influxdb:
+    docs: https://docs.influxdata.com/influxdb/v2/api/
+    watch:
+      - name: OpenAPI of InfluxDB 2
+        kind: file
+        url: https://raw.githubusercontent.com/influxdata/openapi/master/contracts/oss.yml
+        known: "sha256:3ce41ed70b23bbe3"
+
+  jellyfin:
+    docs: https://api.jellyfin.org
+    watch:
+      - name: Release
+        kind: release
+        repo: jellyfin/jellyfin
+        compare: minor
+
+  netcup_ccp:
+    docs: https://github.com/motom001/netcup-ccp
+    watch:
+      - name: Release
+        kind: release
+        repo: motom001/netcup-ccp
+        compare: minor
+
+  npm:
+    docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
+    watch:
+      - name: API schema
+        kind: file
+        url: https://raw.githubusercontent.com/NginxProxyManager/nginx-proxy-manager/develop/backend/schema/swagger.json
+        known: "sha256:1eb9890cb47b06bb"
+      - name: Release
+        kind: release
+        repo: NginxProxyManager/nginx-proxy-manager
+        compare: minor
+
+  omada:
+    docs: https://community.tp-link.com/en/business/forum/topic/590430
+    watch:
+      - name: Omada Network Application
+        kind: page
+        url: https://support.omadanetworks.com/au/product/omada-software-controller/
+        pattern: "Omada_Network_Application_v(\\d+\\.\\d+)"
+
+  printer:
+    docs: https://www.pwg.org/ipp/everywhere.html
+    note: IPP is a fixed standard of the PWG, without a feed of changes
+    watch: []
+
+  reolink:
+    docs: https://support.reolink.com/hc/en-us/articles/900000625763
+    watch:
+      - name: reolink_aio (community library of the HTTP API)
+        kind: release
+        repo: starkillerOG/reolink_aio
+        compare: minor
+
+  tvheadend:
+    docs: https://github.com/tvheadend/tvheadend
+    watch:
+      - name: HTTP API
+        kind: commits
+        repo: tvheadend/tvheadend
+        path: src/api
+
+  ugreen:
+    docs: https://github.com/Tom-Bom-badil/home-assistant_ugreen-nas
+    note: UGREEN does not document the API of UGOS
+    watch:
+      - name: home-assistant_ugreen-nas (community integration of the same API)
+        kind: release
+        repo: Tom-Bom-badil/home-assistant_ugreen-nas
+        compare: minor
+
+  xoro_satip:
+    docs: https://www.satip.info
+    note: SAT>IP is a fixed standard and the Xoro has no documented API of its own
+    watch: []
+
+  zigbee2mqtt:
+    docs: https://www.zigbee2mqtt.io/guide/usage/mqtt_topics_and_messages.html
+    watch:
+      - name: Release
+        kind: release
+        repo: Koenkk/zigbee2mqtt
+        compare: minor

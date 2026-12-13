@@ -27,6 +27,10 @@ Node 22.18 oder neuer. `npm install`, dann `npm run check`: prüft jedes Paket m
 
 Der Katalog wird bei jedem Pull Request geprüft und gebaut. Signiert und veröffentlicht wird er, sobald der Signaturschlüssel eingerichtet ist (Secret `BASIS_REGISTRY_KEY`).
 
+## Upstream beobachten
+
+Jedes Paket spricht mit einer API oder App, die sich ändert, ohne uns zu fragen. [`upstream.yaml`](upstream.yaml) nennt je Paket die offizielle Dokumentation und die Quellen, die beobachtet werden (GitHub-Releases, eine OpenAPI-Spezifikation oder ein API-Changelog, eine Seite mit Release Notes, ein npm-Paket), jede mit dem Stand, gegen den das Paket zuletzt geprüft wurde (`known`). Jeden Sonntag vergleicht der Workflow „Upstream" sie und öffnet je Paket mit einer Änderung ein Issue (Label `upstream`), mit Links und den Zeilen der Release Notes, die von Brüchen, veralteten oder entfernten Dingen sprechen. Paket prüfen, `known` auf den neuen Stand setzen, und der nächste Lauf schließt das Issue. Ein neues Paket braucht einen Eintrag; `npm test` sagt Bescheid. Ein Secret ist nicht nötig.
+
 ## Regeln
 
 - Pakete beginnen nur lesend. Ein Werkzeug, das etwas ändert, muss fragen, bevor es handelt.
