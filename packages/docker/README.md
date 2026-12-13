@@ -10,6 +10,8 @@ CustosHome mounts the Docker socket and passes this package only a fixed list of
 | -------------- | ------------------------------------------------------------------------------------------ |
 | Docker address | empty with the socket mounted into CustosHome; only for Docker on another host its address |
 
+Each Docker host is a connection of its own (the package has several instances): the first one reads the socket mounted into CustosHome, every further one gets the read-only address of its host. Each tool then takes `instance`, and the assistant may be allowed some hosts and not others (`docker.@nas.containers.list`).
+
 ## Tools
 
 | Tool                        | What it answers                                                                                              |

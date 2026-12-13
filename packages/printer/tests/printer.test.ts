@@ -184,7 +184,7 @@ let origin: string;
 const asked: string[] = [];
 const ops = new Set<number>();
 let tools: Map<string, PackageToolHandle>;
-let settings: Record<string, string> = {};
+let settings: Record<string, Record<string, string>> = {};
 const answers: string[] = [];
 
 beforeAll(async () => {
@@ -239,7 +239,12 @@ beforeAll(async () => {
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  settings = { address: origin, address_2: `${origin}/printers/Inkjet` };
+  // One instance per printer (ADR 0004 of basis-app), each with its own address and sign-in.
+  settings = {
+    default: { address: origin },
+    inkjet: { address: `${origin}/printers/Inkjet` },
+    attic: { address: `${origin}/ipp/missing` },
+  };
 
   const manifest = parseManifestText(readFileSync(`${dir}/manifest.yaml`, "utf8")).value;
   const { code, problems } = readCode((manifest as { code: unknown }).code, app);
@@ -263,9 +268,20 @@ beforeAll(async () => {
     logger: memoryLogger(),
     limits: { seconds: 10 },
   });
-  runner.useSettings(async () => settings);
+  runner.useSettings(async (_id, instance) => settings[instance ?? "default"] ?? {});
   await runner.load([
-    { id: "printer", name: "Printers", version: "0.1.0", module, code: code!, confirmed: [origin] },
+    {
+      id: "printer",
+      name: "Printers",
+      version: "0.1.0",
+      module,
+      code: code!,
+      instances: [
+        { id: "default", name: "Office", confirmed: [origin] },
+        { id: "inkjet", name: "Inkjet in the study", confirmed: [origin] },
+        { id: "attic", name: "Attic printer", confirmed: [origin] },
+      ],
+    },
   ]);
   tools = new Map(runner.tools().map((t) => [t.name, t]));
 });
@@ -280,29 +296,31 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await call(name, input)).text;
 
 describe("printer package", () => {
-  it("offers three tools, all read-only", () => {
+  it("offers three tools, all read-only, each for one of the printers", () => {
     expect([...tools.keys()].sort()).toEqual([
       "printer.jobs.list",
       "printer.status.get",
       "printer.supplies.list",
     ]);
     expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+    expect(tools.get("printer.status.get")!.inputSchema).toMatchObject({
+      properties: { instance: { enum: ["default", "inkjet", "attic"] } },
+      required: ["instance"],
+    });
   });
 
-  it("shows the state of every printer with its reasons in plain words", async () => {
-    const { text, data } = await call("printer.status.get");
+  it("shows the state of a printer with its reasons in plain words", async () => {
+    const { text, data } = await call("printer.status.get", { instance: "default" });
     expect(text).toBe(
       "Office laser (Example LaserJet 400), Study: stopped, 2 jobs waiting.\n" +
         "Message: Load paper in tray 2\n" +
         "Reasons: out of paper (error), toner low (warning)\n" +
-        "Supplies: Black Toner 8% (low), Drum 70%\n" +
-        "\nInkjet (Example InkTank 7): idle, 0 jobs waiting.\n" +
-        "Supplies: Cyan 55%, Magenta 40%, Yellow some left, Black 100%\n",
+        "Supplies: Black Toner 8% (low), Drum 70%\n",
     );
     expect(data).toMatchObject({
       printers: [
         {
-          printer: 1,
+          printer: "default",
           name: "Office laser",
           state: "stopped",
           accepting: true,
@@ -323,30 +341,27 @@ describe("printer package", () => {
             { name: "Drum", type: "opc", level: 70, low: false },
           ],
         },
-        { printer: 2, name: "Inkjet", state: "idle", reasons: [] },
       ],
     });
-  });
-
-  it("picks one printer by number or by part of its name", async () => {
-    expect(await run("printer.status.get", { printer: "2" })).toBe(
+    expect(await run("printer.status.get", { instance: "inkjet" })).toBe(
       "Inkjet (Example InkTank 7): idle, 0 jobs waiting.\n" +
         "Supplies: Cyan 55%, Magenta 40%, Yellow some left, Black 100%\n",
     );
-    expect(await run("printer.supplies.list", { printer: "laserjet" })).toBe(
-      "Office laser:\n- Black Toner 8% (low)\n- Drum 70%\n",
-    );
-    expect(await run("printer.status.get", { printer: "garage" })).toBe(
-      'No printer fits. Without "printer", all printers of the settings are shown.',
-    );
+  });
+
+  it("needs the printer when there are several", async () => {
+    await expect(tools.get("printer.status.get")!.run({})).rejects.toThrow(/instance/);
   });
 
   it("lists the supplies with level and whether they are low", async () => {
-    const { data } = await call("printer.supplies.list", { printer: "ink" });
+    expect(await run("printer.supplies.list", { instance: "default" })).toBe(
+      "Office laser:\n- Black Toner 8% (low)\n- Drum 70%\n",
+    );
+    const { data } = await call("printer.supplies.list", { instance: "inkjet" });
     expect(data).toEqual({
       printers: [
         {
-          printer: 2,
+          printer: "inkjet",
           name: "Inkjet",
           supplies: [
             {
@@ -392,7 +407,7 @@ describe("printer package", () => {
   });
 
   it("lists the jobs in the queue, with times in UTC", async () => {
-    const { text, data } = await call("printer.jobs.list", { printer: "1" });
+    const { text, data } = await call("printer.jobs.list", { instance: "default" });
     expect(text).toBe(
       "Office laser: 2 waiting jobs:\n" +
         "- #41 Shopping list: stopped, by anna, sent 2026-12-13T09:15\n" +
@@ -402,7 +417,7 @@ describe("printer package", () => {
       which: "not-completed",
       printers: [
         {
-          printer: 1,
+          printer: "default",
           jobs: [
             {
               id: 41,
@@ -416,28 +431,29 @@ describe("printer package", () => {
         },
       ],
     });
-    expect(await run("printer.jobs.list", { printer: "1", completed: true })).toBe(
+    expect(await run("printer.jobs.list", { instance: "default", completed: true })).toBe(
       "Office laser: no completed jobs.\n",
     );
   });
 
-  it("explains a queue that needs a sign-in, and signs in when set", async () => {
-    expect(await run("printer.jobs.list", { printer: "2" })).toBe(
-      "Inkjet: the queue cannot be read, the printer asks for a user name and password (401); set them under Settings of the package.\n",
+  it("explains a queue that needs a sign-in, and signs in with that printer's settings", async () => {
+    expect(await run("printer.jobs.list", { instance: "inkjet" })).toBe(
+      "Inkjet: the queue cannot be read, the printer asks for a user name and password (401); set them in the settings of this printer.\n",
     );
-    settings = { ...settings, user: USER, password: PASSWORD };
-    expect(await run("printer.jobs.list", { printer: "2" })).toBe("Inkjet: no waiting jobs.\n");
+    settings.inkjet = { ...settings.inkjet!, user: USER, password: PASSWORD };
+    expect(await run("printer.jobs.list", { instance: "inkjet" })).toBe(
+      "Inkjet: no waiting jobs.\n",
+    );
   });
 
-  it("says when a printer cannot be read, and goes on with the others", async () => {
-    const before = settings;
-    settings = { ...settings, address_3: `${origin}/ipp/missing` };
-    const text = await run("printer.status.get");
-    expect(text).toContain("Office laser (Example LaserJet 400)");
-    expect(text).toContain(
-      "Printer 3 has no IPP printer at this path (404); for many printers it is /ipp/print.\n",
+  it("says when a printer cannot be read, by the name of its instance", async () => {
+    const { text, data } = await call("printer.status.get", { instance: "attic" });
+    expect(text).toBe(
+      "Attic printer has no IPP printer at this path (404); for many printers it is /ipp/print.\n",
     );
-    settings = before;
+    expect(data).toEqual({
+      printers: [{ printer: "attic", name: "Attic printer", reachable: false }],
+    });
   });
 
   it("only reads, and never shows the password", async () => {
@@ -447,11 +463,11 @@ describe("printer package", () => {
   });
 
   it("asks for the address when it is missing", async () => {
-    const before = settings;
-    settings = {};
-    expect(await run("printer.status.get")).toBe(
-      "The address of the printer is missing in the settings of the package.",
+    const before = settings.attic;
+    settings.attic = {};
+    expect(await run("printer.status.get", { instance: "attic" })).toBe(
+      "The address of the printer is missing in its settings.",
     );
-    settings = before;
+    settings.attic = before!;
   });
 });

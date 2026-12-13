@@ -19,6 +19,7 @@ contents:
   discovery: contents/discovery.yaml
 code:
   module: code/tvheadend.wasm
+  instances: many
   addresses: [address]
   settings:
     - key: address

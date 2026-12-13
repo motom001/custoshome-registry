@@ -7,13 +7,11 @@ Das Paket spricht das **lokale Cast-Protokoll** mit dem Gerät im Heimnetz (TLS 
 ## Einrichten
 
 1. Finde die IP-Adresse des Geräts heraus, etwa in deinem Router, und gib ihm dort eine feste Adresse.
-2. Öffne in CustosHome das Paket und trag ein:
+2. Leg in CustosHome für jedes Gerät eine eigene Verbindung an (das Paket hat mehrere Instanzen), gib ihr den Namen, den der Assistent nutzen soll, etwa „Fernseher Wohnzimmer“, und trag ein:
 
-| Einstellung                     | Was                                                                  |
-| ------------------------------- | -------------------------------------------------------------------- |
-| Adresse des Cast-Geräts         | `https://<IP-Adresse>:8009`, z. B. `https://192.168.1.50:8009`       |
-| Name des Cast-Geräts            | freiwillig, wie der Assistent es nennt, z. B. „Fernseher Wohnzimmer“ |
-| Zweites, drittes Gerät und Name | freiwillig, dasselbe für bis zu zwei weitere Geräte                  |
+| Einstellung             | Was                                                          |
+| ----------------------- | ------------------------------------------------------------ |
+| Adresse des Cast-Geräts | `https://<IP-Adresse>:8009`, z. B. `https://192.0.2.50:8009` |
 
 Die Adresse beginnt mit `https://`, weil Cast TLS spricht; eine Webseite steckt nicht dahinter. Android TV und Google TV antworten nur, wenn Cast eingebaut ist (das ist fast immer so; bei manchen muss es unter Einstellungen, Apps, Google Cast oder Chromecast built-in eingeschaltet werden).
 
@@ -21,9 +19,11 @@ Die Adresse beginnt mit `https://`, weil Cast TLS spricht; eine Webseite steckt 
 
 | Werkzeug                   | Was es beantwortet                                                                                                  |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `google_cast.devices.list` | jedes Gerät: App, spielt oder pausiert, Titel, Lautstärke, Standby oder nicht erreichbar; Filter nach Namensteil    |
-| `google_cast.devices.get`  | ein Gerät ganz: App und ihr Statustext, Titel, Serie oder Interpret, Position und Länge, Lautstärke, Stumm, Eingang |
-| `google_cast.system.info`  | wie viele Geräte eingerichtet sind und wie viele antworten                                                          |
+| `google_cast.devices.list` | das Gerät: App, spielt oder pausiert, Titel, Lautstärke, Standby oder nicht erreichbar                              |
+| `google_cast.devices.get`  | das Gerät ganz: App und ihr Statustext, Titel, Serie oder Interpret, Position und Länge, Lautstärke, Stumm, Eingang |
+| `google_cast.system.info`  | ob das Gerät antwortet                                                                                              |
+
+Jedes Gerät ist eine Instanz des Pakets, deshalb nimmt jedes Werkzeug `instance`, den Kurznamen des Geräts, sobald es mehr als eines gibt; der Assistent kann einzelne Geräte erlaubt bekommen und andere nicht (`google_cast.@wohnzimmer.devices.get`).
 
 Die Daten folgen den Smart-Home-Werkzeugen von CustosHome ([docs/smart-home-tools.md](https://github.com/motom001/custoshome/blob/main/docs/smart-home-tools.md)): Art `video_player`, `on_off` (nur wenn das Gerät sagt, ob es im Standby ist), `level` (Lautstärke in %), `app` und `playback_state` (nach den Matter-Clustern Application Launcher und Media Playback), der Rest unter `other`.
 

@@ -17,6 +17,7 @@ icon: package
 dependencies: {}
 code:
   module: code/hue.wasm
+  instances: many
   addresses: [address]
   settings:
     - key: address

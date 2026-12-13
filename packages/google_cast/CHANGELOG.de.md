@@ -6,4 +6,4 @@
 
 ## 0.1.0
 
-- Erste Version: welche App läuft, was spielt, Lautstärke, Stumm und Standby von bis zu drei Cast-Geräten (Chromecast, Android TV, Google TV) über das lokale Cast-Protokoll. Nur lesend.
+- Erste Version: welche App läuft, was spielt, Lautstärke, Stumm und Standby von Cast-Geräten (Chromecast, Android TV, Google TV), eine Instanz des Pakets je Gerät, über das lokale Cast-Protokoll. Nur lesend.
