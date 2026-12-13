@@ -1,0 +1,30 @@
+name: Registry
+
+# Checks, builds and (once the signing key is set) signs and publishes the catalogue, through the shared
+# registry workflow of basis-app. Until the secret BASIS_REGISTRY_KEY exists, nothing is published.
+on:
+  pull_request:
+    paths: ["packages/**", "registry.yaml", "anchors.yaml", ".github/workflows/registry.yml"]
+  push:
+    branches: [main]
+    paths: ["packages/**", "registry.yaml", "anchors.yaml", ".github/workflows/registry.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  registry:
+    uses: motom001/basis-app/.github/workflows/registry.yml@main
+    with:
+      # MCP tools in package code need @basis-app/packages 0.11.1 or newer.
+      tools: "0.11.1-next.202612130702"
+      publish: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

@@ -1,0 +1,17 @@
+name: Title
+
+# Pull request titles follow Conventional Commits, through the shared workflow of basis-app.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Title
+    uses: motom001/basis-app/.github/workflows/pr-title.yml@main
