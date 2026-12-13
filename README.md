@@ -10,9 +10,17 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 - A workflow checks every package, builds the catalogue and signs it. CustosHome installs only packages from a catalogue whose signature it trusts.
 - Schema, signature, checks and runner come from `@basis-app/packages`, the same tools every registry of the family uses (Ablago, DomusVox, CustosHome). Only what is special to CustosHome stays here.
 
-## Status
+## Packages
 
-Early planning. There are no packages yet.
+| Package                   | What it reads                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| [docker](packages/docker) | containers, their logs, images, Docker's state; read-only through a socket proxy |
+
+## Working on a package
+
+Node 22.18 or newer. `npm install`, then `npm run check`: checks every package with `basis-registry`, builds its code from source with the WASI SDK (fetched in a fixed version) and runs the package tests against made-up services. The rules of the family: [registry/RULES.md](https://github.com/motom001/basis-app/blob/main/registry/RULES.md) of basis-app.
+
+The catalogue is checked and built on every pull request. It is signed and published once the signing key is set up (secret `BASIS_REGISTRY_KEY`).
 
 ## Rules
 

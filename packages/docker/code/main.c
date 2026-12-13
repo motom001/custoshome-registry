@@ -1,0 +1,329 @@
+/*
+ * The docker package of CustosHome: reads containers, their logs, images and the engine's state through a
+ * read-only socket proxy. Changes nothing; every tool is kind "read".
+ *
+ * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
+ *   {"action":"tool","tool":"containers.list","input":{...},"preview":false,"settings":{"proxy":"http://…:2375"}}
+ * and gets plain text through `result`.
+ */
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "json.h"
+
+#define IMPORT(name) __attribute__((import_module("basis"), import_name(name)))
+#define EXPORT(name) __attribute__((export_name(name)))
+
+IMPORT("net") int32_t basis_net(const char *json, int32_t len, const char *body, int32_t body_len);
+IMPORT("answer_length") int32_t basis_answer_length(void);
+IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
+IMPORT("result") int32_t basis_result(const char *text, int32_t len);
+IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
+
+/* The result may hold at most 64,000 characters; keep room for the closing line. */
+#define RESULT_MAX 60000
+
+/* ---- Text built piece by piece ---- */
+
+typedef struct {
+  char *s;
+  size_t len, cap;
+  int cut;
+} Text;
+
+static void add(Text *t, const char *fmt, ...) {
+  if (t->cut) return;
+  va_list ap;
+  va_start(ap, fmt);
+  int n = vsnprintf(NULL, 0, fmt, ap);
+  va_end(ap);
+  if (n < 0) return;
+  if (t->len + (size_t)n > RESULT_MAX) {
+    t->cut = 1;
+    return;
+  }
+  if (t->len + (size_t)n + 1 > t->cap) {
+    size_t cap = (t->cap ? t->cap * 2 : 4096);
+    while (cap < t->len + (size_t)n + 1) cap *= 2;
+    char *s = realloc(t->s, cap);
+    if (!s) return;
+    t->s = s;
+    t->cap = cap;
+  }
+  va_start(ap, fmt);
+  vsnprintf(t->s + t->len, (size_t)n + 1, fmt, ap);
+  va_end(ap);
+  t->len += (size_t)n;
+}
+
+static int32_t finish(Text *t) {
+  if (t->cut) {
+    static const char more[] = "\n… (shortened)";
+    char *s = t->len + sizeof more <= t->cap ? t->s : realloc(t->s, t->len + sizeof more);
+    if (s) {
+      t->s = s;
+      memcpy(t->s + t->len, more, sizeof more - 1);
+      t->len += sizeof more - 1;
+    }
+  }
+  basis_result(t->s ? t->s : "", (int32_t)t->len);
+  return 0;
+}
+
+static int32_t fail(const char *message) {
+  basis_log(2, message, (int32_t)strlen(message));
+  return 1;
+}
+
+/* ---- The Docker API through the proxy ---- */
+
+static const char *proxy;
+static char *body;
+static size_t body_len;
+
+/* GET <proxy><path>; the answer ends up in body. Returns the HTTP status, or < 0. */
+static int32_t get(const char *path) {
+  char url[512];
+  int n = snprintf(url, sizeof url, "%s%s", proxy, path);
+  if (n < 0 || (size_t)n >= sizeof url) return -1;
+  char request[700];
+  /* The URL holds only the confirmed address and checked parts: no quotes or backslashes. */
+  n = snprintf(request, sizeof request, "{\"url\":\"%s\",\"method\":\"GET\",\"headers\":{}}", url);
+  if (n < 0 || (size_t)n >= sizeof request) return -1;
+  int32_t status = basis_net(request, n, NULL, 0);
+  int32_t len = basis_answer_length();
+  body = malloc((size_t)len + 1);
+  if (!body) return -1;
+  body_len = (size_t)basis_answer_read(body, len);
+  body[body_len] = 0;
+  return status;
+}
+
+static JValue *get_json(const char *path, int32_t *status) {
+  *status = get(path);
+  if (*status != 200) return NULL;
+  return json_parse(body, body_len);
+}
+
+/* Explains a failed call to the assistant in plain words. */
+static int32_t explain(Text *t, int32_t status, const char *what) {
+  if (status == 404) add(t, "No %s with that name.", what);
+  else if (status == 403) add(t, "The socket proxy does not allow this (403).");
+  else if (status < 0) add(t, "The socket proxy cannot be reached.");
+  else add(t, "Docker answered %d.", (int)status);
+  return finish(t);
+}
+
+/* A container name or id as Docker allows it; nothing else ever goes into a path. */
+static int valid_name(const char *s) {
+  size_t n = s ? strlen(s) : 0;
+  if (n == 0 || n > 128) return 0;
+  for (size_t i = 0; i < n; i++) {
+    char c = s[i];
+    int ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+             (i > 0 && (c == '_' || c == '.' || c == '-'));
+    if (!ok) return 0;
+  }
+  return 1;
+}
+
+static const char *first_name(const JValue *c) {
+  JValue *names = json_get(c, "Names");
+  if (names && names->type == J_ARRAY && names->child && names->child->type == J_STRING) {
+    const char *n = names->child->string;
+    return n[0] == '/' ? n + 1 : n;
+  }
+  return "?";
+}
+
+static void size_text(Text *t, double bytes) {
+  const char *unit[] = {"B", "KB", "MB", "GB", "TB"};
+  int u = 0;
+  while (bytes >= 1000 && u < 4) {
+    bytes /= 1000;
+    u++;
+  }
+  add(t, u ? "%.1f %s" : "%.0f %s", bytes, unit[u]);
+}
+
+static void date_text(Text *t, double seconds) {
+  time_t s = (time_t)seconds;
+  struct tm tm;
+  gmtime_r(&s, &tm);
+  add(t, "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+}
+
+/* ---- Tools ---- */
+
+static int32_t containers_list(const JValue *input) {
+  Text t = {0};
+  int32_t status;
+  int all = json_true(input, "all");
+  JValue *list = get_json(all ? "/containers/json?all=1" : "/containers/json", &status);
+  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
+  int count = 0;
+  for (JValue *c = list->child; c; c = c->next) count++;
+  if (!count) {
+    add(&t, all ? "No containers." : "No running containers.");
+    return finish(&t);
+  }
+  add(&t, "%d %s%s:\n", count, count == 1 ? "container" : "containers", all ? "" : " running");
+  for (JValue *c = list->child; c; c = c->next)
+    add(&t, "- %s: %s, %s (image %s)\n", first_name(c), json_str(c, "State", "?"),
+        json_str(c, "Status", "?"), json_str(c, "Image", "?"));
+  return finish(&t);
+}
+
+static int32_t containers_inspect(const JValue *input) {
+  Text t = {0};
+  const char *name = json_str(input, "container", NULL);
+  if (!valid_name(name)) {
+    add(&t, "Give the name or id of a container.");
+    return finish(&t);
+  }
+  char path[200];
+  snprintf(path, sizeof path, "/containers/%s/json", name);
+  int32_t status;
+  JValue *c = get_json(path, &status);
+  if (!c) return explain(&t, status, "container");
+  JValue *state = json_get(c, "State");
+  JValue *config = json_get(c, "Config");
+  JValue *host = json_get(c, "HostConfig");
+  const char *n = json_str(c, "Name", "?");
+  add(&t, "Container %s\n", n[0] == '/' ? n + 1 : n);
+  add(&t, "Image: %s\n", json_str(config, "Image", "?"));
+  add(&t, "State: %s", json_str(state, "Status", "?"));
+  if (json_true(state, "Restarting")) add(&t, " (restarting)");
+  add(&t, "\n");
+  JValue *health = json_get(state, "Health");
+  if (health) add(&t, "Health: %s\n", json_str(health, "Status", "?"));
+  add(&t, "Started: %s\n", json_str(state, "StartedAt", "?"));
+  const char *finished = json_str(state, "FinishedAt", "");
+  if (strncmp(finished, "0001-", 5) != 0 && *finished) add(&t, "Finished: %s\n", finished);
+  add(&t, "Exit code: %.0f\n", json_num(state, "ExitCode", 0));
+  const char *error = json_str(state, "Error", "");
+  if (*error) add(&t, "Error: %s\n", error);
+  add(&t, "Restarts: %.0f\n", json_num(c, "RestartCount", 0));
+  add(&t, "Restart policy: %s\n", json_str(json_get(host, "RestartPolicy"), "Name", "?"));
+  /* Environment variables and labels are left out on purpose: they often hold secrets. */
+  return finish(&t);
+}
+
+static int32_t containers_logs(const JValue *input) {
+  Text t = {0};
+  const char *name = json_str(input, "container", NULL);
+  if (!valid_name(name)) {
+    add(&t, "Give the name or id of a container.");
+    return finish(&t);
+  }
+  int lines = (int)json_num(input, "lines", 100);
+  if (lines < 1) lines = 1;
+  if (lines > 500) lines = 500;
+  char path[256];
+  snprintf(path, sizeof path, "/containers/%s/logs?stdout=1&stderr=1&tail=%d", name, lines);
+  int32_t status = get(path);
+  if (status != 200) return explain(&t, status, "container");
+  if (!body_len) {
+    add(&t, "No log lines.");
+    return finish(&t);
+  }
+  /* Without a TTY Docker sends frames: 1 byte stream, 3 zero bytes, 4 bytes length (big endian), data. */
+  int framed = body_len >= 8 && (body[0] == 0 || body[0] == 1 || body[0] == 2) && body[1] == 0 &&
+               body[2] == 0 && body[3] == 0;
+  if (!framed) {
+    add(&t, "%s", body);
+    return finish(&t);
+  }
+  size_t pos = 0;
+  while (pos + 8 <= body_len) {
+    uint32_t n = ((uint32_t)(unsigned char)body[pos + 4] << 24) |
+                 ((uint32_t)(unsigned char)body[pos + 5] << 16) |
+                 ((uint32_t)(unsigned char)body[pos + 6] << 8) | (uint32_t)(unsigned char)body[pos + 7];
+    pos += 8;
+    if (pos + n > body_len) n = (uint32_t)(body_len - pos);
+    add(&t, "%.*s", (int)n, body + pos);
+    pos += n;
+  }
+  return finish(&t);
+}
+
+static int32_t images_list(void) {
+  Text t = {0};
+  int32_t status;
+  JValue *list = get_json("/images/json", &status);
+  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
+  int count = 0;
+  double total = 0;
+  for (JValue *i = list->child; i; i = i->next) {
+    count++;
+    total += json_num(i, "Size", 0);
+  }
+  add(&t, "%d %s, ", count, count == 1 ? "image" : "images");
+  size_text(&t, total);
+  add(&t, " together:\n");
+  for (JValue *i = list->child; i; i = i->next) {
+    JValue *tags = json_get(i, "RepoTags");
+    const char *tag = tags && tags->child && tags->child->type == J_STRING ? tags->child->string
+                                                                           : "<none>";
+    add(&t, "- %s, ", tag);
+    size_text(&t, json_num(i, "Size", 0));
+    add(&t, ", created ");
+    date_text(&t, json_num(i, "Created", 0));
+    add(&t, "\n");
+  }
+  return finish(&t);
+}
+
+static int32_t system_info(void) {
+  Text t = {0};
+  int32_t status;
+  JValue *info = get_json("/info", &status);
+  if (!info) return explain(&t, status, "answer");
+  add(&t, "Docker %s on %s (%s)\n", json_str(info, "ServerVersion", "?"),
+      json_str(info, "OperatingSystem", "?"), json_str(info, "Architecture", "?"));
+  add(&t, "Containers: %.0f (%.0f running, %.0f paused, %.0f stopped)\n",
+      json_num(info, "Containers", 0), json_num(info, "ContainersRunning", 0),
+      json_num(info, "ContainersPaused", 0), json_num(info, "ContainersStopped", 0));
+  add(&t, "Images: %.0f\n", json_num(info, "Images", 0));
+  add(&t, "CPUs: %.0f, memory: ", json_num(info, "NCPU", 0));
+  size_text(&t, json_num(info, "MemTotal", 0));
+  add(&t, "\n");
+  return finish(&t);
+}
+
+/* ---- ABI ---- */
+
+EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
+
+/* The package reacts to no event of the app. */
+EXPORT("event") int32_t event(char *input, int32_t len) {
+  (void)input;
+  (void)len;
+  return 0;
+}
+
+EXPORT("action") int32_t action(char *input, int32_t len) {
+  JValue *call = json_parse(input, (size_t)len);
+  if (!call) return fail("The call is not JSON.");
+  if (strcmp(json_str(call, "action", ""), "tool") != 0) return fail("Unknown action.");
+  proxy = json_str(json_get(call, "settings"), "proxy", NULL);
+  if (!proxy || (strncmp(proxy, "http://", 7) && strncmp(proxy, "https://", 8)))
+    return fail("The address of the socket proxy is missing in the settings.");
+  for (const char *p = proxy; *p; p++)
+    if (*p == '"' || *p == '\\' || *p < 0x20) return fail("The address of the socket proxy is not valid.");
+  size_t n = strlen(proxy);
+  if (n && proxy[n - 1] == '/') ((char *)proxy)[n - 1] = 0;
+
+  const char *tool = json_str(call, "tool", "");
+  const JValue *in = json_get(call, "input");
+  if (!strcmp(tool, "containers.list")) return containers_list(in);
+  if (!strcmp(tool, "containers.inspect")) return containers_inspect(in);
+  if (!strcmp(tool, "containers.logs")) return containers_logs(in);
+  if (!strcmp(tool, "images.list")) return images_list();
+  if (!strcmp(tool, "system.info")) return system_info();
+  return fail("Unknown tool.");
+}

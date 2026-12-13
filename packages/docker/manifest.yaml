@@ -1,0 +1,87 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: docker
+name: Docker
+description: Reads containers, their logs, images and the state of Docker through a read-only socket proxy. Changes nothing.
+de:
+  name: Docker
+  description: Liest Container, ihre Logs, Images und den Zustand von Docker über einen lesenden Socket-Proxy. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [infrastructure]
+icon: package
+dependencies: {}
+code:
+  module: code/docker.wasm
+  addresses: [proxy]
+  settings:
+    - key: proxy
+      name: Socket proxy
+      type: address
+      required: true
+      example: http://docker-proxy:2375
+      help: Address of the read-only Docker socket proxy, never the socket itself.
+      de:
+        name: Socket-Proxy
+        help: Adresse des lesenden Docker-Socket-Proxys, nie der Socket selbst.
+  tools:
+    - name: containers.list
+      title: List containers
+      de: { title: Container auflisten }
+      description: Lists the running containers with state, uptime and image; with all true also the stopped ones.
+      kind: read
+      input:
+        type: object
+        properties:
+          all: { type: boolean, description: Also stopped containers. }
+        additionalProperties: false
+    - name: containers.inspect
+      title: Show a container
+      de: { title: Container anzeigen }
+      description: Shows state, health, start time, exit code, restarts and restart policy of one container. Leaves out environment variables and labels.
+      kind: read
+      input:
+        type: object
+        properties:
+          container:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              description: Name or id of the container.,
+            }
+        required: [container]
+        additionalProperties: false
+    - name: containers.logs
+      title: Read the log of a container
+      de: { title: Log eines Containers lesen }
+      description: Returns the last lines of a container's log (stdout and stderr), 100 unless lines says otherwise (at most 500).
+      kind: read
+      input:
+        type: object
+        properties:
+          container:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              description: Name or id of the container.,
+            }
+          lines:
+            { type: integer, minimum: 1, maximum: 500, description: How many lines from the end. }
+        required: [container]
+        additionalProperties: false
+    - name: images.list
+      title: List images
+      de: { title: Images auflisten }
+      description: Lists the images with tag, size and date, and their size together.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: system.info
+      title: Docker overview
+      de: { title: Docker-Überblick }
+      description: Shows the Docker version, how many containers run, are paused or stopped, the number of images, CPUs and memory.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

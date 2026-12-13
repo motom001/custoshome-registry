@@ -1,0 +1,23 @@
+{
+  "name": "custoshome-registry",
+  "private": true,
+  "description": "Package registry of CustosHome: one package per system of the home",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "build:code": "export WASI_SDK=${WASI_SDK:-$(bash node_modules/@basis-app/packages/scripts/wasi-sdk.sh)} && for p in packages/*/; do if [ -f \"$p/code/build.sh\" ]; then (cd \"$p\" && bash code/build.sh); fi; done",
+    "test": "vitest run",
+    "check": "npm run format:check && rm -f packages/*/code/*.wasm && basis-registry check && npm run build:code && npm test"
+  },
+  "devDependencies": {
+    "@basis-app/packages": "0.11.1-next.202612130702",
+    "@types/node": "^26.6.11",
+    "prettier": "^3.6.0",
+    "vitest": "^5.1.2"
+  }
+}

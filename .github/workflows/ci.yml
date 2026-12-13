@@ -1,0 +1,24 @@
+name: CI
+
+# The shared CI of the family (basis-app docs/guides/ci.md): checks every package, builds its code from source
+# and runs the package tests against made-up services. The gate always reports.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI
+    uses: motom001/basis-app/.github/workflows/node-ci.yml@main
+    with:
+      command: npm run check

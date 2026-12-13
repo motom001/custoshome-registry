@@ -10,9 +10,17 @@ Der signierte Paketkatalog von [CustosHome](https://github.com/motom001/custosho
 - Ein Workflow prüft jedes Paket, baut den Katalog und signiert ihn. CustosHome installiert nur Pakete aus einem Katalog, dessen Signatur es vertraut.
 - Schema, Signatur, Prüfungen und Paket-Läufer kommen aus `@basis-app/packages`, denselben Werkzeugen, die jeder Katalog der Familie nutzt (Ablago, DomusVox, CustosHome). Nur was CustosHome eigen ist, bleibt hier.
 
-## Stand
+## Pakete
 
-Frühe Planung. Es gibt noch keine Pakete.
+| Paket                     | Was es liest                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| [docker](packages/docker) | Container, ihre Logs, Images, Zustand von Docker; nur lesend über einen Socket-Proxy |
+
+## An einem Paket arbeiten
+
+Node 22.18 oder neuer. `npm install`, dann `npm run check`: prüft jedes Paket mit `basis-registry`, baut seinen Code aus dem Quelltext mit dem WASI SDK (in fester Version geholt) und lässt die Paket-Tests gegen ausgedachte Dienste laufen. Die Regeln der Familie: [registry/RULES.de.md](https://github.com/motom001/basis-app/blob/main/registry/RULES.de.md) von basis-app.
+
+Der Katalog wird bei jedem Pull Request geprüft und gebaut. Signiert und veröffentlicht wird er, sobald der Signaturschlüssel eingerichtet ist (Secret `BASIS_REGISTRY_KEY`).
 
 ## Regeln
 
