@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.
+
 ## 0.4.0
 
 - `discovery.findings` also names, per container, its state, network mode, addresses on Docker networks, unpublished ports and domain-like names (container name, `VIRTUAL_HOST`, Traefik `Host`), so CustosHome finds an address that really answers instead of `127.0.0.1`.

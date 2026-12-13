@@ -29,13 +29,3 @@ Level 1 of the smart home tools of CustosHome ([docs/smart-home-tools.md](https:
 | `zigbee2mqtt.system.info`  | version, bridge online, coordinator and channel, devices not reachable, whether joining is open           |
 
 Zigbee2MQTT keeps no automations and no history, so `automations.list` and `history.get` of the standard are left out. Values have one time each: when the device was last seen (with `last_seen` on in Zigbee2MQTT's settings). Switching devices and recalling scenes follow as level 2, each with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten dein Zigbee-Netz in Zigbee2MQTT lesen: welche Geräte an, offen oder nicht erreichbar sind, was die Sensoren messen, welche Batterien knapp werden, welche Gruppen und Szenen es gibt. Es ändert nichts: Jedes Werkzeug liest nur.
-
-Das Paket spricht mit Zigbee2MQTT **im Heimnetz**, über den WebSocket seines Frontends. Gleich nach dem Öffnen schickt Zigbee2MQTT, was es weiß (Bridge, Geräte, Gruppen, den letzten Zustand jedes Geräts); das Paket liest das einmal, sendet nichts und schließt. Nichts geht über eine Cloud, und ein MQTT-Broker muss nicht erreichbar sein.
-
-**Einrichten:** Das Frontend von Zigbee2MQTT muss an sein (`frontend: true` in der `configuration.yaml`, Port 8080, wenn nicht geändert). Räume kommen aus den Namen: Ein Gerät namens `Küche/Deckenlampe` steht im Raum „Küche“; Zigbee-Gruppen gehen im Filter auch als Raum. In CustosHome beim Paket **Adresse des Zigbee2MQTT-Frontends** (z. B. `http://192.168.1.50:8080`, mit `base_url` diesen anhängen) und, falls gesetzt, den **Frontend-Token** (`auth_token`) eintragen; CustosHome hält ihn versiegelt, der Assistent sieht ihn nie.
-
-**Werkzeuge** (Stufe 1 der Smart-Home-Werkzeuge, Gerätearten und Werte nach Matter): Räume auflisten (mit Zigbee-Gruppen), Geräte auflisten (Filter Raum oder Gruppe, Art, Namensteil), Gerät anzeigen, Szenen auflisten, Zigbee2MQTT-Überblick. Zigbee2MQTT kennt keine Automationen und keinen Verlauf, darum fehlen `automations.list` und `history.get`. Geräte schalten und Szenen abrufen folgen als Stufe 2, jeweils mit Vorschau und Bestätigung.

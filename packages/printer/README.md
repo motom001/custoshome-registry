@@ -27,13 +27,3 @@ A printer that only answers over `https://` shows a certificate of its own: conf
 Each printer is an instance of the package, so each tool takes `instance`, the short name of the printer, as soon as there is more than one; the assistant may be allowed some printers and not others (`printer.@office.status.get`).
 
 The package sends only the IPP operations Get-Printer-Attributes and Get-Jobs. Cancelling or holding a job follows later as a tool that writes, with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten die Drucker in deinem Heimnetz lesen: ob ein Drucker bereit ist, druckt oder steht und warum (kein Papier, Papierstau, eine Klappe offen), wie viel Tinte oder Toner übrig ist und welche Aufträge warten. Es ändert nichts: Jedes Werkzeug liest nur.
-
-Das Paket spricht **IPP**, das Internet Printing Protocol, direkt mit dem Drucker im Heimnetz. Fast jeder Netzwerkdrucker der letzten zehn Jahre kann es (IPP Everywhere, AirPrint, Mopria), ebenso ein Druckserver mit CUPS. Nichts geht über eine Cloud des Herstellers.
-
-**Einrichten:** Die Adresse des Druckers im Heimnetz suchen, etwa im Router oder am Display des Druckers. In CustosHome für jeden Drucker eine eigene Verbindung anlegen (das Paket hat mehrere Instanzen), ihr einen Namen wie „Büro“ geben und **Adresse des Druckers** eintragen, z. B. `http://192.0.2.40:631/ipp/print` (ohne Pfad nimmt das Paket `/ipp/print`; eine Warteschlange von CUPS: `http://<cups>:631/printers/<name>`). **Benutzername** und **Passwort** nur, wenn Drucker oder CUPS für die Warteschlange eine Anmeldung verlangen; das Passwort bleibt versiegelt, der Assistent sieht es nie. Ein Drucker, der nur über `https://` antwortet, zeigt ein eigenes Zertifikat: einmal in den Einstellungen dieses Druckers bestätigen.
-
-**Werkzeuge:** Druckerzustand anzeigen (Modell, Ort, bereit, druckt oder steht, die Gründe in Worten, wartende Aufträge, Tinte oder Toner), Tinte und Toner auflisten (Füllstand in Prozent, ob knapp), Druckaufträge auflisten (wartende, bis 20, oder mit `completed` die zuletzt fertigen). Jeder Drucker ist eine Instanz des Pakets, deshalb nimmt jedes Werkzeug `instance`, den Kurznamen des Druckers, sobald es mehr als einen gibt; der Assistent kann einzelne Drucker erlaubt bekommen und andere nicht (`printer.@buero.status.get`). Das Paket sendet nur die IPP-Operationen Get-Printer-Attributes und Get-Jobs. Einen Auftrag abbrechen oder anhalten folgt später als schreibendes Werkzeug mit Vorschau und Bestätigung.

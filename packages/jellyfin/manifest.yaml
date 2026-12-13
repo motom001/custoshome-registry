@@ -6,7 +6,7 @@ description: Reads what is playing, the libraries, films, series and music, the 
 de:
   name: Jellyfin
   description: Liest, was gerade läuft, die Bibliotheken, Filme, Serien und Musik, die neuesten Zugänge und die geplanten Aufgaben eines Jellyfin-Servers im Heimnetz, über seine eigene API, nie über eine Cloud. Ändert nichts.
-version: 0.2.0
+version: 0.2.1
 author:
   name: Thomas Meissner
   github: motom001

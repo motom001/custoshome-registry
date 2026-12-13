@@ -32,13 +32,3 @@ Times go out in UTC; the assistant turns them into your local time.
 | `tvheadend.system.info`     | name and version, how many recordings are planned and failed, tuners in use              |
 
 Planning and cancelling recordings follow as level 2, each with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten deinen TVHeadend-Server lesen: welche Sender es gibt, was gerade läuft, wann ein Film kommt, welche Aufnahmen geplant, fertig oder fehlgeschlagen sind, wie gut das Signal jedes Tuners ist und wer gerade schaut. Es ändert nichts: Jedes Werkzeug liest nur.
-
-Das Paket spricht mit TVHeadend **im Heimnetz**, über seine eigene HTTP-API (die der Weboberfläche, Port 9981). Nichts geht über eine Cloud. Tuner eines SAT>IP-Servers (etwa eines Xoro SAT>IP Server 8100), die TVHeadend nutzt, erscheinen bei `tvheadend.tuners.list` mit Signal, SNR und Fehlern.
-
-**Einrichten:** In TVHeadend unter **Konfiguration → Benutzer → Passwörter** einen Benutzer anlegen, z. B. `custoshome`, mit langem Passwort. Unter **Konfiguration → Benutzer → Zugangseinträge** einen Eintrag für ihn mit **Weboberfläche** und **Videorekorder** anlegen; **Admin** nur ankreuzen, wenn der Assistent Tuner und Zuschauer sehen soll, denn die zeigt TVHeadend nur Admins. Das Paket schickt in jedem Fall nur GET-Anfragen. Unter **Konfiguration → Allgemein → Basis → HTTP-Server** die **Authentifizierungsart** auf **Both plain and digest** stellen: Das Paket kann auf eine Digest-Abfrage nicht antworten und meldet sich deshalb einfach an. In CustosHome beim Paket **Adresse von TVHeadend** (z. B. `http://192.168.1.40:9981`), **Benutzername** und **Passwort** eintragen; CustosHome hält das Passwort versiegelt, der Assistent sieht es nie. Ohne Benutzername geht es, wenn ein Zugangseintrag die Adresse von CustosHome ohne Passwort hereinlässt.
-
-**Werkzeuge** (Zeiten in UTC): Sender auflisten, Was läuft gerade, Programmführer durchsuchen, Aufnahmen auflisten (geplant, fertig, fehlgeschlagen), Tuner anzeigen (Admin), Wer schaut gerade (Admin), TVHeadend-Überblick. Aufnahmen planen und löschen folgen als Stufe 2, jeweils mit Vorschau und Bestätigung.

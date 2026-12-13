@@ -6,7 +6,7 @@ description: Reads Chromecast, Android TV and Google TV with Cast in the home ne
 de:
   name: Google Cast
   description: Liest Chromecast, Android TV und Google TV mit Cast im Heimnetz über das lokale Cast-Protokoll, nie über die Cloud. Welche App läuft, was spielt, Lautstärke und Standby. Ändert nichts.
-version: 0.1.0
+version: 0.1.1
 author:
   name: Thomas Meissner
   github: motom001

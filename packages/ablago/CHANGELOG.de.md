@@ -1,0 +1,17 @@
+# Änderungen
+
+## 0.2.2
+
+- Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
+
+## 0.2.1
+
+- CustosHome erkennt auf seiner Seite „Gefunden“ auch das Komplett-Image `ghcr.io/motom001/dms-komplett`.
+
+## 0.2.0
+
+- CustosHome erkennt dieses Paket an seinem Docker-Image und schlägt es auf der Seite „Gefunden“ mit eingetragener Adresse vor.
+
+## 0.1.0
+
+- Erste Version: liest Ablago über seine Schnittstelle `/api/v1` mit einem Schlüssel, der nur lesen darf. Sieben Werkzeuge: Überblick, Mappen suchen, eine Mappe anzeigen, offene Aufgaben und Fristen, zu erledigende Mappen, der Text eines Dokuments, Mappentypen. Nie Passwörter.

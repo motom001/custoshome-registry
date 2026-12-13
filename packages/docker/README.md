@@ -28,13 +28,3 @@ Each Docker host is a connection of its own (the package has several instances):
 | `docker.discovery.findings` | running containers with image, ports, network addresses and domain-like names, for CustosHome's page "Found" |
 
 Logs can contain whatever the containers write. Who may read them decides the rights matrix of CustosHome.
-
-## Deutsch
-
-Lässt deinen Assistenten lesen, was Docker zu Hause laufen lässt: welche Container laufen, warum einer stehen geblieben ist, was in seinem Log steht, wer wie viel Speicher und CPU braucht, ob jeder Compose-Stack vollständig läuft und welche Images wie viel Platz brauchen. Es ändert nichts: Jedes Werkzeug liest nur.
-
-CustosHome mountet den Docker-Socket und reicht diesem Paket nur eine feste Liste lesender Anfragen weiter (siehe [docs/deploy.de.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.de.md) von CustosHome); das Paket selbst bekommt den Socket nie. Einzutragen ist nichts.
-
-Einstellung **Docker-Adresse**: leer, wenn der Socket in CustosHome gemountet ist; nur für Docker auf einem anderen Host dessen Adresse. Jeder Docker-Host ist eine eigene Verbindung (das Paket hat mehrere Instanzen): die erste liest den in CustosHome gemounteten Socket, jede weitere bekommt die lesende Adresse ihres Hosts. Jedes Werkzeug nimmt dann `instance`, und der Assistent kann einzelne Hosts erlaubt bekommen und andere nicht.
-
-Werkzeuge: Container auflisten, Container anzeigen (ohne Umgebungsvariablen und Labels), Log eines Containers lesen (Standard 100, höchstens 500 Zeilen), Ressourcen der Container (Speicher, für einen Container auch CPU, Netzwerk, Prozesse), Compose-Stacks auflisten, Volumes auflisten, Netzwerke auflisten, Images auflisten, Docker-Überblick, Funde für „Gefunden“ (laufende Container mit Image, Ports, Adressen in den Docker-Netzen und Namen, die wie eine Domain aussehen, damit CustosHome passende Pakete vorschlägt und eine Adresse findet, die antwortet). Logs können alles enthalten, was die Container schreiben; wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.

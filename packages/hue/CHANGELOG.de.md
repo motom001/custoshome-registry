@@ -1,0 +1,9 @@
+# Änderungen
+
+## 0.1.1
+
+- Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
+
+## 0.1.0
+
+- Erste Version, Stufe 1 der Smart-Home-Werkzeuge: Räume und Zonen, Geräte, Automationen, Szenen und Überblick über die lokale CLIP-API v2 der Hue Bridge, per HTTPS mit festgehaltenem Zertifikat. Nur lesend.

@@ -6,7 +6,7 @@ description: Reads the state of a UGREEN NAS (UGOS Pro) in the home network, nev
 de:
   name: UGREEN-NAS
   description: Liest den Zustand eines UGREEN-NAS (UGOS Pro) im Heimnetz, nie über die Cloud (System, Temperatur, Last, Speicherpools, Volumes und Festplatten). Ändert nichts.
-version: 0.1.0
+version: 0.1.1
 author:
   name: Thomas Meissner
   github: motom001

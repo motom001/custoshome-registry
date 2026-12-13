@@ -1,0 +1,26 @@
+# Änderungen
+
+## 0.4.1
+
+- Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
+
+## 0.4.0
+
+- `discovery.findings` nennt je Container auch Zustand, Netzwerkmodus, Adressen in Docker-Netzen, nicht veröffentlichte Ports und Namen, die wie eine Domain aussehen (Containername, `VIRTUAL_HOST`, Traefik-`Host`), damit CustosHome eine Adresse findet, die wirklich antwortet, statt `127.0.0.1`.
+- `containers.inspect` zeigt den Netzwerkmodus, die Adresse in jedem Netz und die Port-Zuordnung mit Protokoll.
+
+## 0.3.0
+
+- Neues Werkzeug `discovery.findings`: die laufenden Container mit Image und veröffentlichten Ports, damit die Seite „Gefunden“ von CustosHome die passenden Pakete vorschlägt (Ablago, Nginx Proxy Manager …).
+
+## 0.2.1
+
+- Die Adresse ist freiwillig: Mit dem in CustosHome gemounteten Docker-Socket ist nichts einzutragen.
+
+## 0.2.0
+
+- Neue Werkzeuge: Ressourcen der Container (Speicher, für einen Container auch CPU, Netzwerk, Prozesse), Compose-Stacks, Volumes, Netzwerke. Weiter nur lesend.
+
+## 0.1.0
+
+- Erste Version: Container auflisten und anzeigen, ihre Logs lesen, Images auflisten, Docker-Überblick. Nur lesend.

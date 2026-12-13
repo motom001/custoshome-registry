@@ -6,7 +6,7 @@ description: Reads the tuners of a Xoro SAT>IP Server 8100 in the home network (
 de:
   name: Xoro SAT>IP-Server
   description: Liest die Tuner eines Xoro SAT>IP Server 8100 im Heimnetz (aktiv, Lock, Transponder, Signalpegel und -qualität, Client) und seinen Zustand, über seine eigene Weboberfläche, nie über eine Cloud. Ändert nichts.
-version: 0.1.0
+version: 0.1.1
 author:
   name: Thomas Meissner
   github: motom001

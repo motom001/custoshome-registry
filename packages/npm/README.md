@@ -31,13 +31,3 @@ With `https` and a self-signed certificate, check and trust its fingerprint in t
 | `npm.system.info`       | version, how many hosts and streams, which are off or refused by Nginx, the next certificate to run out |
 
 Custom Nginx configuration of a host is never read out, since it may hold passwords or tokens; the package only says that there is one. User names and passwords of access lists never show either. Switching hosts on or off and renewing certificates follow later, each with a preview and a confirmation.
-
-## Deutsch
-
-Lässt deinen Assistenten deinen Nginx Proxy Manager lesen: wohin `cloud.home.example` zeigt, welchen Host Nginx ablehnt und warum, welches Zertifikat als Nächstes abläuft, welche Hosts für alle offen sind und welche hinter einer Zugriffsliste liegen. Es ändert nichts: Jedes Werkzeug liest nur.
-
-Das Paket spricht mit Nginx Proxy Manager **im Heimnetz**, über die API seiner Admin-Oberfläche (Port 81), mit einem eigenen Benutzer für CustosHome. Nichts geht über eine Cloud. Reines Nginx ohne Nginx Proxy Manager hat keine solche API und ist nicht abgedeckt.
-
-**Einrichten:** In Nginx Proxy Manager unter **Users → Add User** einen Benutzer „CustosHome“ mit einer ausgedachten eigenen E-Mail-Adresse anlegen, **Administrator** aus. Unter **Permissions** **Item visibility: All items** und **View only** für Proxy Hosts, Redirection Hosts, 404 Hosts, Streams, Access Lists und Certificates wählen. Ein Passwort setzen (**Change Password**), die Zwei-Faktor-Anmeldung für diesen Benutzer aus lassen. In CustosHome beim Paket **Adresse von Nginx Proxy Manager** (z. B. `http://192.168.1.3:81`), **E-Mail-Adresse** und **Passwort** eintragen; CustosHome hält das Passwort versiegelt, der Assistent sieht es nie.
-
-**Werkzeuge:** Hosts auflisten (Filter Art, Teil von Domain oder Ziel), Host anzeigen, Streams auflisten, Zertifikate auflisten (das zuerst ablaufende zuerst), Zugriffslisten auflisten, Nginx-Proxy-Manager-Überblick. Eigene Nginx-Konfiguration eines Hosts wird nie ausgelesen, weil sie Passwörter oder Tokens enthalten kann; das Paket sagt nur, dass es eine gibt. Hosts an- oder ausschalten und Zertifikate erneuern folgen später, jeweils mit Vorschau und Bestätigung.
