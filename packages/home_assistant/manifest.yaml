@@ -1,14 +1,15 @@
 # Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
-# A pass-through package: no code, only the description of an upstream MCP server (content kind mcpUpstream of
-# CustosHome) and its settings. CustosHome connects with them and offers the upstream tools under this package.
+# Two parts with the same address and token: the pass-through of Home Assistant's own MCP server (content kind
+# mcpUpstream of CustosHome, contents/upstream.yaml), and code with the smart home standard tools of CustosHome over
+# the REST API (rooms, devices, automations, scenes, history, system; read only).
 schema: 1
 id: home_assistant
 name: Home Assistant
-description: Passes the tools of Home Assistant's own MCP server through, so the assistant reads and controls the home with the rights and confirmations of CustosHome.
+description: Reads the home with the smart home standard tools of CustosHome and passes the tools of Home Assistant's own MCP server through, with the rights and confirmations of CustosHome.
 de:
   name: Home Assistant
-  description: Reicht die Werkzeuge des MCP-Servers von Home Assistant durch, damit der Assistent das Zuhause mit den Rechten und Bestätigungen von CustosHome liest und steuert.
-version: 0.1.0
+  description: Liest das Zuhause mit den Smart-Home-Standardwerkzeugen von CustosHome und reicht die Werkzeuge des MCP-Servers von Home Assistant durch, mit den Rechten und Bestätigungen von CustosHome.
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -19,21 +20,135 @@ icon: package
 dependencies: {}
 contents:
   mcpUpstream: contents/upstream.yaml
-settings:
-  - key: url
-    name: Address of Home Assistant
-    type: address
-    required: true
-    example: http://192.168.1.20:8123
-    help: The address CustosHome reaches Home Assistant at, without /api/mcp. Inside Docker an IP address works better than homeassistant.local.
-    de:
-      name: Adresse von Home Assistant
-      help: Die Adresse, unter der CustosHome Home Assistant erreicht, ohne /api/mcp. In Docker klappt eine IP-Adresse besser als homeassistant.local.
-  - key: token
-    name: Long-lived access token
-    type: secret
-    required: true
-    help: Create it in Home Assistant under your profile, Security, Long-lived access tokens. Best for an own user with only the rights the assistant needs.
-    de:
-      name: Langlebiges Zugriffstoken
-      help: Leg es in Home Assistant an unter Profil, Sicherheit, Langlebige Zugriffstoken. Am besten für einen eigenen Benutzer mit nur den Rechten, die der Assistent braucht.
+code:
+  module: code/home_assistant.wasm
+  addresses: [url]
+  settings:
+    - key: url
+      name: Address of Home Assistant
+      type: address
+      required: true
+      example: http://192.168.1.20:8123
+      help: The address CustosHome reaches Home Assistant at, without /api/mcp. Inside Docker an IP address works better than homeassistant.local.
+      de:
+        name: Adresse von Home Assistant
+        help: Die Adresse, unter der CustosHome Home Assistant erreicht, ohne /api/mcp. In Docker klappt eine IP-Adresse besser als homeassistant.local.
+    - key: token
+      name: Long-lived access token
+      type: secret
+      required: true
+      help: Create it in Home Assistant under your profile, Security, Long-lived access tokens. Best for an own user with only the rights the assistant needs.
+      de:
+        name: Langlebiges Zugriffstoken
+        help: Leg es in Home Assistant an unter Profil, Sicherheit, Langlebige Zugriffstoken. Am besten für einen eigenen Benutzer mit nur den Rechten, die der Assistent braucht.
+  tools:
+    - name: rooms.list
+      title: List rooms
+      de: { title: Räume auflisten }
+      description: Lists the areas of Home Assistant, the floor each lies on and how many devices it holds.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: devices.list
+      title: List devices
+      de: { title: Geräte auflisten }
+      description: Lists lights, switches, thermostats, covers, locks, sensors and more with room, kind and the value that says most about them. Filter by room, kind or part of the name.
+      kind: read
+      input:
+        type: object
+        properties:
+          room:
+            { type: string, maxLength: 80, description: Name of an area or floor, or part of it. }
+          kind:
+            type: string
+            description: Kind of device, after Matter.
+            enum:
+              [
+                light,
+                dimmable_light,
+                color_light,
+                plug,
+                switch,
+                thermostat,
+                window_covering,
+                door_lock,
+                fan,
+                robot_vacuum,
+                contact_sensor,
+                occupancy_sensor,
+                temperature_sensor,
+                humidity_sensor,
+                air_quality_sensor,
+                smoke_alarm,
+                water_leak_detector,
+                energy_meter,
+                speaker,
+                other,
+              ]
+          query: { type: string, maxLength: 80, description: Part of the name or entity id. }
+        additionalProperties: false
+    - name: devices.get
+      title: Show a device
+      de: { title: Gerät anzeigen }
+      description: Shows all standard values of one device with unit, when it last changed and whether it is reachable.
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 120,
+              description: Id from devices.list,
+              the entity id or the name of the device.,
+            }
+        required: [device]
+        additionalProperties: false
+    - name: automations.list
+      title: List automations
+      de: { title: Automationen auflisten }
+      description: Lists the automations of Home Assistant, whether each is on and when it last ran.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: scenes.list
+      title: List scenes
+      de: { title: Szenen auflisten }
+      description: Lists the scenes of Home Assistant and their areas.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: history.get
+      title: Read the history of a value
+      de: { title: Verlauf eines Werts lesen }
+      description: Returns how one value of a device developed over the last hour, day, week or month, with lowest, highest, average and last value. Without value, the device's main value.
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 120,
+              description: Id from devices.list,
+              the entity id or the name of the device.,
+            }
+          value:
+            {
+              type: string,
+              maxLength: 80,
+              description: "Name of the value, e.g. temperature, power, level.",
+            }
+          span:
+            {
+              type: string,
+              enum: [hour, day, week, month],
+              description: How far back; day unless given.,
+            }
+        required: [device]
+        additionalProperties: false
+    - name: system.info
+      title: Home Assistant overview
+      de: { title: Home-Assistant-Überblick }
+      description: Shows the version of Home Assistant and how many devices are not reachable.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
