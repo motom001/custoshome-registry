@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Ändert nichts.
-version: 0.2.1
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -116,5 +116,11 @@ code:
       title: Docker overview
       de: { title: Docker-Überblick }
       description: Shows the Docker version, how many containers run, are paused or stopped, the number of images, CPUs and memory.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: discovery.findings
+      title: Findings for "Found"
+      de: { title: Funde für „Gefunden“ }
+      description: Lists the running containers as findings for CustosHome's page "Found" - image, container name and published TCP ports - so CustosHome can suggest the matching packages. Names nothing else.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

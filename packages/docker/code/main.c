@@ -478,6 +478,82 @@ static int32_t networks_list(void) {
   return finish(&t);
 }
 
+/* ---- Findings for CustosHome's page "Found" (ADR 0002 of CustosHome) ---- */
+
+/* A JSON string of s: quotes, backslashes and control characters escaped. */
+static void add_json(Text *t, const char *s) {
+  add(t, "\"");
+  for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+    if (*p == '"' || *p == '\\') add(t, "\\%c", *p);
+    else if (*p < 0x20) add(t, "\\u%04x", *p);
+    else add(t, "%c", *p);
+  }
+  add(t, "\"");
+}
+
+/* Every running container as a finding: its image, and the first published TCP port with the address it is bound
+ * to ("" when it listens on all addresses of the host). Names nothing but image, name and ports. */
+static int32_t discovery_findings(void) {
+  Text t = {0};
+  int32_t status;
+  JValue *list = get_json("/containers/json", &status);
+  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
+  int count = 0, published = 0;
+  for (JValue *c = list->child; c; c = c->next) {
+    count++;
+    JValue *ports = json_get(c, "Ports");
+    for (JValue *p = ports && ports->type == J_ARRAY ? ports->child : NULL; p; p = p->next)
+      if (json_num(p, "PublicPort", 0) > 0 && !strcmp(json_str(p, "Type", "tcp"), "tcp")) {
+        published++;
+        break;
+      }
+  }
+  add(&t, "{\"text\":\"%d running %s, %d with a published port.\",\"data\":{\"findings\":[", count,
+      count == 1 ? "container" : "containers", published);
+  int first = 1;
+  for (JValue *c = list->child; c; c = c->next) {
+    const char *image = json_str(c, "Image", "");
+    if (!*image) continue;
+    const char *host = "";
+    double port = 0;
+    JValue *ports = json_get(c, "Ports");
+    add(&t, "%s{\"type\":\"docker.image\",\"value\":", first ? "" : ",");
+    first = 0;
+    add_json(&t, image);
+    add(&t, ",\"source\":");
+    char source[160];
+    snprintf(source, sizeof source, "container %s", first_name(c));
+    add_json(&t, source);
+    add(&t, ",\"ports\":[");
+    int any = 0;
+    for (JValue *p = ports && ports->type == J_ARRAY ? ports->child : NULL; p; p = p->next) {
+      double pub = json_num(p, "PublicPort", 0);
+      if (pub <= 0 || strcmp(json_str(p, "Type", "tcp"), "tcp")) continue;
+      /* Docker lists IPv4 and IPv6 bindings of one port twice; keep each port once. */
+      int seen = 0;
+      for (JValue *q = ports->child; q != p; q = q->next)
+        if (json_num(q, "PublicPort", 0) == pub && !strcmp(json_str(q, "Type", "tcp"), "tcp")) seen = 1;
+      if (seen) continue;
+      add(&t, "%s%.0f", any ? "," : "", pub);
+      if (!any) {
+        port = pub;
+        const char *ip = json_str(p, "IP", "");
+        host = (!strcmp(ip, "0.0.0.0") || !strcmp(ip, "::")) ? "" : ip;
+      }
+      any = 1;
+    }
+    add(&t, "]");
+    if (port > 0) {
+      add(&t, ",\"port\":%.0f,\"host\":", port);
+      add_json(&t, host);
+    }
+    add(&t, "}");
+  }
+  add(&t, "]}}");
+  if (t.cut) return fail("Too many containers for one answer.");
+  return finish(&t);
+}
+
 /* ---- ABI ---- */
 
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
@@ -512,5 +588,6 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "networks.list")) return networks_list();
   if (!strcmp(tool, "images.list")) return images_list();
   if (!strcmp(tool, "system.info")) return system_info();
+  if (!strcmp(tool, "discovery.findings")) return discovery_findings();
   return fail("Unknown tool.");
 }

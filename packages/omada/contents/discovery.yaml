@@ -1,0 +1,5 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; values: patterns for settings, filled from the finding ({host}, {port}).
+- key: "docker.image:mbentley/omada-controller"
+  name: Omada controller container
+  values: { address: "https://{host}:8043" }

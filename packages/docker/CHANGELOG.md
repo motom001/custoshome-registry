@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- New tool `discovery.findings`: the running containers with image and published ports, so CustosHome's page "Found" suggests the matching packages (Ablago, Nginx Proxy Manager …).
+
 ## 0.2.1
 
 - The address is optional: with the Docker socket mounted into CustosHome there is nothing to enter.
