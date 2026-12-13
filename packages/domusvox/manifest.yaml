@@ -1,0 +1,39 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+# A pass-through package: no code, only the description of an upstream MCP server (content kind mcpUpstream of
+# CustosHome) and its settings. CustosHome connects with them and offers the upstream tools under this package.
+schema: 1
+id: domusvox
+name: DomusVox
+description: Passes the tools of DomusVox's own MCP server through, so the assistant reads the house model (rooms, furniture, fuse box) and suggests changes with the rights and confirmations of CustosHome.
+de:
+  name: DomusVox
+  description: Reicht die Werkzeuge des MCP-Servers von DomusVox durch, damit der Assistent das Hausmodell (Räume, Möbel, Sicherungskasten) liest und Änderungen vorschlägt, mit den Rechten und Bestätigungen von CustosHome.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+contents:
+  mcpUpstream: contents/upstream.yaml
+settings:
+  - key: url
+    name: Address of DomusVox
+    type: address
+    required: true
+    example: http://192.168.1.40:4173
+    help: The address CustosHome reaches DomusVox at, without /mcp. Inside Docker an IP address works better than a name ending in .local.
+    de:
+      name: Adresse von DomusVox
+      help: Die Adresse, unter der CustosHome DomusVox erreicht, ohne /mcp. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+  - key: token
+    name: AI key
+    type: secret
+    required: true
+    help: Create it in DomusVox under Workbench, AI assistants, Give an AI access. Read is enough to look; Suggest also lets the assistant suggest changes, which a person accepts in DomusVox.
+    de:
+      name: KI-Schlüssel
+      help: Leg ihn in DomusVox an unter Werkbank, KI-Assistenten, Einer KI Zugang geben. Lesen reicht zum Ansehen; Vorschlagen lässt den Assistenten auch Änderungen vorschlagen, die ein Mensch in DomusVox annimmt.
