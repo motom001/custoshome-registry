@@ -62,6 +62,10 @@ describe("helpers", () => {
     ).toEqual({ value: "New API", link: "https://a.example/1" });
   });
 
+  it("keeps a table cell on one line and its pipes and backslashes literal", () => {
+    expect(up.cell("a|b\\c\nd")).toBe("a\\|b\\\\c d");
+  });
+
   it("finds hints of breaking changes in release notes", () => {
     expect(up.hints("## Features\n- Faster\n- **Breaking:** `/api/old` removed\n- Docs")).toEqual([
       "**Breaking:** `/api/old` removed",

@@ -215,7 +215,12 @@ export async function compareAll(packages, token) {
 
 export const changed = (r) =>
   !r.error && r.source.known !== undefined && r.value !== r.source.known;
-const cell = (s) => String(s ?? "").replace(/\|/g, "\\|");
+/** A value inside a Markdown table cell: backslashes and pipes escaped, on one line. */
+export const cell = (s) =>
+  String(s ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\s+/g, " ");
 
 /** The report of a whole run, in Markdown. */
 export function report(all) {
