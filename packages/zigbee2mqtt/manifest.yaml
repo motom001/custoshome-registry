@@ -1,0 +1,118 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: zigbee2mqtt
+name: Zigbee2MQTT
+description: Reads rooms, Zigbee devices, groups, scenes and the bridge of Zigbee2MQTT in the home network over the WebSocket of its frontend, never through a cloud. Changes nothing.
+de:
+  name: Zigbee2MQTT
+  description: Liest Räume, Zigbee-Geräte, Gruppen, Szenen und die Bridge von Zigbee2MQTT im Heimnetz über den WebSocket seines Frontends, nie über eine Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+code:
+  module: code/zigbee2mqtt.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of the Zigbee2MQTT frontend
+      type: address
+      required: true
+      example: http://192.168.1.50:8080
+      help: The address of the Zigbee2MQTT frontend in the home network (frontend port, 8080 unless changed). With a base_url, add it, e.g. http://192.168.1.50:8080/z2m.
+      de:
+        name: Adresse des Zigbee2MQTT-Frontends
+        help: Die Adresse des Zigbee2MQTT-Frontends im Heimnetz (Frontend-Port, 8080, wenn nicht geändert). Mit base_url diesen anhängen, z. B. http://192.168.1.50:8080/z2m.
+    - key: token
+      name: Frontend token
+      type: secret
+      help: The auth_token of the frontend in the configuration of Zigbee2MQTT, if one is set. CustosHome keeps it sealed, the assistant never sees it.
+      de:
+        name: Frontend-Token
+        help: Der auth_token des Frontends aus der Konfiguration von Zigbee2MQTT, falls einer gesetzt ist. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie.
+  tools:
+    - name: rooms.list
+      title: List rooms
+      de: { title: Räume auflisten }
+      description: Lists the rooms (from friendly names like "Kitchen/Ceiling lamp") with how many devices each holds, and the Zigbee groups with their members.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: devices.list
+      title: List devices
+      de: { title: Geräte auflisten }
+      description: Lists the Zigbee devices with room, kind and the value that says most about them (on/off, open/closed, temperature …). Filter by room or group, kind or part of the name.
+      kind: read
+      input:
+        type: object
+        properties:
+          room:
+            {
+              type: string,
+              maxLength: 80,
+              description: Name of a room or Zigbee group,
+              or part of it.,
+            }
+          kind:
+            type: string
+            description: Kind of device, after Matter.
+            enum:
+              [
+                light,
+                dimmable_light,
+                color_light,
+                plug,
+                switch,
+                thermostat,
+                window_covering,
+                door_lock,
+                fan,
+                air_purifier,
+                robot_vacuum,
+                contact_sensor,
+                occupancy_sensor,
+                temperature_sensor,
+                humidity_sensor,
+                air_quality_sensor,
+                smoke_alarm,
+                water_leak_detector,
+                energy_meter,
+                speaker,
+                other,
+              ]
+          query: { type: string, maxLength: 80, description: Part of the device name. }
+        additionalProperties: false
+    - name: devices.get
+      title: Show a device
+      de: { title: Gerät anzeigen }
+      description: Shows all values of one device with unit, model and maker, its groups, when it was last seen and whether it is reachable.
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 120,
+              description: Id from devices.list,
+              the IEEE address or the name of the device.,
+            }
+        required: [device]
+        additionalProperties: false
+    - name: scenes.list
+      title: List scenes
+      de: { title: Szenen auflisten }
+      description: Lists the scenes stored in the Zigbee groups.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: system.info
+      title: Zigbee2MQTT overview
+      de: { title: Zigbee2MQTT-Überblick }
+      description: Shows the version of Zigbee2MQTT, whether the bridge is online, the coordinator and channel, how many devices are not reachable and whether joining is open.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
