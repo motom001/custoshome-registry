@@ -6,7 +6,7 @@ description: Reads channels, the programme guide, recordings, tuners and who is 
 de:
   name: TVHeadend
   description: Liest Sender, Programmführer, Aufnahmen, Tuner und wer gerade schaut von einem TVHeadend-Server im Heimnetz, über seine eigene API, nie über eine Cloud. Ändert nichts.
-version: 0.2.1
+version: 0.2.2
 author:
   name: Thomas Meissner
   github: motom001

@@ -7,7 +7,7 @@ The package talks to TVHeadend **in the home network**, through its own HTTP API
 ## Setting up
 
 1. In TVHeadend, open **Configuration → Users → Passwords** and add a user, e.g. `custoshome`, with a long password.
-2. Under **Configuration → Users → Access Entries**, add an entry for this user with **Web interface** and **Video recorder** (to see the recordings). Tick **Admin** only if the assistant should see tuners and who is watching: TVHeadend shows those to admins only. The package sends GET requests only, whatever the rights.
+2. Under **Configuration → Users → Access Entries**, add an entry for this user with **Web interface** and **Video recorder** (to see the recordings). Under **Change parameters**, select at least **Rights**: without it TVHeadend ignores the ticked rights and answers 403. Tick **Admin** only if the assistant should see tuners and who is watching: TVHeadend shows those to admins only. The package sends GET requests only, whatever the rights.
 3. Under **Configuration → General → Base → HTTP Server Settings**, set **Authentication type** to **Both plain and digest**. The package cannot answer a digest challenge, so it signs in plainly; inside the home network that is the usual trade-off, and with an `https` address in front of TVHeadend the password is encrypted on the way.
 4. In CustosHome, open the package and set:
 
