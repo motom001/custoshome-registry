@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.0
+
+- Ein Container im Host-Netz (`network_mode: host`) nennt keine Ports. `discovery.findings` nennt jetzt die TCP-Ports, die sein Image freigibt, damit CustosHome die Adresse des Hosts probiert statt einer öffentlichen Domain.
+
 ## 0.4.1
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.

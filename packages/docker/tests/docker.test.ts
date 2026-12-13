@@ -52,6 +52,27 @@ const CONTAINERS = [
     NetworkSettings: { Networks: {} },
   },
 ];
+// A container on the host's network: no addresses and no ports in the list, only its exposed ports when inspected.
+const HOST_MODE = {
+  Id: "4f2a9c",
+  Names: ["/dns.example.org"],
+  Image: "example/dns:2",
+  State: "running",
+  Status: "Up 1 hour",
+  Labels: {},
+  HostConfig: { NetworkMode: "host" },
+  NetworkSettings: { Networks: { host: { IPAddress: "" } } },
+  Ports: [],
+};
+const HOST_INSPECT = {
+  Name: "/dns.example.org",
+  Config: {
+    Image: "example/dns:2",
+    Env: ["PASSWORD=made-up-secret-456"],
+    ExposedPorts: { "53/tcp": {}, "53/udp": {}, "80/tcp": {}, "3000/tcp": {} },
+  },
+};
+let withHostMode = false;
 const INSPECT = {
   Name: "/weather",
   RestartCount: 4,
@@ -105,8 +126,13 @@ beforeAll(async () => {
     const url = new URL(req.url ?? "/", "http://proxy");
     if (req.method !== "GET") return void res.writeHead(403).end();
     if (url.pathname === "/containers/json")
-      return json(url.searchParams.get("all") === "1" ? CONTAINERS : CONTAINERS.slice(0, 1));
+      return json(
+        url.searchParams.get("all") === "1"
+          ? CONTAINERS
+          : [...CONTAINERS.slice(0, 1), ...(withHostMode ? [HOST_MODE] : [])],
+      );
     if (url.pathname === "/containers/weather/json") return json(INSPECT);
+    if (url.pathname === "/containers/4f2a9c/json") return json(HOST_INSPECT);
     if (url.pathname === "/containers/weather/logs") {
       res.setHeader("content-type", "application/vnd.docker.multiplexed-stream");
       return void res.end(
@@ -220,6 +246,28 @@ describe("docker package", () => {
         },
       ],
     });
+  });
+
+  it("names the exposed ports of a container on the host's network, never its environment", async () => {
+    withHostMode = true;
+    try {
+      const answer = await tools.get("docker.discovery.findings")!.run({});
+      const data = answer.data as { findings: Array<Record<string, unknown>> };
+      expect(data.findings[1]).toEqual({
+        type: "docker.image",
+        value: "example/dns:2",
+        source: "container dns.example.org",
+        ports: [],
+        status: "Up 1 hour",
+        mode: "host",
+        networks: [],
+        private: [53, 80, 3000],
+        domains: ["dns.example.org"],
+      });
+      expect(JSON.stringify(answer)).not.toContain("made-up-secret-456");
+    } finally {
+      withHostMode = false;
+    }
   });
 
   it("lists running containers, or all", async () => {
