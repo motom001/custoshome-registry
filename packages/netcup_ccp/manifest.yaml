@@ -6,7 +6,7 @@ description: Reads customer accounts, domains, DNS records and how far a change 
 de:
   name: netcup CCP
   description: Liest Kundenkonten, Domains, DNS-Einträge und wie weit eine Änderung ist, Mail-Einstellungen, Server und überwachte Websites aus deinem eigenen netcup-ccp-Panel im Heimnetz, mit dessen Lese-Token. Spricht nie direkt mit netcup. Ändert nichts.
-version: 0.1.0
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -15,6 +15,8 @@ app: ">=0.0.0"
 categories: [infrastructure, network]
 icon: package
 dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
 code:
   module: code/netcup_ccp.wasm
   addresses: [address]

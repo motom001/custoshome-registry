@@ -9,7 +9,7 @@ description: Reads the home with the smart home standard tools of CustosHome and
 de:
   name: Home Assistant
   description: Liest das Zuhause mit den Smart-Home-Standardwerkzeugen von CustosHome und reicht die Werkzeuge des MCP-Servers von Home Assistant durch, mit den Rechten und Bestätigungen von CustosHome.
-version: 0.2.0
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -19,6 +19,7 @@ categories: [smart_home]
 icon: package
 dependencies: {}
 contents:
+  discovery: contents/discovery.yaml
   mcpUpstream: contents/upstream.yaml
 code:
   module: code/home_assistant.wasm

@@ -25,6 +25,7 @@ Each Docker host is a connection of its own (the package has several instances):
 | `docker.networks.list`      | networks with driver, subnet and their running containers                                      |
 | `docker.images.list`        | images with tag, size and date                                                                 |
 | `docker.system.info`        | Docker version, containers running/paused/stopped, images, CPUs, memory                        |
+| `docker.discovery.findings` | running containers with image and published ports, for CustosHome's page "Found"               |
 
 Logs can contain whatever the containers write. Who may read them decides the rights matrix of CustosHome.
 
@@ -36,4 +37,4 @@ CustosHome mountet den Docker-Socket und reicht diesem Paket nur eine feste List
 
 Einstellung **Docker-Adresse**: leer, wenn der Socket in CustosHome gemountet ist; nur für Docker auf einem anderen Host dessen Adresse. Jeder Docker-Host ist eine eigene Verbindung (das Paket hat mehrere Instanzen): die erste liest den in CustosHome gemounteten Socket, jede weitere bekommt die lesende Adresse ihres Hosts. Jedes Werkzeug nimmt dann `instance`, und der Assistent kann einzelne Hosts erlaubt bekommen und andere nicht.
 
-Werkzeuge: Container auflisten, Container anzeigen (ohne Umgebungsvariablen und Labels), Log eines Containers lesen (Standard 100, höchstens 500 Zeilen), Ressourcen der Container (Speicher, für einen Container auch CPU, Netzwerk, Prozesse), Compose-Stacks auflisten, Volumes auflisten, Netzwerke auflisten, Images auflisten, Docker-Überblick. Logs können alles enthalten, was die Container schreiben; wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.
+Werkzeuge: Container auflisten, Container anzeigen (ohne Umgebungsvariablen und Labels), Log eines Containers lesen (Standard 100, höchstens 500 Zeilen), Ressourcen der Container (Speicher, für einen Container auch CPU, Netzwerk, Prozesse), Compose-Stacks auflisten, Volumes auflisten, Netzwerke auflisten, Images auflisten, Docker-Überblick, Funde für „Gefunden“ (laufende Container mit Image und veröffentlichten Ports, damit CustosHome passende Pakete vorschlägt). Logs können alles enthalten, was die Container schreiben; wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.

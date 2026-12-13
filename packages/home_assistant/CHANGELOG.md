@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- CustosHome recognises this package by its Docker image and suggests it on the page "Found" with the address filled in.
+
 ## 0.2.0
 
 - Smart home standard tools of CustosHome over the REST API (rooms, devices, automations, scenes, history, overview), kinds and values after Matter like the Homey package. Read only. The settings moved under `code`; their keys stay the same.

@@ -22,7 +22,10 @@ const reads = (tool: string) => upstream.read.some((r) => new RegExp(r, "u").tes
 
 describe("domusvox pass-through", () => {
   it("takes the address and a sealed AI key from its own settings", () => {
-    expect(manifest.contents).toEqual({ mcpUpstream: "contents/upstream.yaml" });
+    expect(manifest.contents).toEqual({
+      mcpUpstream: "contents/upstream.yaml",
+      discovery: "contents/discovery.yaml",
+    });
     const types = Object.fromEntries(manifest.settings.map((s) => [s.key, s.type]));
     expect(types[upstream.address]).toBe("address");
     expect(upstream.path).toBe("/mcp");

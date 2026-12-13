@@ -6,7 +6,7 @@ description: Reads rooms, Zigbee devices, groups, scenes and the bridge of Zigbe
 de:
   name: Zigbee2MQTT
   description: Liest Räume, Zigbee-Geräte, Gruppen, Szenen und die Bridge von Zigbee2MQTT im Heimnetz über den WebSocket seines Frontends, nie über eine Cloud. Ändert nichts.
-version: 0.1.0
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -15,6 +15,8 @@ app: ">=0.0.0"
 categories: [smart_home]
 icon: package
 dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
 code:
   module: code/zigbee2mqtt.wasm
   instances: many
