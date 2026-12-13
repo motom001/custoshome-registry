@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- The settings "User name of the proxy" and "Password of the proxy" are gone: CustosHome reaches the Xoro at its local address. Values saved for them are no longer sent and disappear the next time the settings are saved.
+
 ## 0.1.1
 
 - The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.

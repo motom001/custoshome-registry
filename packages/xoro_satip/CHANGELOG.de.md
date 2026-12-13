@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.0
+
+- Die Einstellungen „Benutzername des Proxys“ und „Passwort des Proxys“ sind entfallen: CustosHome erreicht den Xoro unter seiner lokalen Adresse. Dafür gespeicherte Werte werden nicht mehr geschickt und verschwinden beim nächsten Speichern der Einstellungen.
+
 ## 0.1.1
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
