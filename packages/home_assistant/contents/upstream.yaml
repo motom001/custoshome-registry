@@ -1,0 +1,18 @@
+# The MCP server of Home Assistant (integration "Model Context Protocol Server"), read by CustosHome.
+address: url
+path: /api/mcp
+signIn: { kind: token, setting: token }
+# Home Assistant names its tools <group>__<tool>, e.g. intent__HassTurnOn → home_assistant.intent.hass_turn_on.
+separator: "__"
+other: other
+# Tools that only read, as far as this package vouches. Everything else asks for confirmation per call.
+read:
+  - "__(get|list|search)_"
+  - "^search__search$"
+  - "^homeassistant__(GetLiveContext|render_template|search_actions)$"
+  - "^llm__GetDateTime$"
+  - "^history__"
+  - "^trace__"
+  - "^system_health__"
+  - "^system_log__get_"
+limit: 20000

@@ -2,8 +2,8 @@
 source: https://github.com/motom001/custoshome-registry
 archives: archives/
 publisher: de.custoshome
-kinds: []
-recommended: [docker]
+kinds: [mcpUpstream]
+recommended: [docker, home_assistant]
 no_update: []
 categories:
   - { key: infrastructure, en: Infrastructure, de: Infrastruktur }
