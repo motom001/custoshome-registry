@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- `discovery.findings` also names, per container, its state, network mode, addresses on Docker networks, unpublished ports and domain-like names (container name, `VIRTUAL_HOST`, Traefik `Host`), so CustosHome finds an address that really answers instead of `127.0.0.1`.
+- `containers.inspect` shows the network mode, the address on each network and the port mapping with protocol.
+
 ## 0.3.0
 
 - New tool `discovery.findings`: the running containers with image and published ports, so CustosHome's page "Found" suggests the matching packages (Ablago, Nginx Proxy Manager …).

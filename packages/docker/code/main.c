@@ -210,6 +210,29 @@ static int32_t containers_inspect(const JValue *input) {
   if (*error) add(&t, "Error: %s\n", error);
   add(&t, "Restarts: %.0f\n", json_num(c, "RestartCount", 0));
   add(&t, "Restart policy: %s\n", json_str(json_get(host, "RestartPolicy"), "Name", "?"));
+  add(&t, "Network mode: %s\n", json_str(host, "NetworkMode", "?"));
+  JValue *nets = json_get(json_get(c, "NetworkSettings"), "Networks");
+  for (JValue *x = nets && nets->type == J_OBJECT ? nets->child : NULL; x; x = x->next) {
+    const char *ip = json_str(x, "IPAddress", ""), *ip6 = json_str(x, "GlobalIPv6Address", "");
+    add(&t, "Network %s: %s%s%s\n", x->key ? x->key : "?", *ip ? ip : "no IPv4 address", *ip6 ? ", " : "", ip6);
+  }
+  /* "8043/tcp": [{"HostIp":"0.0.0.0","HostPort":"8043"}], or null when the port is not published. */
+  JValue *pm = json_get(json_get(c, "NetworkSettings"), "Ports");
+  for (JValue *x = pm && pm->type == J_OBJECT ? pm->child : NULL; x; x = x->next) {
+    add(&t, "Port %s: ", x->key ? x->key : "?");
+    if (x->type != J_ARRAY || !x->child) {
+      add(&t, "not published\n");
+      continue;
+    }
+    int any = 0;
+    for (JValue *b = x->child; b; b = b->next) {
+      const char *hip = json_str(b, "HostIp", "");
+      add(&t, "%s%s%s%s:%s", any ? ", " : "published on ", strchr(hip, ':') ? "[" : "", *hip ? hip : "0.0.0.0",
+          strchr(hip, ':') ? "]" : "", json_str(b, "HostPort", "?"));
+      any = 1;
+    }
+    add(&t, "\n");
+  }
   /* Environment variables and labels are left out on purpose: they often hold secrets. */
   return finish(&t);
 }
@@ -493,6 +516,91 @@ static void add_json(Text *t, const char *s) {
 
 /* Every running container as a finding: its image, and the first published TCP port with the address it is bound
  * to ("" when it listens on all addresses of the host). Names nothing but image, name and ports. */
+/* A name that looks like a domain (has a dot, only name characters): a container named after its address. */
+static int domain_like(const char *s) {
+  int dot = 0;
+  size_t n = strlen(s);
+  if (n < 4 || n > 200 || s[0] == '.' || s[n - 1] == '.') return 0;
+  for (const char *p = s; *p; p++) {
+    if (*p == '.') dot = 1;
+    else if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-'))
+      return 0;
+  }
+  return dot;
+}
+
+/* Adds one domain to a JSON list once; `n` counts what is in it. */
+static void add_domain(Text *t, const char *d, const char **seen, int *n) {
+  if (!domain_like(d) || *n >= 8) return;
+  for (int i = 0; i < *n; i++)
+    if (!strcmp(seen[i], d)) return;
+  seen[(*n)++] = d;
+  add(t, "%s", *n > 1 ? "," : "");
+  add_json(t, d);
+}
+
+/*
+ * Where else a container may be reached, for CustosHome to try (ADR 0002): its addresses on Docker networks, the
+ * ports it listens on without publishing them, its network mode, and names that look like a domain (the container
+ * name, VIRTUAL_HOST, a Traefik Host rule).
+ */
+static void add_reach(Text *t, const JValue *c) {
+  JValue *hc = json_get(c, "HostConfig");
+  /* "Up 2 hours (healthy)": state and health check in one line, for "can the package work?". */
+  add(t, ",\"status\":");
+  add_json(t, json_str(c, "Status", ""));
+  add(t, ",\"mode\":");
+  add_json(t, json_str(hc, "NetworkMode", ""));
+  add(t, ",\"networks\":[");
+  JValue *nets = json_get(json_get(c, "NetworkSettings"), "Networks");
+  int any = 0;
+  for (JValue *n = nets && nets->type == J_OBJECT ? nets->child : NULL; n; n = n->next) {
+    const char *ip = json_str(n, "IPAddress", "");
+    if (!*ip) continue;
+    add(t, "%s{\"name\":", any ? "," : "");
+    add_json(t, n->key ? n->key : "");
+    add(t, ",\"ip\":");
+    add_json(t, ip);
+    add(t, "}");
+    any = 1;
+  }
+  add(t, "],\"private\":[");
+  any = 0;
+  JValue *ports = json_get(c, "Ports");
+  for (JValue *p = ports && ports->type == J_ARRAY ? ports->child : NULL; p; p = p->next) {
+    double priv = json_num(p, "PrivatePort", 0);
+    if (priv <= 0 || strcmp(json_str(p, "Type", "tcp"), "tcp")) continue;
+    int seen = 0;
+    for (JValue *q = ports->child; q != p; q = q->next)
+      if (json_num(q, "PrivatePort", 0) == priv && !strcmp(json_str(q, "Type", "tcp"), "tcp")) seen = 1;
+    if (seen) continue;
+    add(t, "%s%.0f", any ? "," : "", priv);
+    any = 1;
+  }
+  add(t, "],\"domains\":[");
+  const char *seen[8];
+  int n = 0;
+  add_domain(t, first_name(c), seen, &n);
+  JValue *labels = json_get(c, "Labels");
+  for (JValue *l = labels && labels->type == J_OBJECT ? labels->child : NULL; l; l = l->next) {
+    if (!l->key || l->type != J_STRING) continue;
+    if (!strcmp(l->key, "VIRTUAL_HOST")) add_domain(t, l->string, seen, &n);
+    /* traefik.http.routers.<name>.rule = Host(`a.example.org`) */
+    if (!strncmp(l->key, "traefik.http.routers.", 21) && strstr(l->key, ".rule")) {
+      const char *h = strstr(l->string, "Host(`");
+      if (!h) continue;
+      const char *e = strchr(h + 6, '`');
+      size_t len = e ? (size_t)(e - h - 6) : 0;
+      char *one = len && len <= 200 ? malloc(len + 1) : NULL;
+      if (!one) continue;
+      memcpy(one, h + 6, len);
+      one[len] = 0;
+      add_domain(t, one, seen, &n);
+    }
+  }
+  add(t, "]");
+}
+
 static int32_t discovery_findings(void) {
   Text t = {0};
   int32_t status;
@@ -547,6 +655,7 @@ static int32_t discovery_findings(void) {
       add(&t, ",\"port\":%.0f,\"host\":", port);
       add_json(&t, host);
     }
+    add_reach(&t, c);
     add(&t, "}");
   }
   add(&t, "]}}");
