@@ -34,6 +34,6 @@ Das Paket spricht mit dem Omada-Controller **im Heimnetz** (Software-Controller 
 | `omada.network.change`   | ändern | eine Aktion (`action`): Client sperren oder entsperren, umbenennen, neu verbinden; Gerät neu starten, orten, aktualisieren; WLAN ein- oder ausschalten; Switch-Port ändern oder sein PoE neu starten                          |
 | `omada.api.change`       | ändern | jedes POST, PUT, PATCH oder DELETE der Open API; die Vorschau zeigt, was der Endpunkt jetzt hält                                                                                                                              |
 
-Änderungswerkzeuge fragen bei jedem Aufruf nach deiner Bestätigung und werden protokolliert; eine neue Verbindung eines Assistenten beginnt ohne sie. WLAN-Passwörter, VPN-Schlüssel und andere Geheimnisse des Netzwerks werden nie gezeigt, auch nicht über `omada.api.read`.
+Änderungswerkzeuge fragen bei jedem Aufruf nach deiner Bestätigung und werden protokolliert; eine neue Verbindung eines Assistenten beginnt ohne sie. WLAN-Passwörter, VPN-Schlüssel, RADIUS-Secrets, die Zugangsdaten des Providers (PPPoE) und andere Geheimnisse des Netzwerks werden nie gezeigt (dort steht `(hidden)`), auch nicht über `omada.api.read`.
 
 Die Client-Listen zeigen die Geräte aller im Haushalt. Wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.

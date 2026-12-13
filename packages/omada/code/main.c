@@ -89,7 +89,7 @@ static void jstr(Text *t, const char *s) {
 
 static int32_t finish(Text *t) {
   if (t->cut) {
-    static const char more[] = "\n… (shortened: filter by site or name)";
+    static const char more[] = "\n… (shortened: more entries exist; narrow with site, query, device, hours or a page)";
     char *s = t->len + sizeof more <= t->cap ? t->s : realloc(t->s, t->len + sizeof more);
     if (s) {
       t->s = s;
@@ -253,8 +253,12 @@ static JValue *send(const char *method, const char *path, const char *body) {
 }
 
 /* All rows of a paged list, as one array (the first page's array, with the others chained on). */
+/* How many rows the controller counted for the last list (it may hold more than the pages read). */
+static double rows_total;
+
 static JValue *get_all(const char *path) {
   JValue *all = NULL, *last = NULL;
+  rows_total = 0;
   for (int page = 1; page <= PAGES_MAX; page++) {
     char p[600];
     snprintf(p, sizeof p, "%s%cpage=%d&pageSize=%d", path, strchr(path, '?') ? '&' : '?', page, PAGE_SIZE);
@@ -273,7 +277,8 @@ static JValue *get_all(const char *path) {
       else all->child = data->child;
       for (last = data->child; last->next; last = last->next);
     }
-    if (rows < PAGE_SIZE || page * PAGE_SIZE >= json_num(result, "totalRows", 0)) break;
+    rows_total = json_num(result, "totalRows", 0);
+    if (rows < PAGE_SIZE || page * PAGE_SIZE >= rows_total) break;
   }
   return all;
 }
@@ -640,14 +645,19 @@ static void qenc(Text *t, const char *s) {
   }
 }
 
-/* Keys whose values are secrets of the network (Wi-Fi passwords, VPN keys, RADIUS secrets); never shown. */
+static int same_text(const char *a, const char *b);
+
+/* Keys whose values are secrets of the network (Wi-Fi passwords, VPN keys, RADIUS secrets, the provider's sign-in
+ * data); never shown. */
 static int secret_key(const char *key) {
   if (!key) return 0;
-  static const char *words[] = {"password", "passwd", "secret", "psk", "privatekey", "presharedkey",
-                                "securitykey", "token", "passphrase", "wpakey", "sharedkey", "authkey"};
+  static const char *words[] = {"password", "passwd", "pwd", "secret", "psk", "privatekey", "presharedkey",
+                                "securitykey", "token", "passphrase", "wpakey", "sharedkey", "authkey",
+                                "username", "credential"};
   for (size_t i = 0; i < sizeof words / sizeof *words; i++)
     if (contains(key, words[i])) return 1;
-  return !strcmp(key, "pin") || !strcmp(key, "key");
+  /* Sign-in data of the provider (PPPoE, L2TP, PPTP) and VPN users: names too. */
+  return same_text(key, "pin") || same_text(key, "key") || same_text(key, "user") || same_text(key, "account");
 }
 
 static int empty_value(const JValue *v) {
@@ -1336,8 +1346,15 @@ static int32_t area_read(const JValue *input, const Area *list, size_t n) {
     add(&t, ":\n");
     if (a->paged) {
       JValue *rows = get_all(path);
+      int n = 0;
+      for (JValue *r = rows ? rows->child : NULL; r; r = r->next) n++;
       if (!rows) add(&t, "  %s\n", problem);
-      else render(&t, rows, 2, 4);
+      else {
+        add(&t, "  %d %s", n, n == 1 ? "entry" : "entries");
+        if (rows_total > n) add(&t, " of %.0f (more exist: read further pages with omada.api.read and query page)", rows_total);
+        add(&t, "\n");
+        render(&t, rows, 2, 4);
+      }
     } else {
       JValue *answer = get(path);
       if (!answer) add(&t, "  %s\n", problem);
