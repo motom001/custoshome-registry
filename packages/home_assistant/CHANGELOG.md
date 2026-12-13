@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Smart home standard tools of CustosHome over the REST API (rooms, devices, automations, scenes, history, overview), kinds and values after Matter like the Homey package. Read only. The settings moved under `code`; their keys stay the same.
+
 ## 0.1.0
 
 - First version: passes the tools of Home Assistant's MCP server through. Reading tools are open to a new connection; every other tool asks for confirmation per call.
