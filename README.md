@@ -27,6 +27,10 @@ Node 22.18 or newer. `npm install`, then `npm run check`: checks every package w
 
 The catalogue is checked and built on every pull request. It is signed and published once the signing key is set up (secret `BASIS_REGISTRY_KEY`).
 
+## Watching the upstream
+
+Every package talks to an API or app that changes without asking us. [`upstream.yaml`](upstream.yaml) names, per package, the official docs and the sources to watch (GitHub releases, an OpenAPI spec or API changelog, a release notes page, an npm package), each with the state the package was last checked against (`known`). Every Sunday the workflow "Upstream" compares them and opens one issue per package with a change (label `upstream`), with links and the lines of the release notes that speak of breaking, deprecated or removed things. Check the package, set `known` to the new state, and the next run closes the issue. A new package needs an entry; `npm test` says so. No secret is needed.
+
 ## Rules
 
 - Packages start read-only. A tool that changes something must ask before it acts.

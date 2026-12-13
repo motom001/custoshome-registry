@@ -95,7 +95,10 @@ async function appAt(sha, dir) {
     ))
       kinds.add(m[1]);
   const lock = JSON.parse(readFileSync(join(dir, "package-lock.json"), "utf8"));
-  const entry = lock.packages?.[`node_modules/${PACKAGES}`];
+  // The gateway loads its own copy when the workspace pins another version than the root, else the hoisted one.
+  const entry =
+    lock.packages?.[`gateway/node_modules/${PACKAGES}`] ??
+    lock.packages?.[`node_modules/${PACKAGES}`];
   if (!entry?.resolved || !entry.integrity)
     throw new Error(`${APP} ${sha}: no ${PACKAGES} in package-lock.json`);
   return { kinds, packages: entry };
