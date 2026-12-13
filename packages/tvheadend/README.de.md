@@ -7,7 +7,7 @@ Das Paket spricht mit TVHeadend **im Heimnetz**, über seine eigene HTTP-API (di
 ## Einrichten
 
 1. Öffne in TVHeadend **Konfiguration → Benutzer → Passwörter** und leg einen Benutzer an, z. B. `custoshome`, mit einem langen Passwort.
-2. Leg unter **Konfiguration → Benutzer → Zugriffseinträge** einen Eintrag für diesen Benutzer an, mit **Weboberfläche** und **Videorekorder** (um die Aufnahmen zu sehen). Hake **Admin** nur an, wenn der Assistent Tuner und Zuschauer sehen soll: TVHeadend zeigt diese nur Admins. Das Paket schickt nur GET-Anfragen, egal mit welchen Rechten.
+2. Leg unter **Konfiguration → Benutzer → Zugriffseinträge** einen Eintrag für diesen Benutzer an, mit **Weboberfläche** und **Videorekorder** (um die Aufnahmen zu sehen). Wähle unter **Change parameters** mindestens **Rights** aus: Ohne das übergeht TVHeadend die angehakten Rechte und antwortet mit 403. Hake **Admin** nur an, wenn der Assistent Tuner und Zuschauer sehen soll: TVHeadend zeigt diese nur Admins. Das Paket schickt nur GET-Anfragen, egal mit welchen Rechten.
 3. Stell unter **Konfiguration → Allgemein → Basis → HTTP-Server-Einstellungen** die **Authentifizierungsart** auf **Plain und Digest**. Das Paket kann auf eine Digest-Abfrage nicht antworten, deshalb meldet es sich im Klartext an; im Heimnetz ist das der übliche Kompromiss, und mit einer `https`-Adresse vor TVHeadend ist das Passwort unterwegs verschlüsselt.
 4. Öffne in CustosHome das Paket und trag ein:
 

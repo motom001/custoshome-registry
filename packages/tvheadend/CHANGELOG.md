@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Setting up: the access entry needs "Rights" under "Change parameters", otherwise TVHeadend ignores the ticked rights. A 403 now says so.
+
 ## 0.2.1
 
 - The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.
