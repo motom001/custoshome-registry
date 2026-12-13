@@ -21,9 +21,9 @@ Die Anmeldung funktioniert wie in der Weboberfläche: Das NAS gibt einen öffent
 
 ## Werkzeuge
 
-| Werkzeug              | Was es beantwortet                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `ugreen.system.info`  | Modell, UGOS-Version, Systemzustand, Temperatur, Lüfter, CPU-Last und -Temperatur, Speicher, Laufzeit  |
-| `ugreen.storage.list` | Speicherpools (RAID-Stufe, Zustand, Füllstand), Volumes, Platten (Modell, Größe, Zustand, Stunden, °C) |
+| Werkzeug              | Was es beantwortet                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `ugreen.system.info`  | Modell, UGOS-Version, Systemzustand, Temperatur, Lüfter, CPU-Last und -Temperatur, Speicher, Laufzeit                     |
+| `ugreen.storage.list` | Speicherpools (RAID-Stufe, Zustand, Füllstand), Volumes, Platten (Steckplatz, Modell, Größe, Zustand, Stunden, °C, SMART) |
 
-Die Plattentemperaturen kommen aus dem Task-Manager von UGOS, nicht aus SMART, so wird keine schlafende Platte geweckt.
+Zustände kommen in Worten (normal, Warnung, beeinträchtigt …), so wie die Weboberfläche von UGOS sie nennt; ein Code, den noch niemand kennt, erscheint als „code N“. Die Plattentemperaturen kommen aus der Plattenliste von UGOS, nicht aus SMART. Die SMART-Werte (bei einer NVMe-SSD Abnutzung, verbleibende Lebensdauer und geschriebene Daten) liest das Paket nur für Platten, die wach sind: UGOS ruft dafür smartctl auf, und das würde eine schlafende Platte wecken.

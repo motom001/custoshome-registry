@@ -6,7 +6,7 @@ description: Reads the state of a UGREEN NAS (UGOS Pro) in the home network, nev
 de:
   name: UGREEN-NAS
   description: Liest den Zustand eines UGREEN-NAS (UGOS Pro) im Heimnetz, nie über die Cloud (System, Temperatur, Last, Speicherpools, Volumes und Festplatten). Ändert nichts.
-version: 0.1.1
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -56,6 +56,6 @@ code:
     - name: storage.list
       title: Storage and disks
       de: { title: Speicher und Festplatten }
-      description: Lists the storage pools with RAID level, state and how full they are, their volumes, and every disk with model, size, state, hours on and temperature. Wakes no sleeping disk.
+      description: Lists the storage pools with RAID level, state and how full they are, their volumes, and every disk with slot, model, size, state, hours on and temperature, and the SMART readings of every disk that is awake (for an SSD its wear and the data written). Wakes no sleeping disk.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

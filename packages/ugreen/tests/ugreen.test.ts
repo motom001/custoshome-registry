@@ -54,19 +54,20 @@ const MACHINE = {
   hardware: { cpu: [{ model: "Made-up CPU", core: 4, thread: 8 }] },
 };
 const STATUS = {
-  status: "normal",
-  message: "",
+  status: 0,
+  message: "The system is running normally.",
   last_boot_date: "2026-12-01",
   last_boot_time: "08:00:00",
 };
-const TEMPERATURE = { status: "normal", message: "", fan_status: "normal" };
+const TEMPERATURE = { status: 0, message: "", fan_status: 0 };
 const STAT = {
   overview: { cpu: [{ used_percent: 12, temp: 45 }], mem: [{ used_percent: 37 }] },
   mem: { structure: { total: 8_000_000_000 } },
   disk: {
     series: [
       { name: "sda", temperature: 34 },
-      { name: "sdb", temperature: 36 },
+      { name: "sdb", temperature: 0 },
+      { name: "nvme0n1", temperature: 41 },
     ],
   },
 };
@@ -76,7 +77,7 @@ const POOLS = {
       name: "pool1",
       label: "Storage pool 1",
       level: "raid1",
-      status: "normal",
+      status: 0,
       total: 4_000_000_000_000,
       used: 3_000_000_000_000,
       total_disk_num: 2,
@@ -85,8 +86,8 @@ const POOLS = {
           name: "volume1",
           label: "Volume 1",
           filesystem: "btrfs",
-          status: "normal",
-          health: "good",
+          status: 0,
+          health: 0,
           total: 3_900_000_000_000,
           used: 3_000_000_000_000,
           available: 900_000_000_000,
@@ -99,27 +100,69 @@ const DISKS = {
   result: [
     {
       name: "sda",
-      dev_name: "sda",
+      dev_name: "/dev/sda",
       label: "Disk 1",
-      slot: 1,
+      slot: "sata1",
       brand: "Made-up",
       model: "HDD 4T",
+      interface_type: "sata",
       size: 4_000_000_000_000,
-      status: "normal",
+      status: 1,
+      temperature: 33,
       power_on_hours: 12000,
+      is_standby: false,
+      is_support_smart: true,
     },
     {
       name: "sdb",
-      dev_name: "sdb",
+      dev_name: "/dev/sdb",
       label: "Disk 2",
-      slot: 2,
+      slot: "sata2",
       brand: "Made-up",
       model: "HDD 4T",
+      interface_type: "sata",
       size: 4_000_000_000_000,
-      status: "warning",
+      status: 2,
+      temperature: 0,
       power_on_hours: 30000,
+      is_standby: true,
+      is_support_smart: true,
+    },
+    {
+      name: "nvme0n1",
+      label: "M.2 SSD 1",
+      slot: "nvme1",
+      brand: "Made-up",
+      model: "SSD 256G",
+      interface_type: "m2",
+      size: 256_000_000_000,
+      status: 1,
+      power_on_hours: 27000,
+      is_support_smart: true,
     },
   ],
+};
+// SMART of the disks; asking for one that sleeps would wake it.
+const SMART: Record<string, unknown> = {
+  "/dev/sda": {
+    is_testing: false,
+    last: { last_time: 0, next_time: 0, status: 0 },
+    report: [
+      { id: 5, label: "Reallocated Sectors Count", name: "reallocated_sector_ct", value: 0 },
+      { id: 197, label: "Current Pending Sector Count", name: "current_pending_sector", value: 0 },
+    ],
+  },
+  "/dev/nvme0n1": {
+    is_testing: false,
+    last: { last_time: 1_793_800_800, next_time: 1_794_405_600, status: 1 },
+    report: [
+      { id: 1, label: "Temperature", name: "temperature", value: 41 },
+      { id: 2, label: "Available Spare", name: "available_spare", value: 100 },
+      { id: 4, label: "Percentage Used", name: "percentage_used", value: 12 },
+      { id: 6, label: "Data Units Written", name: "data_units_written", value: 40_000_000 },
+      { id: 13, label: "Temperature Sensors", name: "temperature_sensors", value: [45, 41] },
+    ],
+  },
 };
 
 let server: Server;
@@ -167,6 +210,10 @@ beforeAll(async () => {
       if (url.pathname === "/ugreen/v1/taskmgr/stat/get_all") return json(ok(STAT));
       if (url.pathname === "/ugreen/v1/storage/pool/list") return json(ok(POOLS));
       if (url.pathname === "/ugreen/v2/storage/disk/list") return json(ok(DISKS));
+      if (url.pathname === "/ugreen/v1/storage/disk/smart/info") {
+        const smart = SMART[url.searchParams.get("disk") ?? ""];
+        return json(smart ? ok(smart) : { code: 9999, msg: "Failed to operate" });
+      }
       res.writeHead(404).end("{}");
     });
   });
@@ -219,7 +266,7 @@ describe("ugreen package", () => {
     expect(await run("ugreen.system.info")).toBe(
       "DXP4800 Plus, UGOS 1.9.0.0001\n" +
         "CPU: Made-up CPU, 4 cores\n" +
-        "System: normal\n" +
+        "System: normal (The system is running normally.)\n" +
         "Running since 2026-12-01 08:00:00\n" +
         "Temperature: normal; fans: normal\n" +
         "CPU load 12%, CPU at 45 °C\n" +
@@ -228,16 +275,31 @@ describe("ugreen package", () => {
     expect(logins).toBe(1);
   });
 
-  it("lists pools, volumes and disks with their temperature", async () => {
+  it("lists pools, volumes and disks in words, with temperature and SMART of the disks awake", async () => {
     expect(await run("ugreen.storage.list")).toBe(
       "1 storage pool:\n" +
         "- Storage pool 1 (raid1, 2 disks): normal, 3.0 TB of 4.0 TB used (75%)\n" +
-        "  - volume Volume 1 (btrfs): normal, health good, 3.0 TB of 3.9 TB used (77%), 900.0 GB free\n" +
-        "2 disks:\n" +
-        "- Disk 1 (slot 1): Made-up HDD 4T, 4.0 TB, normal, 12000 hours on, 34 °C\n" +
-        "- Disk 2 (slot 2): Made-up HDD 4T, 4.0 TB, warning, 30000 hours on, 36 °C\n",
+        "  - volume Volume 1 (btrfs): normal, health normal, 3.0 TB of 3.9 TB used (77%), 900.0 GB free\n" +
+        "3 disks:\n" +
+        "- Disk 1 (slot sata1): Made-up HDD 4T (sata), 4.0 TB, normal, 12000 hours on, 33 °C\n" +
+        "  SMART: Reallocated Sectors Count: 0; Current Pending Sector Count: 0\n" +
+        "- Disk 2 (slot sata2): Made-up HDD 4T (sata), 4.0 TB, warning, 30000 hours on, asleep\n" +
+        "- M.2 SSD 1 (slot nvme1): Made-up SSD 256G (m2), 256.0 GB, normal, 27000 hours on, 41 °C\n" +
+        "  SMART: last test passed on 2026-11-04; Temperature: 41; Available Spare: 100%; " +
+        "Percentage Used: 12% (about 88% of its life left); Data Units Written: 20.5 TB; " +
+        "Temperature Sensors: 45/41\n",
     );
     expect(logins).toBe(1);
+    expect(asked.some((a) => a.includes("disk=%2Fdev%2Fsdb") || a.includes("disk=/dev/sdb"))).toBe(
+      false,
+    );
+  });
+
+  it("names codes nobody has named yet as codes", async () => {
+    const pool = POOLS.result[0] as { status: unknown };
+    pool.status = 42;
+    expect(await run("ugreen.storage.list")).toContain("(raid1, 2 disks): code 42,");
+    pool.status = 0;
   });
 
   it("signs in again when the NAS no longer accepts the token, also with a DER key", async () => {

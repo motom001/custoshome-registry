@@ -164,6 +164,11 @@ packages:
         repo: Tom-Bom-badil/home-assistant_ugreen-nas
         compare: minor
         known: "2026.12"
+      - name: ugos-cli storage notes (fields of disks and SMART, read against a live NAS)
+        kind: commits
+        repo: metaneutrons/ugos-cli
+        path: docs/api-storage.md
+        known: "955b70d79554"
 
   xoro_satip:
     docs: https://www.satip.info
