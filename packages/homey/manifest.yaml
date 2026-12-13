@@ -1,0 +1,148 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: homey
+name: Homey
+description: Reads rooms, devices, flows, moods and history of a Homey Pro in the home network through its local API, never through the cloud. Changes nothing.
+de:
+  name: Homey
+  description: Liest Räume, Geräte, Flows, Stimmungen und Verläufe eines Homey Pro im Heimnetz über seine lokale API, nie über die Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+code:
+  module: code/homey.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of Homey
+      type: address
+      required: true
+      example: http://192.168.1.30
+      help: The local address of the Homey Pro in the home network. Inside Docker an IP address works better than a name ending in .local.
+      de:
+        name: Adresse von Homey
+        help: Die lokale Adresse des Homey Pro im Heimnetz. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+    - key: api_key
+      name: API key
+      type: secret
+      required: true
+      help: Create it in the Homey web app under Settings, API Keys, with only the read rights named in the README of the package.
+      de:
+        name: API-Schlüssel
+        help: Leg ihn in der Homey-Web-App an unter Einstellungen, API-Schlüssel, nur mit den Leserechten aus dem README des Pakets.
+  tools:
+    - name: rooms.list
+      title: List rooms
+      de: { title: Räume auflisten }
+      description: Lists the rooms (zones) of the home, the floor each lies on and how many devices it holds.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: devices.list
+      title: List devices
+      de: { title: Geräte auflisten }
+      description: Lists the devices with room, kind and the value that says most about them (on/off, open/closed, temperature …). Filter by room, kind or part of the name.
+      kind: read
+      input:
+        type: object
+        properties:
+          room:
+            { type: string, maxLength: 80, description: Name of a room or floor, or part of it. }
+          kind:
+            type: string
+            description: Kind of device, after Matter.
+            enum:
+              [
+                light,
+                dimmable_light,
+                color_light,
+                plug,
+                switch,
+                thermostat,
+                window_covering,
+                door_lock,
+                fan,
+                air_purifier,
+                robot_vacuum,
+                contact_sensor,
+                occupancy_sensor,
+                temperature_sensor,
+                humidity_sensor,
+                air_quality_sensor,
+                smoke_alarm,
+                water_leak_detector,
+                energy_meter,
+                speaker,
+                other,
+              ]
+          query: { type: string, maxLength: 80, description: Part of the device name. }
+        additionalProperties: false
+    - name: devices.get
+      title: Show a device
+      de: { title: Gerät anzeigen }
+      description: Shows all values of one device with unit and when each last changed, and whether it is reachable.
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 120,
+              description: Id from devices.list or the name of the device.,
+            }
+        required: [device]
+        additionalProperties: false
+    - name: automations.list
+      title: List flows
+      de: { title: Flows auflisten }
+      description: Lists the flows and advanced flows of Homey and whether each is on.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: scenes.list
+      title: List moods
+      de: { title: Stimmungen auflisten }
+      description: Lists the moods (scenes) of Homey and their rooms.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: history.get
+      title: Read the history of a value
+      de: { title: Verlauf eines Werts lesen }
+      description: Returns how one value of a device developed over the last hour, day, week or month, with lowest, highest, average and last value. Without value, the device's main value.
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 120,
+              description: Id from devices.list or the name of the device.,
+            }
+          value:
+            {
+              type: string,
+              maxLength: 80,
+              description: "Name of the value, e.g. temperature, power, level.",
+            }
+          span:
+            {
+              type: string,
+              enum: [hour, day, week, month],
+              description: How far back; day unless given.,
+            }
+        required: [device]
+        additionalProperties: false
+    - name: system.info
+      title: Homey overview
+      de: { title: Homey-Überblick }
+      description: Shows the model and version of Homey, how long it runs and how many devices are not reachable.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
