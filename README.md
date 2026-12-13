@@ -12,9 +12,10 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 
 ## Packages
 
-| Package                   | What it reads                                                                    |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| [docker](packages/docker) | containers, their logs, images, Docker's state; read-only through a socket proxy |
+| Package                   | What it reads                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| [docker](packages/docker) | containers, their logs, images, Docker's state; read-only through a socket proxy                 |
+| [npm](packages/npm)       | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only |
 
 ## Working on a package
 

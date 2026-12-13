@@ -12,9 +12,10 @@ Der signierte Paketkatalog von [CustosHome](https://github.com/motom001/custosho
 
 ## Pakete
 
-| Paket                     | Was es liest                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| [docker](packages/docker) | Container, ihre Logs, Images, Zustand von Docker; nur lesend über einen Socket-Proxy |
+| Paket                     | Was es liest                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [docker](packages/docker) | Container, ihre Logs, Images, Zustand von Docker; nur lesend über einen Socket-Proxy                   |
+| [npm](packages/npm)       | Proxy-Hosts, Weiterleitungen, Streams, Zertifikate, Zugriffslisten von Nginx Proxy Manager; nur lesend |
 
 ## An einem Paket arbeiten
 
