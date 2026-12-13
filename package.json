@@ -12,7 +12,7 @@
     "format:check": "prettier --check .",
     "build:code": "export WASI_SDK=${WASI_SDK:-$(bash node_modules/@basis-app/packages/scripts/wasi-sdk.sh)} && for p in packages/*/; do if [ -f \"$p/code/build.sh\" ]; then (cd \"$p\" && bash code/build.sh); fi; done",
     "test": "vitest run",
-    "check": "npm run format:check && node scripts/published-kinds.mjs && rm -f packages/*/code/*.wasm && basis-registry check && npm run build:code && npm test"
+    "check": "npm run format:check && rm -f packages/*/code/*.wasm && basis-registry check && npm run build:code && node scripts/published-app.mjs && npm test"
   },
   "devDependencies": {
     "@basis-app/packages": "0.11.1-next.202612131649",
