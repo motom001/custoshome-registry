@@ -1,0 +1,17 @@
+# The MCP server of DomusVox (POST /mcp, AI key from the Workbench as bearer token), read by CustosHome.
+address: url
+path: /mcp
+signIn: { kind: token, setting: token }
+# DomusVox names its tools without groups (list_homes, suggest_place …): all of them land in the group "house",
+# e.g. domusvox.house.describe_room.
+other: house
+# DomusVox marks its reading tools with readOnlyHint, which CustosHome trusts. The list below vouches for the same
+# tools by name, in case a client or an older DomusVox leaves the hint out. suggest_* and discard_suggestion stay
+# writes: hidden from a new connection, with a preview and a confirmation per call.
+read:
+  - "^list_(homes|rules|suggestions)$"
+  - "^house_(overview|state)$"
+  - "^describe_(room|fuse_box)$"
+  - "^search_catalogue$"
+  - "^check_house$"
+limit: 20000

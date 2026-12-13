@@ -1,0 +1,95 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: jellyfin
+name: Jellyfin
+description: Reads what is playing, the libraries, films, series and music, the latest additions and the scheduled tasks of a Jellyfin server in the home network, through its own API, never through a cloud. Changes nothing.
+de:
+  name: Jellyfin
+  description: Liest, was gerade läuft, die Bibliotheken, Filme, Serien und Musik, die neuesten Zugänge und die geplanten Aufgaben eines Jellyfin-Servers im Heimnetz, über seine eigene API, nie über eine Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [media]
+icon: package
+dependencies: {}
+code:
+  module: code/jellyfin.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of Jellyfin
+      type: address
+      required: true
+      example: http://192.168.1.50:8096
+      help: The local address of Jellyfin, usually on port 8096. Inside Docker an IP address works better than a name ending in .local.
+      de:
+        name: Adresse von Jellyfin
+        help: Die lokale Adresse von Jellyfin, meist auf Port 8096. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+    - key: api_key
+      name: API key
+      type: secret
+      required: true
+      help: Create it in the Jellyfin dashboard under API Keys, with the name CustosHome.
+      de:
+        name: API-Schlüssel
+        help: Leg ihn im Jellyfin-Dashboard unter API-Schlüssel an, mit dem Namen CustosHome.
+  tools:
+    - name: sessions.list
+      title: What is playing
+      de: { title: Was läuft gerade }
+      description: Lists who plays what on which device right now, how far in, whether paused or transcoded, and how many clients are connected.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: libraries.list
+      title: List libraries
+      de: { title: Bibliotheken auflisten }
+      description: Lists the libraries of Jellyfin with their type, folders and whether a scan runs.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: items.search
+      title: Search the library
+      de: { title: Bibliothek durchsuchen }
+      description: Finds films, series, episodes, albums, songs, artists or books by part of the name, with year, length and rating.
+      kind: read
+      input:
+        type: object
+        properties:
+          query: { type: string, minLength: 1, maxLength: 120, description: Part of the name. }
+          kind:
+            type: string
+            enum: [movie, series, episode, album, song, artist, book, video, photo, recording]
+            description: Only this kind; films, series, episodes, albums, songs, artists and books unless given.
+          limit:
+            { type: integer, minimum: 1, maximum: 100, description: How many; 20 unless given. }
+        required: [query]
+        additionalProperties: false
+    - name: items.latest
+      title: Latest additions
+      de: { title: Neueste Zugänge }
+      description: Lists what came into the library last, newest first, with the day it was added.
+      kind: read
+      input:
+        type: object
+        properties:
+          kind:
+            type: string
+            enum: [movie, series, episode, album, song, artist, book, video, photo, recording]
+            description: Only this kind; films, episodes and albums unless given.
+          limit:
+            { type: integer, minimum: 1, maximum: 100, description: How many; 20 unless given. }
+        additionalProperties: false
+    - name: tasks.list
+      title: List scheduled tasks
+      de: { title: Geplante Aufgaben auflisten }
+      description: Lists the scheduled tasks of Jellyfin (library scan, metadata, backups …), which run now and which failed last time.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: system.info
+      title: Jellyfin overview
+      de: { title: Jellyfin-Überblick }
+      description: Shows name and version of Jellyfin, whether an update or a restart waits, how many films, series, episodes, albums, songs and books there are and how many clients play.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
