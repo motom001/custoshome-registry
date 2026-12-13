@@ -1,0 +1,29 @@
+name: CodeQL
+
+# Code scanning through the shared workflow of basis-app (docs/guides/ci.md): ready pull requests, main, weekly.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    paths-ignore: ["**/*.md", "docs/**"]
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
+  schedule:
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  codeql:
+    name: CodeQL
+    uses: motom001/basis-app/.github/workflows/codeql-scan.yml@main
+    permissions:
+      actions: read
+      contents: read
+      security-events: write

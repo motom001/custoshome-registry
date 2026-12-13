@@ -1,0 +1,237 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: influxdb
+name: InfluxDB
+description: Reads buckets and databases, measurements, fields, tags and time series of InfluxDB 1, 2 or 3 in the home network, with a read-only token. Every query has a time range and a row limit. Changes nothing.
+de:
+  name: InfluxDB
+  description: Liest Buckets und Datenbanken, Measurements, Felder, Tags und Zeitreihen von InfluxDB 1, 2 oder 3 im Heimnetz, mit einem Nur-Lese-Token. Jede Abfrage hat einen Zeitbereich und eine Zeilengrenze. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [storage]
+icon: package
+dependencies: {}
+code:
+  module: code/influxdb.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of InfluxDB
+      type: address
+      required: true
+      example: http://192.168.1.2:8086
+      help: The address of InfluxDB in the home network, with its port (8086 for InfluxDB 1 and 2, 8181 for InfluxDB 3).
+      de:
+        name: Adresse von InfluxDB
+        help: Die Adresse von InfluxDB im Heimnetz, mit Port (8086 bei InfluxDB 1 und 2, 8181 bei InfluxDB 3).
+    - key: version
+      name: Version
+      type: choice
+      default: auto
+      options:
+        - { value: auto, label: Find out by itself, de: { label: Selbst erkennen } }
+        - { value: "1", label: "InfluxDB 1 (InfluxQL)" }
+        - { value: "2", label: "InfluxDB 2 (Flux)" }
+        - { value: "3", label: "InfluxDB 3 (InfluxQL)" }
+      help: Which InfluxDB runs. The package finds it out by itself unless you set it.
+      de:
+        name: Version
+        help: Welche InfluxDB läuft. Das Paket erkennt sie selbst, wenn du nichts wählst.
+    - key: token
+      name: Token
+      type: secret
+      help: "A read-only token: InfluxDB 2 an API token with only read rights on the buckets, InfluxDB 3 a database token. CustosHome keeps it sealed; the assistant never sees it."
+      de:
+        name: Token
+        help: "Ein Nur-Lese-Token: bei InfluxDB 2 ein API-Token nur mit Leserechten auf die Buckets, bei InfluxDB 3 ein Datenbank-Token. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
+    - key: username
+      name: User name (InfluxDB 1)
+      type: text
+      maxLength: 200
+      help: For InfluxDB 1 with sign-in, a user with only READ rights. Leave empty for InfluxDB 2 and 3.
+      de:
+        name: Benutzername (InfluxDB 1)
+        help: Bei InfluxDB 1 mit Anmeldung ein Benutzer nur mit READ-Rechten. Bei InfluxDB 2 und 3 leer lassen.
+    - key: password
+      name: Password (InfluxDB 1)
+      type: secret
+      help: The password of this user. CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort (InfluxDB 1)
+        help: Das Passwort dieses Benutzers. CustosHome hält es versiegelt, der Assistent sieht es nie.
+    - key: max_rows
+      name: Rows per query at most
+      type: number
+      min: 1
+      max: 5000
+      step: 1
+      default: 500
+      help: No query returns more rows than this, however it is asked.
+      de:
+        name: Höchstens Zeilen je Abfrage
+        help: Keine Abfrage liefert mehr Zeilen als diese, wie auch immer sie gestellt wird.
+    - key: max_days
+      name: Days per query at most
+      type: number
+      min: 1
+      max: 3650
+      step: 1
+      default: 31
+      help: A query of single values may span at most this many days. With a window (every) it may span more, as long as it has no more windows than rows.
+      de:
+        name: Höchstens Tage je Abfrage
+        help: Eine Abfrage einzelner Werte darf höchstens so viele Tage umfassen. Mit einem Zeitfenster (every) darf sie mehr umfassen, solange sie nicht mehr Fenster als Zeilen hat.
+  tools:
+    - name: server.info
+      title: InfluxDB overview
+      de: { title: InfluxDB-Überblick }
+      description: Shows which InfluxDB runs (version and query language), whether it is ready, how many buckets or databases there are, and the limits of this package.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: buckets.list
+      title: List buckets and databases
+      de: { title: Buckets und Datenbanken auflisten }
+      description: Lists the buckets (InfluxDB 2) or databases (InfluxDB 1 and 3) with how long they keep data.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: measurements.list
+      title: List measurements
+      de: { title: Measurements auflisten }
+      description: Lists the measurements of a bucket or database. On InfluxDB 2 only those with data in the last days (30 unless given).
+      kind: read
+      input:
+        type: object
+        properties:
+          bucket:
+            &bucket {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: Name of the bucket (InfluxDB 2) or database (InfluxDB 1 and 3).,
+            }
+          days:
+            &days {
+              type: integer,
+              minimum: 1,
+              maximum: 3650,
+              description: "InfluxDB 2: look at data of so many days back; 30 unless given.",
+            }
+        required: [bucket]
+        additionalProperties: false
+    - name: schema.get
+      title: Read fields and tags of a measurement
+      de: { title: Felder und Tags eines Measurements lesen }
+      description: Lists the fields (with their type on InfluxDB 1 and 3) and the tag keys of one measurement.
+      kind: read
+      input:
+        type: object
+        properties:
+          bucket: *bucket
+          measurement:
+            &measurement {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: Name of the measurement.,
+            }
+          days: *days
+        required: [bucket, measurement]
+        additionalProperties: false
+    - name: tags.values
+      title: List values of a tag
+      de: { title: Werte eines Tags auflisten }
+      description: Lists the values one tag key has in a measurement, for example every entity_id or room; 200 unless limit says otherwise.
+      kind: read
+      input:
+        type: object
+        properties:
+          bucket: *bucket
+          measurement: *measurement
+          tag: { type: string, minLength: 1, maxLength: 200, description: The tag key. }
+          days: *days
+          limit: { type: integer, minimum: 1, maximum: 5000, description: How many values at most. }
+        required: [bucket, measurement, tag]
+        additionalProperties: false
+    - name: data.query
+      title: Query a time series
+      de: { title: Zeitreihe abfragen }
+      description: "Reads values of one measurement in a time range: single values, or one value per window (every) with mean, min, max, sum, count, first, last or median. Filter by tags (where), split by tags (by). Times as relative (-1h, -7d, -2w) or absolute (2026-12-01, 2026-12-01T08:00:00Z); answers in UTC. The newest values unless pick says oldest; limit rows at most, never more than the settings allow."
+      kind: read
+      input:
+        type: object
+        properties:
+          bucket: *bucket
+          measurement: *measurement
+          fields:
+            type: array
+            maxItems: 10
+            items: { type: string, minLength: 1, maxLength: 200 }
+            description: The fields to read; all unless given.
+          where:
+            type: object
+            maxProperties: 10
+            additionalProperties: { type: string, maxLength: 200 }
+            description: 'Tags that must have exactly this value, e.g. {"entity_id": "kitchen_temperature"}.'
+          start:
+            {
+              type: string,
+              minLength: 2,
+              maxLength: 40,
+              description: "Start of the range: -1h, -7d or an absolute time.",
+            }
+          stop:
+            {
+              type: string,
+              minLength: 2,
+              maxLength: 40,
+              description: End of the range; now unless given.,
+            }
+          every:
+            {
+              type: string,
+              pattern: "^[1-9][0-9]{0,5}[smhdw]$",
+              description: "One value per window of this length, e.g. 5m, 1h, 1d.",
+            }
+          fn:
+            type: string
+            enum: [mean, median, min, max, sum, count, first, last]
+            description: How a window becomes one value; mean unless given. Only with every.
+          by:
+            type: array
+            maxItems: 3
+            items: { type: string, minLength: 1, maxLength: 200 }
+            description: Tag keys to split the series by, e.g. ["entity_id"].
+          pick:
+            type: string
+            enum: [newest, oldest]
+            description: Which rows to keep when there are more than limit; newest unless given.
+          limit: { type: integer, minimum: 1, maximum: 5000, description: How many rows at most. }
+        required: [bucket, measurement, start]
+        additionalProperties: false
+    - name: query.influxql
+      title: Run a read-only InfluxQL query
+      de: { title: Nur-Lese-InfluxQL-Abfrage ausführen }
+      description: "Runs one InfluxQL statement that only reads: SELECT (with a time condition in WHERE, without INTO) or SHOW. InfluxDB itself refuses anything else on this path. Without LIMIT the package adds the row limit of the settings. On InfluxDB 2 the bucket needs a DBRP mapping (built in since 2.10)."
+      kind: read
+      input:
+        type: object
+        properties:
+          bucket:
+            {
+              type: string,
+              maxLength: 200,
+              description: The bucket or database the statement runs in; not needed for SHOW DATABASES.,
+            }
+          query:
+            {
+              type: string,
+              minLength: 4,
+              maxLength: 2000,
+              description: 'One InfluxQL statement, e.g. SELECT mean(value) FROM "°C" WHERE time > now() - 1d GROUP BY time(1h).',
+            }
+        required: [query]
+        additionalProperties: false
