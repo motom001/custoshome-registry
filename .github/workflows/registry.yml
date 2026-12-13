@@ -21,7 +21,7 @@ jobs:
   registry:
     uses: motom001/basis-app/.github/workflows/registry.yml@main
     with:
-      # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip) and net_ws (zigbee2mqtt) and net_tls (google_cast) need 0.11.1-next.202612131649.
+      # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip), net_ws (zigbee2mqtt), net_tls (google_cast) and net_header (ugreen) need 0.11.1-next.202612131649.
       tools: "0.11.1-next.202612131649"
       publish: false
     permissions:

@@ -19,6 +19,7 @@ Der signierte Paketkatalog von [CustosHome](https://github.com/motom001/custosho
 | [npm](packages/npm)                   | Proxy-Hosts, Weiterleitungen, Streams, Zertifikate, Zugriffslisten von Nginx Proxy Manager; nur lesend                            |
 | [hue](packages/hue)                   | Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge; nur lesend über die lokale CLIP-API v2          |
 | [influxdb](packages/influxdb)         | Buckets und Datenbanken, Measurements, Felder, Tags, Zeitreihen mit Zeitbereich und Zeilengrenze; nur lesend, InfluxDB 1, 2 und 3 |
+| [ugreen](packages/ugreen)             | Systemzustand, Temperaturen, Speicherpools und Festplatten eines UGREEN-NAS; nur lesend über die lokale API                       |
 
 ## An einem Paket arbeiten
 

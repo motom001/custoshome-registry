@@ -1,0 +1,60 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: ugreen
+name: UGREEN NAS
+description: Reads the state of a UGREEN NAS (UGOS Pro) in the home network, never through the cloud (system, temperature, load, storage pools, volumes and disks). Changes nothing.
+de:
+  name: UGREEN-NAS
+  description: Liest den Zustand eines UGREEN-NAS (UGOS Pro) im Heimnetz, nie über die Cloud (System, Temperatur, Last, Speicherpools, Volumes und Festplatten). Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [storage]
+icon: package
+dependencies: {}
+code:
+  module: code/ugreen.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of the NAS
+      type: address
+      required: true
+      example: http://192.168.1.40:9999
+      help: The local address of UGOS with its port (9999 for http, 9443 for https). For https, trust the certificate of the NAS below once the address is saved.
+      de:
+        name: Adresse des NAS
+        help: Die lokale Adresse von UGOS mit Port (9999 für http, 9443 für https). Bei https vertrau unten dem Zertifikat des NAS, sobald die Adresse gespeichert ist.
+    - key: username
+      name: User name
+      type: text
+      required: true
+      maxLength: 100
+      help: Best an own user for CustosHome, without two-factor sign-in.
+      de:
+        name: Benutzername
+        help: Am besten ein eigener Benutzer für CustosHome, ohne Zwei-Faktor-Anmeldung.
+    - key: password
+      name: Password
+      type: secret
+      required: true
+      help: The password of that user; it goes to the NAS only encrypted with the key the NAS hands out.
+      de:
+        name: Passwort
+        help: Das Passwort dieses Benutzers; es geht nur verschlüsselt mit dem Schlüssel, den das NAS ausgibt, an das NAS.
+  tools:
+    - name: system.info
+      title: NAS overview
+      de: { title: NAS-Überblick }
+      description: Shows model, UGOS version, the state of the system and its temperature, fans, CPU load and temperature, memory use and since when it runs.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: storage.list
+      title: Storage and disks
+      de: { title: Speicher und Festplatten }
+      description: Lists the storage pools with RAID level, state and how full they are, their volumes, and every disk with model, size, state, hours on and temperature. Wakes no sleeping disk.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
