@@ -8,6 +8,7 @@ no_update: []
 categories:
   - { key: infrastructure, en: Infrastructure, de: Infrastruktur }
   - { key: network, en: Network, de: Netzwerk }
+  - { key: documents, en: Documents, de: Dokumente }
   - { key: storage, en: Storage, de: Speicher }
   - { key: smart_home, en: Smart home, de: Smart Home }
   - { key: media, en: Media, de: Medien }

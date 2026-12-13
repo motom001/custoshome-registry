@@ -1,0 +1,155 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: ablago
+name: Ablago
+description: Reads folders, their fields and documents, open tasks and deadlines and the text of documents from Ablago, the document filing of the home, through its API with a read-only key. Changes nothing.
+de:
+  name: Ablago
+  description: Liest Mappen, ihre Angaben und Dokumente, offene Aufgaben und Fristen und den Text von Dokumenten aus Ablago, der Dokumentenablage des Zuhauses, über seine Schnittstelle mit einem Schlüssel „nur lesen“. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [documents]
+icon: package
+dependencies: {}
+code:
+  module: code/ablago.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of Ablago
+      type: address
+      required: true
+      example: http://192.168.1.50:8080
+      help: The address CustosHome reaches Ablago at, without /api. Inside Docker an IP address works better than a name ending in .local.
+      de:
+        name: Adresse von Ablago
+        help: Die Adresse, unter der CustosHome Ablago erreicht, ohne /api. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+    - key: api_key
+      name: API key
+      type: secret
+      required: true
+      help: Create it in Ablago under My account, Interfaces, API keys, with the right "read only" and without "Read passwords". The assistant then sees what this account may read.
+      de:
+        name: API-Schlüssel
+        help: Leg ihn in Ablago an unter Mein Konto, Schnittstellen, API-Schlüssel, mit dem Recht „nur lesen“ und ohne „Passwörter lesen“. Der Assistent sieht dann, was dieses Konto lesen darf.
+  tools:
+    - name: overview.get
+      title: Ablago overview
+      de: { title: Ablago-Überblick }
+      description: Counts new post, folders under "To do" and overdue deadlines, reminders and tasks of the account of the key. Numbers only.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: folders.search
+      title: Search folders
+      de: { title: Mappen suchen }
+      description: Searches the folders (contracts, invoices, devices, people …) by text in title, fields, notes and the full text of their documents, like the search field of Ablago. Returns title, type, id and where the text was found.
+      kind: read
+      input:
+        type: object
+        properties:
+          query:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "Words to search for, e.g. electricity contract or the name of a company.",
+            }
+          type:
+            {
+              type: string,
+              maxLength: 80,
+              description: Only folders of this type (name or part of it,
+              e.g. Invoice); types.list shows them.,
+            }
+          limit:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 50,
+              description: At most this many; 20 unless given.,
+            }
+        required: [query]
+        additionalProperties: false
+    - name: folders.get
+      title: Show a folder
+      de: { title: Mappe anzeigen }
+      description: Shows one folder with all its fields (dates, amounts, notice periods, linked folders), its documents, notes, open tasks, planned reminders and the folders that point to it. Passwords never.
+      kind: read
+      input:
+        type: object
+        properties:
+          folder:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: Id from folders.search,
+              or words that find the folder.,
+            }
+        required: [folder]
+        additionalProperties: false
+    - name: tasks.list
+      title: List open tasks and deadlines
+      de: { title: Offene Aufgaben und Fristen auflisten }
+      description: Lists the open tasks of the account of the key, deadlines and reminders first by date, each with its folder. Overdue ones are marked.
+      kind: read
+      input:
+        type: object
+        properties:
+          days:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 3660,
+              description: Only tasks with a date up to this many days ahead (overdue ones included).,
+            }
+        additionalProperties: false
+    - name: inbox.list
+      title: List the folders to do
+      de: { title: Zu erledigende Mappen auflisten }
+      description: Lists the folders under "To do" in Ablago (new post, deadlines, tasks) with what is open in each.
+      kind: read
+      input:
+        type: object
+        properties:
+          limit:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 50,
+              description: At most this many; 20 unless given.,
+            }
+        additionalProperties: false
+    - name: documents.text
+      title: Read the text of a document
+      de: { title: Text eines Dokuments lesen }
+      description: Returns the text of one document (text layer of the PDF or text recognition), in pieces of up to 20,000 characters. Ids come from folders.get.
+      kind: read
+      input:
+        type: object
+        properties:
+          document:
+            {
+              type: string,
+              minLength: 36,
+              maxLength: 36,
+              description: Id of the document from folders.get.,
+            }
+          from:
+            {
+              type: integer,
+              minimum: 0,
+              description: Start at this character; 0 unless given. A longer text says where to go on.,
+            }
+        required: [document]
+        additionalProperties: false
+    - name: types.list
+      title: List folder types
+      de: { title: Mappentypen auflisten }
+      description: Lists the folder types of this Ablago (Contract, Invoice, Device …) with their fields, so searches and folders can be read.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

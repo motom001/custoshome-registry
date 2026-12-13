@@ -16,6 +16,7 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | [docker](packages/docker)             | containers, their logs, images, Docker's state; read-only through a socket proxy                                        |
 | [adguard_home](packages/adguard_home) | state, statistics, query log, filter lists, clients, DNS rewrites; read-only through the local API                      |
+| [npm](packages/npm)                   | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only                        |
 | [influxdb](packages/influxdb)         | buckets and databases, measurements, fields, tags, time series with range and row limit; read-only, InfluxDB 1, 2 and 3 |
 
 ## Working on a package

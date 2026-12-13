@@ -16,6 +16,7 @@ Der signierte Paketkatalog von [CustosHome](https://github.com/motom001/custosho
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | [docker](packages/docker)             | Container, ihre Logs, Images, Zustand von Docker; nur lesend über einen Socket-Proxy                                              |
 | [adguard_home](packages/adguard_home) | Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients, DNS-Umschreibungen; nur lesend über die lokale API                   |
+| [npm](packages/npm)                   | Proxy-Hosts, Weiterleitungen, Streams, Zertifikate, Zugriffslisten von Nginx Proxy Manager; nur lesend                            |
 | [influxdb](packages/influxdb)         | Buckets und Datenbanken, Measurements, Felder, Tags, Zeitreihen mit Zeitbereich und Zeilengrenze; nur lesend, InfluxDB 1, 2 und 3 |
 
 ## An einem Paket arbeiten
