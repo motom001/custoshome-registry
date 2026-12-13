@@ -7,13 +7,11 @@ The package speaks the **local Cast protocol** with the device in the home netwo
 ## Setting up
 
 1. Find the IP address of the device, for example in your router, and give it a fixed address there.
-2. In CustosHome, open the package and set:
+2. In CustosHome, add one connection per device (the package has several instances), give it the name the assistant should use, such as "Living room TV", and set:
 
-| Setting                       | What                                                          |
-| ----------------------------- | ------------------------------------------------------------- |
-| Address of the Cast device    | `https://<IP address>:8009`, e.g. `https://192.168.1.50:8009` |
-| Name of the Cast device       | optional, how the assistant calls it, e.g. "Living room TV"   |
-| Second, third device and name | optional, the same for up to two more devices                 |
+| Setting                    | What                                                        |
+| -------------------------- | ----------------------------------------------------------- |
+| Address of the Cast device | `https://<IP address>:8009`, e.g. `https://192.0.2.50:8009` |
 
 The address starts with `https://` because Cast speaks TLS; there is no web page behind it. Android TV and Google TV answer only when Cast is built in (it is on almost all of them; on some it must be switched on under Settings, Apps, Google Cast or Chromecast built-in).
 
@@ -21,9 +19,11 @@ The address starts with `https://` because Cast speaks TLS; there is no web page
 
 | Tool                       | What it answers                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `google_cast.devices.list` | every device: app, playing or paused, title, volume, standby or not reachable; filter by part of the name      |
-| `google_cast.devices.get`  | one device in full: app and its status text, title, series or artist, position and length, volume, mute, input |
-| `google_cast.system.info`  | how many devices are set up and how many answer                                                                |
+| `google_cast.devices.list` | the device: app, playing or paused, title, volume, standby or not reachable                                    |
+| `google_cast.devices.get`  | the device in full: app and its status text, title, series or artist, position and length, volume, mute, input |
+| `google_cast.system.info`  | whether the device answers                                                                                     |
+
+Each device is an instance of the package, so each tool takes `instance`, the short name of the device, as soon as there is more than one; the assistant may be allowed some devices and not others (`google_cast.@living_room.devices.get`).
 
 The data follow the smart home tools of CustosHome ([docs/smart-home-tools.md](https://github.com/motom001/custoshome/blob/main/docs/smart-home-tools.md)): kind `video_player`, `on_off` (only when the device says it is in standby or not), `level` (volume in %), `app` and `playback_state` (after the Matter clusters Application Launcher and Media Playback), the rest under `other`.
 
@@ -39,8 +39,8 @@ Lässt deinen Assistenten deinen Chromecast und deinen Android-TV oder Google-TV
 
 Das Paket spricht das **lokale Cast-Protokoll** mit dem Gerät im Heimnetz (TLS auf Port 8009), so wie ein Handy herausfindet, was ein Chromecast spielt. Nichts geht über eine Cloud von Google, und das Gerät braucht kein Koppeln und keinen Entwicklermodus.
 
-**Einrichten:** Die IP-Adresse des Geräts herausfinden, etwa im Router, und ihm dort eine feste Adresse geben. In CustosHome beim Paket **Adresse des Cast-Geräts** als `https://<IP-Adresse>:8009` eintragen (z. B. `https://192.168.1.50:8009`), freiwillig einen **Namen** wie „Fernseher Wohnzimmer“, und bis zu zwei weitere Geräte genauso. Die Adresse beginnt mit `https://`, weil Cast TLS spricht; eine Webseite steckt nicht dahinter. Android TV und Google TV antworten nur mit eingebautem Cast (fast immer an; manchmal unter Einstellungen, Apps, Google Cast oder Chromecast built-in einzuschalten).
+**Einrichten:** Die IP-Adresse des Geräts herausfinden, etwa im Router, und ihm dort eine feste Adresse geben. In CustosHome für jedes Gerät eine eigene Verbindung anlegen (das Paket hat mehrere Instanzen), ihr den Namen geben, den der Assistent nutzen soll, etwa „Fernseher Wohnzimmer“, und **Adresse des Cast-Geräts** als `https://<IP-Adresse>:8009` eintragen (z. B. `https://192.0.2.50:8009`). Die Adresse beginnt mit `https://`, weil Cast TLS spricht; eine Webseite steckt nicht dahinter. Android TV und Google TV antworten nur mit eingebautem Cast (fast immer an; manchmal unter Einstellungen, Apps, Google Cast oder Chromecast built-in einzuschalten).
 
-**Werkzeuge:** Cast-Geräte auflisten (App, spielt oder pausiert, Titel, Lautstärke, Standby oder nicht erreichbar; Filter nach Namensteil), Cast-Gerät anzeigen (alles zu einem Gerät, mit Position und Länge, Stumm und Eingang), Cast-Überblick.
+**Werkzeuge:** Cast-Geräte auflisten (App, spielt oder pausiert, Titel, Lautstärke, Standby oder nicht erreichbar), Cast-Gerät anzeigen (alles zum Gerät, mit Position und Länge, Stumm und Eingang), Cast-Überblick (ob das Gerät antwortet). Jedes Gerät ist eine Instanz des Pakets, deshalb nimmt jedes Werkzeug `instance`, den Kurznamen des Geräts, sobald es mehr als eines gibt; der Assistent kann einzelne Geräte erlaubt bekommen und andere nicht.
 
 **Gut zu wissen:** Ob das Gerät an oder aus ist, sagt Cast nur als Standby, und nur wenn das Gerät es weiß; sonst sagt das Paket das, statt zu raten. Ein ganz ausgeschalteter Fernseher antwortet nicht und erscheint als „nicht erreichbar“. Cast-Geräte machen alle paar Tage ein neues selbst signiertes Zertifikat, das sich nicht festhalten lässt: Die Verbindung ist verschlüsselt, aber CustosHome kann das Gerät nicht von einem anderen unter derselben Adresse im Heimnetz unterscheiden. Deshalb liest das Paket nur, und nur an den Adressen, die du bestätigt hast. Lautstärke, Abspielen und Pause und Apps starten folgen als Stufe 2, jeweils mit Vorschau und Bestätigung.

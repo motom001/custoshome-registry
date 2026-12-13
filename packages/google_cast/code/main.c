@@ -10,9 +10,10 @@
  * ("certificate": "any"), which the runner allows only for addresses the admin confirmed.
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
- *   {"action":"tool","tool":"devices.list","input":{...},"preview":false,
- *    "settings":{"address":"https://192.168.1.40:8009","name":"Living room TV", ...}}
- * and gets {"text": "…", "data": {…}} through `result`.
+ *   {"action":"tool","tool":"devices.list","input":{},"preview":false,
+ *    "instance":{"id":"living_room","name":"Living room TV"},"settings":{"address":"https://192.0.2.50:8009"}}
+ * and gets {"text": "…", "data": {…}} through `result`. Each Cast device is an instance of the package
+ * (`instances: many`, ADR 0004 of basis-app), so a call is about exactly one device.
  */
 #define _GNU_SOURCE
 #include <math.h>
@@ -36,7 +37,6 @@ IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 /* The result may hold at most 64,000 characters: text and data share it. */
 #define PART_MAX 29000
-#define DEVICES_MAX 3
 
 /* ---- Text built piece by piece ---- */
 
@@ -217,17 +217,18 @@ static JValue *find_payload(const unsigned char *p, size_t n, const char *ns, co
   return NULL;
 }
 
-/* ---- Devices from the settings ---- */
+/* ---- The device of the call ---- */
 
+/* Every Cast device is an instance of the package (ADR 0004 of basis-app): a call carries its name and settings. */
 typedef struct {
-  int index; /* 1 … DEVICES_MAX */
-  const char *name;
-  char url[300]; /* tls://host:port */
-  int ok;        /* address usable */
+  const char *id;   /* short name of the instance, "default" for the first */
+  const char *name; /* name of the instance */
+  char url[300];    /* tls://host:port */
+  int ok;           /* address usable */
 } Device;
 
-static Device devices[DEVICES_MAX];
-static int device_count;
+static Device device;
+static int has_device;
 
 /* https://host:port → tls://host:port; 0 if the address is not of that form. */
 static int tls_url(const char *address, char *out, size_t cap) {
@@ -250,24 +251,15 @@ static int tls_url(const char *address, char *out, size_t cap) {
   return 1;
 }
 
-static void read_devices(const JValue *settings) {
-  static const char *keys[DEVICES_MAX][2] = {{"address", "name"}, {"address_2", "name_2"}, {"address_3", "name_3"}};
-  device_count = 0;
-  for (int i = 0; i < DEVICES_MAX; i++) {
-    const char *address = json_str(settings, keys[i][0], NULL);
-    if (!address || !*address) continue;
-    Device *d = &devices[device_count++];
-    d->index = i + 1;
-    const char *name = json_str(settings, keys[i][1], NULL);
-    if (name && *name) {
-      d->name = name;
-    } else {
-      char *fallback = malloc(24);
-      snprintf(fallback, 24, "Cast device %d", i + 1);
-      d->name = fallback;
-    }
-    d->ok = tls_url(address, d->url, sizeof d->url);
-  }
+static void read_device(const JValue *call) {
+  const char *address = json_str(json_get(call, "settings"), "address", NULL);
+  has_device = address && *address;
+  if (!has_device) return;
+  const JValue *instance = json_get(call, "instance");
+  const char *id = json_str(instance, "id", NULL), *name = json_str(instance, "name", NULL);
+  device.id = id && *id ? id : "default";
+  device.name = name && *name ? name : "Cast device";
+  device.ok = tls_url(address, device.url, sizeof device.url);
 }
 
 /* ---- Status of one device ---- */
@@ -427,7 +419,7 @@ static void status_text(Text *t, const Device *d, const Status *s, int full) {
 
 /* The device after the standard of CustosHome: kind, values after Matter, the rest under other. */
 static void status_data(Text *t, const Device *d, const Status *s, int full) {
-  add(t, "{\"id\":\"google_cast:%d\",\"name\":", d->index);
+  add(t, "{\"id\":\"google_cast:%s\",\"name\":", d->id);
   jstr(t, d->name);
   add(t, ",\"room\":null,\"kind\":\"video_player\",\"reachable\":%s,\"values\":{", s->reachable ? "true" : "false");
   int first = 1;
@@ -500,7 +492,7 @@ static void status_data(Text *t, const Device *d, const Status *s, int full) {
 static int32_t explain_address(const Device *d) {
   char m[300];
   snprintf(m, sizeof m,
-           "The address of %s is not of the form https://<IP address>:8009. Correct it under Settings of the package.",
+           "The address of %s is not of the form https://<IP address>:8009. Correct it in the settings of this device.",
            d->name);
   return say(m);
 }
@@ -509,69 +501,54 @@ static int32_t explain_address(const Device *d) {
 static int check_refused(int32_t code, const Device *d) {
   if (code != -2) return 0;
   char m[300];
-  snprintf(m, sizeof m, "CustosHome refuses the connection to %s: confirm its address under Settings of the package.",
+  snprintf(m, sizeof m, "CustosHome refuses the connection to %s: confirm its address in the settings of this device.",
            d->name);
   say(m);
   return 1;
 }
 
-static int32_t devices_list(const JValue *in) {
-  const char *query = json_str(in, "query", NULL);
+/* Reads the device, or says why not; 1 when s holds an answer of the device or "not reachable". */
+static int read_or_say(Status *s, int with_media) {
+  if (!device.ok) {
+    explain_address(&device);
+    return 0;
+  }
+  int32_t code = read_status(&device, s, with_media);
+  return !check_refused(code, &device);
+}
+
+static int32_t devices_list(void) {
+  Status s;
+  if (!read_or_say(&s, 1)) return 0;
   Text t = {0}, d = {0};
   put(&d, "{\"devices\":[", 12);
-  int shown = 0;
-  for (int i = 0; i < device_count; i++) {
-    Device *dev = &devices[i];
-    if (query && *query && !strcasestr(dev->name, query)) continue;
-    if (!dev->ok) return explain_address(dev);
-    Status s;
-    int32_t code = read_status(dev, &s, 1);
-    if (check_refused(code, dev)) return 0;
-    status_text(&t, dev, &s, 0);
-    if (shown++) put(&d, ",", 1);
-    status_data(&d, dev, &s, 0);
-  }
+  status_text(&t, &device, &s, 0);
+  status_data(&d, &device, &s, 0);
   put(&d, "]}", 2);
-  if (!shown) add(&t, "No Cast device fits.\n");
   return answer(&t, &d);
 }
 
-static int32_t devices_get(const JValue *in) {
-  const char *which = json_str(in, "device", "");
-  Device *dev = NULL;
-  for (int i = 0; i < device_count && !dev; i++) {
-    char id[24];
-    snprintf(id, sizeof id, "google_cast:%d", devices[i].index);
-    if (!strcmp(which, id) || !strcasecmp(which, devices[i].name)) dev = &devices[i];
-  }
-  for (int i = 0; i < device_count && !dev; i++)
-    if (*which && strcasestr(devices[i].name, which)) dev = &devices[i];
-  if (!dev) return say("No Cast device has this id or name. devices.list shows them.");
-  if (!dev->ok) return explain_address(dev);
+static int32_t devices_get(void) {
   Status s;
-  int32_t code = read_status(dev, &s, 1);
-  if (check_refused(code, dev)) return 0;
+  if (!read_or_say(&s, 1)) return 0;
   Text t = {0}, d = {0};
-  status_text(&t, dev, &s, 1);
-  status_data(&d, dev, &s, 1);
+  status_text(&t, &device, &s, 1);
+  status_data(&d, &device, &s, 1);
   return answer(&t, &d);
 }
 
 static int32_t system_info(void) {
-  Text t = {0}, d = {0};
-  int reachable = 0;
-  for (int i = 0; i < device_count; i++) {
-    Status s;
-    memset(&s, 0, sizeof s);
-    if (devices[i].ok) {
-      int32_t code = read_status(&devices[i], &s, 0);
-      if (check_refused(code, &devices[i])) return 0;
-    }
-    if (s.reachable) reachable++;
+  Status s;
+  memset(&s, 0, sizeof s);
+  if (device.ok) {
+    int32_t code = read_status(&device, &s, 0);
+    if (check_refused(code, &device)) return 0;
   }
-  add(&t, "Google Cast, local protocol on port 8009. Devices: %d, %d of them reachable.\n", device_count, reachable);
-  add(&d, "{\"system\":\"Google Cast\",\"reachable\":%s,\"devices\":%d,\"unreachable\":%d}",
-      reachable ? "true" : "false", device_count, device_count - reachable);
+  Text t = {0}, d = {0};
+  add(&t, "Google Cast, local protocol on port 8009. %s %s.\n", device.name, s.reachable ? "answers" : "is not reachable");
+  add(&d, "{\"system\":\"Google Cast\",\"name\":");
+  jstr(&d, device.name);
+  add(&d, ",\"reachable\":%s}", s.reachable ? "true" : "false");
   return answer(&t, &d);
 }
 
@@ -590,13 +567,12 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   JValue *call = json_parse(input, (size_t)len);
   if (!call) return fail("The call is not JSON.");
   if (strcmp(json_str(call, "action", ""), "tool") != 0) return fail("Unknown action.");
-  read_devices(json_get(call, "settings"));
-  if (!device_count) return say("No Cast device is set up: enter its address under Settings of the package.");
+  read_device(call);
+  if (!has_device) return say("This Cast device has no address yet: enter it in the settings of this device.");
 
   const char *tool = json_str(call, "tool", "");
-  const JValue *in = json_get(call, "input");
-  if (!strcmp(tool, "devices.list")) return devices_list(in);
-  if (!strcmp(tool, "devices.get")) return devices_get(in);
+  if (!strcmp(tool, "devices.list")) return devices_list();
+  if (!strcmp(tool, "devices.get")) return devices_get();
   if (!strcmp(tool, "system.info")) return system_info();
   return fail("Unknown tool.");
 }
