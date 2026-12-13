@@ -1,0 +1,112 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: printer
+name: Printers
+description: Reads state, ink and toner levels and the queue of printers in the home network over IPP (IPP Everywhere, AirPrint, CUPS), never through a cloud of the maker. Changes nothing.
+de:
+  name: Drucker
+  description: Liest Zustand, Tinten- und Tonerstände und die Warteschlange von Druckern im Heimnetz über IPP (IPP Everywhere, AirPrint, CUPS), nie über eine Cloud des Herstellers. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [infrastructure]
+icon: package
+dependencies: {}
+code:
+  module: code/printer.wasm
+  addresses: [address, address_2, address_3]
+  settings:
+    - key: address
+      name: Address of the printer
+      type: address
+      required: true
+      example: http://192.168.1.40:631/ipp/print
+      help: The IPP address of the printer in the home network. Most printers answer at port 631 under /ipp/print; for a queue of CUPS take http://<cups>:631/printers/<name>. Without a path, /ipp/print is used.
+      de:
+        name: Adresse des Druckers
+        help: Die IPP-Adresse des Druckers im Heimnetz. Die meisten Drucker antworten an Port 631 unter /ipp/print; für eine Warteschlange von CUPS http://<cups>:631/printers/<name>. Ohne Pfad gilt /ipp/print.
+    - key: address_2
+      name: Address of a second printer
+      type: address
+      example: http://192.168.1.41:631/ipp/print
+      help: Optional, the same for a second printer.
+      de:
+        name: Adresse eines zweiten Druckers
+        help: Freiwillig, dasselbe für einen zweiten Drucker.
+    - key: address_3
+      name: Address of a third printer
+      type: address
+      example: http://192.168.1.42:631/ipp/print
+      help: Optional, the same for a third printer.
+      de:
+        name: Adresse eines dritten Druckers
+        help: Freiwillig, dasselbe für einen dritten Drucker.
+    - key: user
+      name: User name
+      type: text
+      maxLength: 100
+      help: Only if a printer or CUPS asks for a sign-in to show its queue. Most printers need none.
+      de:
+        name: Benutzername
+        help: Nur wenn ein Drucker oder CUPS für die Warteschlange eine Anmeldung verlangt. Die meisten Drucker brauchen keine.
+    - key: password
+      name: Password
+      type: secret
+      help: Only together with the user name. CustosHome keeps it sealed, the assistant never sees it.
+      de:
+        name: Passwort
+        help: Nur zusammen mit dem Benutzernamen. CustosHome hält es versiegelt, der Assistent sieht es nie.
+  tools:
+    - name: status.get
+      title: Show printer state
+      de: { title: Druckerzustand anzeigen }
+      description: Shows each printer with model, whether it is idle, printing or stopped, why (out of paper, paper jam, toner low …), how many jobs wait and its ink or toner levels.
+      kind: read
+      input:
+        type: object
+        properties:
+          printer:
+            {
+              type: string,
+              maxLength: 80,
+              description: "Number of the printer in the settings (1 to 3) or part of its name, model or location; all printers when left out.",
+            }
+        additionalProperties: false
+    - name: supplies.list
+      title: List ink and toner
+      de: { title: Tinte und Toner auflisten }
+      description: Lists the ink, toner, drum and waste supplies of each printer with their level in percent and whether they are low.
+      kind: read
+      input:
+        type: object
+        properties:
+          printer:
+            {
+              type: string,
+              maxLength: 80,
+              description: "Number of the printer in the settings (1 to 3) or part of its name, model or location; all printers when left out.",
+            }
+        additionalProperties: false
+    - name: jobs.list
+      title: List print jobs
+      de: { title: Druckaufträge auflisten }
+      description: Lists the jobs waiting in the queue (up to 20 per printer) with name, state, who sent them and when; with completed true the last finished ones instead.
+      kind: read
+      input:
+        type: object
+        properties:
+          printer:
+            {
+              type: string,
+              maxLength: 80,
+              description: "Number of the printer in the settings (1 to 3) or part of its name, model or location; all printers when left out.",
+            }
+          completed:
+            {
+              type: boolean,
+              description: "true: the last finished jobs instead of the waiting ones.",
+            }
+        additionalProperties: false
