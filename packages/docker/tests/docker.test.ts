@@ -29,6 +29,12 @@ const CONTAINERS = [
     Labels: { "com.docker.compose.project": "garden", "com.docker.compose.service": "db" },
     Mounts: [{ Type: "volume", Name: "garden-data" }],
     NetworkSettings: { Networks: { garden_default: {} } },
+    Ports: [
+      { IP: "0.0.0.0", PrivatePort: 5432, PublicPort: 15432, Type: "tcp" },
+      { IP: "::", PrivatePort: 5432, PublicPort: 15432, Type: "tcp" },
+      { IP: "127.0.0.1", PrivatePort: 9187, PublicPort: 9187, Type: "tcp" },
+      { PrivatePort: 5433, Type: "tcp" },
+    ],
   },
   {
     Names: ["/weather"],
@@ -168,12 +174,13 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await tools.get(name)!.run(input)).text;
 
 describe("docker package", () => {
-  it("offers nine tools, all read-only", () => {
+  it("offers ten tools, all read-only", () => {
     expect([...tools.keys()].sort()).toEqual([
       "docker.containers.inspect",
       "docker.containers.list",
       "docker.containers.logs",
       "docker.containers.stats",
+      "docker.discovery.findings",
       "docker.images.list",
       "docker.networks.list",
       "docker.projects.list",
@@ -181,6 +188,23 @@ describe("docker package", () => {
       "docker.volumes.list",
     ]);
     expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+  });
+
+  it("names running containers as findings for the page Found", async () => {
+    const answer = await tools.get("docker.discovery.findings")!.run({});
+    expect(answer.text).toBe("1 running container, 1 with a published port.");
+    expect(answer.data).toEqual({
+      findings: [
+        {
+          type: "docker.image",
+          value: "postgres:17",
+          source: "container garden-db",
+          ports: [15432, 9187],
+          port: 15432,
+          host: "",
+        },
+      ],
+    });
   });
 
   it("lists running containers, or all", async () => {

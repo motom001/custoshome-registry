@@ -2,7 +2,7 @@
 source: https://github.com/motom001/custoshome-registry
 archives: archives/
 publisher: de.custoshome
-kinds: [mcpUpstream]
+kinds: [mcpUpstream, discovery]
 recommended: [docker, home_assistant, homey, omada, ugreen]
 no_update: []
 categories:

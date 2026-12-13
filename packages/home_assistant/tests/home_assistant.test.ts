@@ -19,7 +19,10 @@ const reads = (tool: string) => upstream.read.some((r) => new RegExp(r, "u").tes
 
 describe("home_assistant pass-through", () => {
   it("takes the address and a sealed token from its own settings", () => {
-    expect(manifest.contents).toEqual({ mcpUpstream: "contents/upstream.yaml" });
+    expect(manifest.contents).toEqual({
+      mcpUpstream: "contents/upstream.yaml",
+      discovery: "contents/discovery.yaml",
+    });
     const types = Object.fromEntries(manifest.code.settings.map((s) => [s.key, s.type]));
     expect(types[upstream.address]).toBe("address");
     expect(upstream.signIn.kind).toBe("token");

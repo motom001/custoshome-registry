@@ -1,0 +1,11 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; values: patterns for settings, filled from the finding ({host}, {port}).
+- key: "docker.image:jellyfin/jellyfin"
+  name: Jellyfin container
+  values: { address: "http://{host}:{port}" }
+- key: "docker.image:lscr.io/linuxserver/jellyfin"
+  name: Jellyfin container (LinuxServer)
+  values: { address: "http://{host}:{port}" }
+- key: "docker.image:linuxserver/jellyfin"
+  name: Jellyfin container (LinuxServer)
+  values: { address: "http://{host}:{port}" }

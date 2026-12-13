@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- CustosHome recognises this package by its Docker image and suggests it on the page "Found" with the address filled in.
+
 ## 0.1.0
 
 - First version: channels, programme guide (now and search), recordings, tuners, clients and overview through the HTTP API of TVHeadend in the home network. Read only.
