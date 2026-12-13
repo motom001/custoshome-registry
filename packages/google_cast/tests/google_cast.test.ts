@@ -207,7 +207,7 @@ let where: string;
 let tv: Server;
 let kitchen: Server;
 let tools: Map<string, PackageToolHandle>;
-let settings: Record<string, string>;
+let settings: Record<string, Record<string, string>>;
 const answers: string[] = [];
 
 const listen = async (s: Server) => {
@@ -224,12 +224,11 @@ beforeAll(async () => {
   const kitchenAddress = await listen(kitchen);
   // A third address where nothing listens: a device that is fully off.
   const offAddress = "https://127.0.0.1:9";
+  // One instance per device (ADR 0004 of basis-app), each with its own address.
   settings = {
-    address: tvAddress,
-    name: "Living room TV",
-    address_2: kitchenAddress,
-    name_2: "Kitchen Chromecast",
-    address_3: offAddress,
+    default: { address: tvAddress },
+    kitchen: { address: kitchenAddress },
+    hall: { address: offAddress },
   };
 
   const manifest = parseManifestText(readFileSync(`${dir}/manifest.yaml`, "utf8")).value;
@@ -256,7 +255,7 @@ beforeAll(async () => {
     logger: memoryLogger(),
     limits: { seconds: 20 },
   });
-  runner.useSettings(async () => settings);
+  runner.useSettings(async (_id, instance) => settings[instance ?? "default"] ?? {});
   await runner.load([
     {
       id: "google_cast",
@@ -264,7 +263,11 @@ beforeAll(async () => {
       version: "0.1.0",
       module,
       code: code!,
-      confirmed: [tvAddress, kitchenAddress, offAddress],
+      instances: [
+        { id: "default", name: "Living room TV", confirmed: [tvAddress] },
+        { id: "kitchen", name: "Kitchen Chromecast", confirmed: [kitchenAddress] },
+        { id: "hall", name: "Hall TV", confirmed: [offAddress] },
+      ],
     },
   ]);
   tools = new Map(runner.tools().map((t) => [t.name, t]));
@@ -282,47 +285,60 @@ const call = async (name: string, input: Record<string, unknown> = {}) => {
 };
 
 describe("google_cast package", () => {
-  it("offers three tools, all read-only", () => {
+  it("offers three tools, all read-only, each for one of the devices", () => {
     expect([...tools.keys()].sort()).toEqual([
       "google_cast.devices.get",
       "google_cast.devices.list",
       "google_cast.system.info",
     ]);
     expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+    expect(tools.get("google_cast.devices.get")!.inputSchema).toMatchObject({
+      properties: { instance: { enum: ["default", "kitchen", "hall"] } },
+      required: ["instance"],
+    });
   });
 
-  it("lists the devices with app, media, volume and standby", async () => {
-    const { text, data } = await call("google_cast.devices.list");
+  it("lists the device of an instance with app, media, volume and standby", async () => {
+    const { text, data } = await call("google_cast.devices.list", { instance: "default" });
     expect(text).toContain(
       "Living room TV: YouTube, playing: A Made-up Episode, Demo House Stories; volume 35 %.",
     );
-    expect(text).toContain("Kitchen Chromecast: in standby; volume 100 %, muted.");
-    expect(text).toContain("Cast device 3: not reachable");
     const devices = (data as { devices: Array<Record<string, unknown>> }).devices;
-    expect(devices[0]).toEqual({
-      id: "google_cast:1",
-      name: "Living room TV",
-      room: null,
-      kind: "video_player",
-      reachable: true,
-      values: {
-        on_off: { value: true },
-        level: { value: 35, unit: "%" },
-        app: { value: "YouTube" },
-        playback_state: { value: "playing" },
+    expect(devices).toEqual([
+      {
+        id: "google_cast:default",
+        name: "Living room TV",
+        room: null,
+        kind: "video_player",
+        reachable: true,
+        values: {
+          on_off: { value: true },
+          level: { value: 35, unit: "%" },
+          app: { value: "YouTube" },
+          playback_state: { value: "playing" },
+        },
+        other: { muted: { value: false }, active_input: { value: true } },
       },
-      other: { muted: { value: false }, active_input: { value: true } },
-    });
-    expect(devices[1]).toMatchObject({
-      id: "google_cast:2",
+    ]);
+    const kitchen = await call("google_cast.devices.list", { instance: "kitchen" });
+    expect(kitchen.text).toContain("Kitchen Chromecast: in standby; volume 100 %, muted.");
+    expect(kitchen.text).not.toContain("Living room TV");
+    expect((kitchen.data as { devices: unknown[] }).devices[0]).toMatchObject({
+      id: "google_cast:kitchen",
       values: { on_off: { value: false }, app: { value: null } },
       other: { muted: { value: true } },
     });
-    expect(devices[2]).toMatchObject({ id: "google_cast:3", reachable: false, values: {} });
+    const hall = await call("google_cast.devices.list", { instance: "hall" });
+    expect(hall.text).toContain("Hall TV: not reachable");
+    expect((hall.data as { devices: unknown[] }).devices[0]).toMatchObject({
+      id: "google_cast:hall",
+      reachable: false,
+      values: {},
+    });
   });
 
-  it("shows one device in full, by name or id", async () => {
-    const { text, data } = await call("google_cast.devices.get", { device: "living" });
+  it("shows the device in full", async () => {
+    const { text, data } = await call("google_cast.devices.get", { instance: "default" });
     expect(text).toContain("Position 12:34 of 1:02:05.");
     expect(text).toContain("Active input of the TV: yes.");
     expect(data).toMatchObject({
@@ -333,22 +349,18 @@ describe("google_cast package", () => {
         duration: { value: 3725, unit: "s" },
       },
     });
-    const byId = await call("google_cast.devices.get", { device: "google_cast:2" });
-    expect(byId.text).toContain("Kitchen Chromecast: in standby");
-    const none = await call("google_cast.devices.get", { device: "garage" });
-    expect(none.text).toContain("No Cast device has this id or name");
   });
 
-  it("filters by part of the name", async () => {
-    const { text } = await call("google_cast.devices.list", { query: "kitchen" });
-    expect(text).toContain("Kitchen Chromecast");
-    expect(text).not.toContain("Living room TV");
+  it("needs the instance when there are several", async () => {
+    await expect(tools.get("google_cast.devices.get")!.run({})).rejects.toThrow(/instance/);
   });
 
-  it("gives an overview", async () => {
-    const { text, data } = await call("google_cast.system.info");
-    expect(text).toContain("Devices: 3, 2 of them reachable.");
-    expect(data).toEqual({ system: "Google Cast", reachable: true, devices: 3, unreachable: 1 });
+  it("says whether the device answers", async () => {
+    const tv = await call("google_cast.system.info", { instance: "default" });
+    expect(tv.text).toContain("Living room TV answers.");
+    expect(tv.data).toEqual({ system: "Google Cast", name: "Living room TV", reachable: true });
+    const hall = await call("google_cast.system.info", { instance: "hall" });
+    expect(hall.data).toEqual({ system: "Google Cast", name: "Hall TV", reachable: false });
   });
 
   it("only asks for status: CONNECT and GET_STATUS, nothing that changes the device", () => {
@@ -364,10 +376,12 @@ describe("google_cast package", () => {
   });
 
   it("asks for an address of the right form", async () => {
-    const before = settings;
-    settings = { address: "http://127.0.0.1:8008", name: "Old TV" };
-    const { text } = await call("google_cast.devices.list");
-    expect(text).toContain("The address of Old TV is not of the form https://<IP address>:8009");
-    settings = before;
+    const before = settings.kitchen;
+    settings.kitchen = { address: "http://127.0.0.1:8008" };
+    const { text } = await call("google_cast.devices.list", { instance: "kitchen" });
+    expect(text).toContain(
+      "The address of Kitchen Chromecast is not of the form https://<IP address>:8009",
+    );
+    settings.kitchen = before!;
   });
 });

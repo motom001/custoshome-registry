@@ -5,8 +5,10 @@
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
  *   {"action":"tool","tool":"status.get","input":{...},"preview":false,
- *    "settings":{"address":"http://192.168.1.40:631/ipp/print","address_2":"…","user":"…","password":"…"}}
- * and gets {"text": "…", "data": {…}} through `result`: the same content for the assistant and as data.
+ *    "instance":{"id":"office","name":"Office printer"},
+ *    "settings":{"address":"http://192.0.2.40:631/ipp/print","user":"…","password":"…"}}
+ * and gets {"text": "…", "data": {…}} through `result`: the same content for the assistant and as data. Each
+ * printer is an instance of the package (`instances: many`, ADR 0004 of basis-app), so a call is about one printer.
  *
  * IPP travels as HTTP POST with the binary body application/ipp (RFC 8010); the package writes the requests
  * Get-Printer-Attributes and Get-Jobs and reads the answers itself. It never sends an operation that changes
@@ -32,8 +34,6 @@ IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 /* The result may hold at most 64,000 characters: text and data share it. */
 #define PART_MAX 29000
-/* Printers named in the settings: address, address_2, address_3. */
-#define PRINTERS 3
 
 /* ---- Text built piece by piece ---- */
 
@@ -376,11 +376,12 @@ static int jobs_in(const Answer *a) {
 typedef struct {
   const char *address; /* http(s)://host:port/path, as confirmed by the admin */
   char *uri;           /* the same as ipp(s)://, for printer-uri */
-  int number;          /* 1 to 3, as in the settings */
+  const char *id;      /* short name of the instance, "default" for the first */
+  const char *label;   /* name of the instance, for a printer that does not answer */
 } Printer;
 
-static Printer printers[PRINTERS];
-static int printer_count;
+static Printer printer;
+static int has_printer;
 static char *authorization; /* "Basic …" or NULL */
 
 static char *base64(const char *s) {
@@ -402,7 +403,7 @@ static char *base64(const char *s) {
 }
 
 /* Takes one address from the settings; a bare origin gets the path of IPP Everywhere, /ipp/print. */
-static void take(const char *address, int number) {
+static void take(const char *address) {
   if (!address || (strncmp(address, "http://", 7) && strncmp(address, "https://", 8))) return;
   const char *rest = address + (address[4] == 's' ? 8 : 7);
   const char *slash = strchr(rest, '/');
@@ -412,10 +413,9 @@ static void take(const char *address, int number) {
   else add(&a, "%s", address);
   const char *r = a.s + (a.s[4] == 's' ? 8 : 7);
   add(&u, "%s://%s", a.s[4] == 's' ? "ipps" : "ipp", r);
-  printers[printer_count].address = a.s;
-  printers[printer_count].uri = u.s;
-  printers[printer_count].number = number;
-  printer_count++;
+  printer.address = a.s;
+  printer.uri = u.s;
+  has_printer = 1;
 }
 
 /* Sends an IPP request; 0 and the parsed answer, or the HTTP status (or a negative network error). */
@@ -470,7 +470,7 @@ static int32_t printer_attributes(const Printer *p, Answer *out) {
 
 /* Why a printer could not be read, in one line. */
 static void problem(Text *t, int32_t status) {
-  if (status == 401) add(t, "asks for a user name and password (401); set them under Settings of the package");
+  if (status == 401) add(t, "asks for a user name and password (401); set them in the settings of this printer");
   else if (status == 403) add(t, "refuses this (403)");
   else if (status == 404) add(t, "has no IPP printer at this path (404); for many printers it is /ipp/print");
   else if (status == -2) add(t, "is refused by CustosHome: the address or its certificate must be confirmed again");
@@ -479,38 +479,12 @@ static void problem(Text *t, int32_t status) {
   else add(t, "answered HTTP %d", (int)status);
 }
 
-/* The name of a printer for the text: printer-info, else printer-name, else the model, else "Printer n". */
+/* The name of a printer for the text: printer-info, else printer-name, else the model, else the instance's. */
 static const char *name_of(const Answer *a, const Printer *p) {
   const char *n = text_of(a, TAG_PRINTER, 0, "printer-info");
   if (!n) n = text_of(a, TAG_PRINTER, 0, "printer-name");
   if (!n) n = text_of(a, TAG_PRINTER, 0, "printer-make-and-model");
-  if (n) return n;
-  static char fallback[PRINTERS][16];
-  snprintf(fallback[p->number - 1], sizeof fallback[0], "Printer %d", p->number);
-  return fallback[p->number - 1];
-}
-
-static int contains(const char *hay, const char *needle) {
-  if (!hay || !needle) return 0;
-  size_t n = strlen(needle);
-  for (; *hay; hay++) {
-    size_t i = 0;
-    while (i < n && hay[i] && (hay[i] | 32) == (needle[i] | 32)) i++;
-    if (i == n) return 1;
-  }
-  return 0;
-}
-
-/* Whether a printer fits the input "printer": its number or part of its name or model. */
-static int fits(const char *want, const Answer *a, const Printer *p) {
-  if (!want || !*want) return 1;
-  char num[4];
-  snprintf(num, sizeof num, "%d", p->number);
-  if (!strcmp(want, num)) return 1;
-  return contains(text_of(a, TAG_PRINTER, 0, "printer-info"), want) ||
-         contains(text_of(a, TAG_PRINTER, 0, "printer-name"), want) ||
-         contains(text_of(a, TAG_PRINTER, 0, "printer-make-and-model"), want) ||
-         contains(text_of(a, TAG_PRINTER, 0, "printer-location"), want);
+  return n ? n : p->label;
 }
 
 /* ---- Words for states and reasons ---- */
@@ -652,28 +626,29 @@ static void supply_data(Text *d, const Supply *s) {
 
 /* ---- Tools ---- */
 
-static int32_t status_get(const JValue *in) {
-  const char *want = json_str(in, "printer", NULL);
+/* The instance of the call as data: "printer":"<id>","name": */
+static void printer_data(Text *d, const Printer *p) {
+  add(d, "{\"printer\":");
+  jstr(d, p->id);
+  add(d, ",\"name\":");
+}
+
+static int32_t status_get(void) {
   Text t = {0}, d = {0};
   add(&d, "{\"printers\":[");
-  int shown = 0;
-  for (int i = 0; i < printer_count; i++) {
-    const Printer *p = &printers[i];
+  {
+    const Printer *p = &printer;
     Answer a;
     int32_t status = printer_attributes(p, &a);
     if (status) {
-      if (want && *want) {
-        char num[4];
-        snprintf(num, sizeof num, "%d", p->number);
-        if (strcmp(want, num)) continue;
-      }
-      add(&t, "%sPrinter %d ", shown ? "\n" : "", p->number);
+      add(&t, "%s ", p->label);
       problem(&t, status);
       add(&t, ".\n");
-      add(&d, "%s{\"printer\":%d,\"reachable\":false}", shown++ ? "," : "", p->number);
-      continue;
+      printer_data(&d, p);
+      jstr(&d, p->label);
+      add(&d, ",\"reachable\":false}]}");
+      return answer(&t, &d);
     }
-    if (!fits(want, &a, p)) continue;
     const char *name = name_of(&a, p);
     int32_t state = num_of(&a, TAG_PRINTER, 0, "printer-state", 0);
     int accepting = num_of(&a, TAG_PRINTER, 0, "printer-is-accepting-jobs", 1);
@@ -684,7 +659,7 @@ static int32_t status_get(const JValue *in) {
     const char *firmware = text_of(&a, TAG_PRINTER, 0, "printer-firmware-string-version");
     int32_t up = num_of(&a, TAG_PRINTER, 0, "printer-up-time", -1);
 
-    add(&t, "%s%s", shown ? "\n" : "", name);
+    add(&t, "%s", name);
     if (model && strcmp(model, name)) add(&t, " (%s)", model);
     if (location) add(&t, ", %s", location);
     add(&t, ": %s", printer_state(state));
@@ -693,7 +668,7 @@ static int32_t status_get(const JValue *in) {
     add(&t, ".\n");
     if (message) add(&t, "Message: %s\n", message);
 
-    add(&d, "%s{\"printer\":%d,\"name\":", shown++ ? "," : "", p->number);
+    printer_data(&d, p);
     jstr(&d, name);
     add(&d, ",\"model\":");
     jopt(&d, model);
@@ -745,27 +720,23 @@ static int32_t status_get(const JValue *in) {
     add(&d, "]}");
   }
   add(&d, "]}");
-  if (!shown) return say("No printer fits. Without \"printer\", all printers of the settings are shown.");
   return answer(&t, &d);
 }
 
-static int32_t supplies_list(const JValue *in) {
-  const char *want = json_str(in, "printer", NULL);
+static int32_t supplies_list(void) {
   Text t = {0}, d = {0};
   add(&d, "{\"printers\":[");
-  int shown = 0;
-  for (int i = 0; i < printer_count; i++) {
-    const Printer *p = &printers[i];
+  {
+    const Printer *p = &printer;
     Answer a;
     int32_t status = printer_attributes(p, &a);
     if (status) {
-      if (want && *want) continue;
-      add(&t, "Printer %d ", p->number);
+      add(&t, "%s ", p->label);
       problem(&t, status);
       add(&t, ".\n");
-      continue;
+      add(&d, "]}");
+      return answer(&t, &d);
     }
-    if (!fits(want, &a, p)) continue;
     Supply s[32];
     int n = supplies_of(&a, s, 32);
     const char *name = name_of(&a, p);
@@ -777,7 +748,7 @@ static int32_t supplies_list(const JValue *in) {
       supply_text(&t, &s[k]);
       add(&t, "\n");
     }
-    add(&d, "%s{\"printer\":%d,\"name\":", shown++ ? "," : "", p->number);
+    printer_data(&d, p);
     jstr(&d, name);
     add(&d, ",\"supplies\":[");
     for (int k = 0; k < n; k++) {
@@ -787,7 +758,6 @@ static int32_t supplies_list(const JValue *in) {
     add(&d, "]}");
   }
   add(&d, "]}");
-  if (!shown && !t.len) return say("No printer fits. Without \"printer\", all printers of the settings are shown.");
   return answer(&t, &d);
 }
 
@@ -805,23 +775,19 @@ static const char *const JOB_ATTRIBUTES[] = {
 };
 
 static int32_t jobs_list(const JValue *in) {
-  const char *want = json_str(in, "printer", NULL);
   int done = json_true(in, "completed");
   Text t = {0}, d = {0};
   add(&d, "{\"which\":\"%s\",\"printers\":[", done ? "completed" : "not-completed");
-  int shown = 0;
-  for (int i = 0; i < printer_count; i++) {
-    const Printer *p = &printers[i];
+  do {
+    const Printer *p = &printer;
     Answer pa;
     int32_t status = printer_attributes(p, &pa);
     if (status) {
-      if (want && *want) continue;
-      add(&t, "Printer %d ", p->number);
+      add(&t, "%s ", p->label);
       problem(&t, status);
       add(&t, ".\n");
-      continue;
+      break;
     }
-    if (!fits(want, &pa, p)) continue;
     const char *name = name_of(&pa, p);
     Bytes req = {0};
     bstart(&req, OP_GET_JOBS, p->uri);
@@ -836,12 +802,12 @@ static int32_t jobs_list(const JValue *in) {
       add(&t, "%s: the queue cannot be read, the printer ", name);
       problem(&t, status);
       add(&t, ".\n");
-      continue;
+      break;
     }
     int n = jobs_in(&a);
     if (!n) add(&t, "%s: no %s jobs.\n", name, done ? "completed" : "waiting");
     else add(&t, "%s: %d %s job%s:\n", name, n, done ? "completed" : "waiting", n == 1 ? "" : "s");
-    add(&d, "%s{\"printer\":%d,\"name\":", shown++ ? "," : "", p->number);
+    printer_data(&d, p);
     jstr(&d, name);
     add(&d, ",\"jobs\":[");
     for (int j = 0; j < n; j++) {
@@ -875,9 +841,8 @@ static int32_t jobs_list(const JValue *in) {
       add(&d, "}");
     }
     add(&d, "]}");
-  }
+  } while (0);
   add(&d, "]}");
-  if (!shown && !t.len) return say("No printer fits. Without \"printer\", all printers of the settings are shown.");
   return answer(&t, &d);
 }
 
@@ -897,10 +862,12 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!call) return fail("The call is not JSON.");
   if (strcmp(json_str(call, "action", ""), "tool") != 0) return fail("Unknown action.");
   JValue *settings = json_get(call, "settings");
-  take(json_str(settings, "address", NULL), 1);
-  take(json_str(settings, "address_2", NULL), 2);
-  take(json_str(settings, "address_3", NULL), 3);
-  if (!printer_count) return say("The address of the printer is missing in the settings of the package.");
+  take(json_str(settings, "address", NULL));
+  if (!has_printer) return say("The address of the printer is missing in its settings.");
+  const JValue *instance = json_get(call, "instance");
+  const char *id = json_str(instance, "id", NULL), *label = json_str(instance, "name", NULL);
+  printer.id = id && *id ? id : "default";
+  printer.label = label && *label ? label : "The printer";
   const char *user = json_str(settings, "user", NULL);
   const char *password = json_str(settings, "password", NULL);
   if (user && *user) {
@@ -914,8 +881,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
 
   const char *tool = json_str(call, "tool", "");
   const JValue *in = json_get(call, "input");
-  if (!strcmp(tool, "status.get")) return status_get(in);
-  if (!strcmp(tool, "supplies.list")) return supplies_list(in);
+  if (!strcmp(tool, "status.get")) return status_get();
+  if (!strcmp(tool, "supplies.list")) return supplies_list();
   if (!strcmp(tool, "jobs.list")) return jobs_list(in);
   return fail("Unknown tool.");
 }
