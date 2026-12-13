@@ -238,6 +238,7 @@ describe("xoro_satip package", () => {
       ),
     ).toBe(true);
     expect(answers.join("\n")).not.toContain(PASSWORD);
+    expect(asked.some((a) => a.includes("gmi"))).toBe(false);
   });
 
   it("signs in at a reverse proxy in front of the Xoro", async () => {
