@@ -3,3 +3,6 @@
 - key: "docker.image:ghcr.io/motom001/ablago"
   name: Ablago container
   values: { address: "http://{host}:{port}" }
+- key: "docker.image:ghcr.io/motom001/dms-komplett"
+  name: Ablago container (complete image)
+  values: { address: "http://{host}:{port}" }
