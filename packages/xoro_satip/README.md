@@ -14,7 +14,7 @@ In CustosHome, open the package and set:
 | User name           | the user of the web interface, usually `admin`; empty if the status comes without login |
 | Password            | its password; CustosHome keeps it sealed, the assistant never sees it                   |
 
-The address may be `https` too, for example a name on a reverse proxy; CustosHome then shows the certificate to confirm once. If the proxy asks for its own login, the package sends the proxy user with every request, and the Xoro login on top where the Xoro wants it. The local address is simpler and keeps the Xoro off the proxy.
+CustosHome runs in the home network, so the package talks to the Xoro at its local address. A reverse proxy with a login of its own in between is not supported; should one ever be needed, it will be solved once for all packages.
 
 ## Security note
 

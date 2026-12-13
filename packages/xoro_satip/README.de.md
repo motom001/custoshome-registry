@@ -14,7 +14,7 @@ Der Xoro hat keine dokumentierte API. Das Paket fragt denselben Status ab, den d
 | Benutzername     | der Benutzer der Weboberfläche, meist `admin`; leer, wenn der Status ohne Anmeldung kommt |
 | Passwort         | sein Passwort; CustosHome hält es versiegelt, der Assistent sieht es nie                  |
 
-Die Adresse darf auch `https` sein, zum Beispiel ein Name auf einem Reverse Proxy; CustosHome zeigt dann das Zertifikat einmal zum Bestätigen. Verlangt der Proxy eine eigene Anmeldung, schickt das Paket den Benutzer des Proxys (**Benutzername des Proxys**, **Passwort des Proxys**) mit jeder Anfrage, und die Anmeldung am Xoro obendrauf, wo der Xoro sie will. Die lokale Adresse ist einfacher und hält den Xoro vom Proxy fern.
+CustosHome läuft im Heimnetz, deshalb spricht das Paket den Xoro unter seiner lokalen Adresse an. Ein Reverse Proxy mit eigener Anmeldung dazwischen wird nicht unterstützt; sollte das einmal nötig sein, wird es einmal für alle Pakete gelöst.
 
 ## Hinweis zur Sicherheit
 

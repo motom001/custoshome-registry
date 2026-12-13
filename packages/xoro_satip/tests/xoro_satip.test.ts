@@ -20,8 +20,8 @@ const dir = fileURLToPath(new URL("..", import.meta.url));
 const app = { events: {}, rights: {} };
 const USER = "admin";
 const PASSWORD = "made-up-password-123";
-const PROXY = `Basic ${Buffer.from("proxy-user:made-up-proxy-secret").toString("base64")}`;
 let proxyOn = false;
+const authorizations: Array<string | undefined> = [];
 
 const idle = (n: number) => ({
   frontend: {
@@ -112,7 +112,8 @@ beforeAll(async () => {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       asked.push(`${req.method} ${req.url} ${body}`);
-      if (proxyOn && req.headers.authorization !== PROXY)
+      authorizations.push(req.headers.authorization);
+      if (proxyOn)
         return void res
           .writeHead(401, { "www-authenticate": 'Basic realm="Authorization required"' })
           .end();
@@ -249,20 +250,23 @@ describe("xoro_satip package", () => {
     expect(asked.some((a) => a.includes("gmi"))).toBe(false);
   });
 
-  it("signs in at a reverse proxy in front of the Xoro", async () => {
+  it("sends no proxy login, even if old settings still hold one, and explains a 401", async () => {
     proxyOn = true;
-    expect(await run("xoro_satip.system.info")).toBe(
-      "The address asks for a login of its own (401), usually a reverse proxy in front of the Xoro. Set the user and password of the proxy in the settings of the package, or use the local address.",
-    );
     settings = {
       ...settings,
       proxy_username: "proxy-user",
       proxy_password: "made-up-proxy-secret",
     };
-    expect(await run("xoro_satip.tuners.list")).toContain("8 tuners, 2 in use:");
+    const before = asked.length;
+    expect(await run("xoro_satip.system.info")).toBe(
+      "The address asks for a login the package does not know, usually a proxy in front of the Xoro. Use the local address of the Xoro.",
+    );
+    expect(asked.length - before).toBe(1);
+    expect(authorizations.every((a) => a === undefined)).toBe(true);
     expect(answers.join("\n")).not.toContain("made-up-proxy-secret");
     proxyOn = false;
-    settings = { ...settings, proxy_username: "", proxy_password: "" };
+    const { proxy_username: _u, proxy_password: _p, ...rest } = settings;
+    settings = rest;
   });
 
   it("starts every call without a session", async () => {

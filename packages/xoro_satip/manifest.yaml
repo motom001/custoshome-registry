@@ -6,7 +6,7 @@ description: Reads the tuners of a Xoro SAT>IP Server 8100 in the home network (
 de:
   name: Xoro SAT>IP-Server
   description: Liest die Tuner eines Xoro SAT>IP Server 8100 im Heimnetz (aktiv, Lock, Transponder, Signalpegel und -qualität, Client) und seinen Zustand, über seine eigene Weboberfläche, nie über eine Cloud. Ändert nichts.
-version: 0.1.1
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -47,23 +47,6 @@ code:
       de:
         name: Passwort
         help: Das Passwort der Weboberfläche.
-    - key: proxy_username
-      name: User name of the proxy
-      type: text
-      required: false
-      maxLength: 80
-      help: Only if the address leads through a reverse proxy with its own login (Basic authentication, e.g. an access list of Nginx Proxy Manager). Otherwise leave empty.
-      de:
-        name: Benutzername des Proxys
-        help: Nur wenn die Adresse über einen Reverse-Proxy mit eigener Anmeldung führt (Basic-Anmeldung, etwa eine Zugriffsliste des Nginx Proxy Manager). Sonst leer lassen.
-    - key: proxy_password
-      name: Password of the proxy
-      type: secret
-      required: false
-      help: The password of that proxy login.
-      de:
-        name: Passwort des Proxys
-        help: Das Passwort dieser Proxy-Anmeldung.
   tools:
     - name: tuners.list
       title: Show tuners
