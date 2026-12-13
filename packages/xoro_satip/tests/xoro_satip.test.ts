@@ -20,6 +20,8 @@ const dir = fileURLToPath(new URL("..", import.meta.url));
 const app = { events: {}, rights: {} };
 const USER = "admin";
 const PASSWORD = "made-up-password-123";
+const PROXY = `Basic ${Buffer.from("proxy-user:made-up-proxy-secret").toString("base64")}`;
+let proxyOn = false;
 
 const idle = (n: number) => ({
   frontend: {
@@ -108,6 +110,10 @@ beforeAll(async () => {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       asked.push(`${req.method} ${req.url} ${body}`);
+      if (proxyOn && req.headers.authorization !== PROXY)
+        return void res
+          .writeHead(401, { "www-authenticate": 'Basic realm="Authorization required"' })
+          .end();
       if (req.method !== "POST") return void res.writeHead(405).end();
       const form = new URLSearchParams(body);
       if (req.url === "/cgi-bin/login.cgi" && form.get("cmd") === "login") {
@@ -232,6 +238,22 @@ describe("xoro_satip package", () => {
       ),
     ).toBe(true);
     expect(answers.join("\n")).not.toContain(PASSWORD);
+  });
+
+  it("signs in at a reverse proxy in front of the Xoro", async () => {
+    proxyOn = true;
+    expect(await run("xoro_satip.system.info")).toBe(
+      "The address asks for a login of its own (401), usually a reverse proxy in front of the Xoro. Set the user and password of the proxy in the settings of the package, or use the local address.",
+    );
+    settings = {
+      ...settings,
+      proxy_username: "proxy-user",
+      proxy_password: "made-up-proxy-secret",
+    };
+    expect(await run("xoro_satip.tuners.list")).toContain("8 tuners, 2 in use:");
+    expect(answers.join("\n")).not.toContain("made-up-proxy-secret");
+    proxyOn = false;
+    settings = { ...settings, proxy_username: "", proxy_password: "" };
   });
 
   it("explains a refused login", async () => {

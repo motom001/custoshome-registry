@@ -24,7 +24,7 @@ code:
       type: address
       required: true
       example: http://192.168.1.60
-      help: The local address of the web interface of the Xoro SAT>IP Server. Inside Docker an IP address works better than a name.
+      help: The local address of the web interface of the Xoro SAT>IP Server, http or https. Inside Docker an IP address works better than a name.
       de:
         name: Adresse des Xoro
         help: Die lokale Adresse der Weboberfläche des Xoro SAT>IP Server. In Docker klappt eine IP-Adresse besser als ein Name.
@@ -46,6 +46,23 @@ code:
       de:
         name: Passwort
         help: Das Passwort der Weboberfläche.
+    - key: proxy_username
+      name: User name of the proxy
+      type: text
+      required: false
+      maxLength: 80
+      help: Only if the address leads through a reverse proxy with its own login (Basic authentication, e.g. an access list of Nginx Proxy Manager). Otherwise leave empty.
+      de:
+        name: Benutzername des Proxys
+        help: Nur wenn die Adresse über einen Reverse-Proxy mit eigener Anmeldung führt (Basic-Anmeldung, etwa eine Zugriffsliste des Nginx Proxy Manager). Sonst leer lassen.
+    - key: proxy_password
+      name: Password of the proxy
+      type: secret
+      required: false
+      help: The password of that proxy login.
+      de:
+        name: Passwort des Proxys
+        help: Das Passwort dieser Proxy-Anmeldung.
   tools:
     - name: tuners.list
       title: Show tuners

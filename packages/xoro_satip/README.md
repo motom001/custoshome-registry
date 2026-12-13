@@ -14,6 +14,8 @@ In CustosHome, open the package and set:
 | User name           | the user of the web interface, usually `admin`; empty if the status comes without login |
 | Password            | its password; CustosHome keeps it sealed, the assistant never sees it                   |
 
+The address may be `https` too, for example a name on a reverse proxy; CustosHome then shows the certificate to confirm once. If the proxy asks for its own login, the package sends the proxy user with every request, and the Xoro login on top where the Xoro wants it. The local address is simpler and keeps the Xoro off the proxy.
+
 The web interface knows only one user, the admin. Use a long password and keep the Xoro out of reach from the internet.
 
 ## Tools
@@ -31,6 +33,6 @@ Lässt deinen Assistenten deinen Xoro SAT>IP Server 8100 lesen: welche seiner ac
 
 Der Xoro hat keine dokumentierte API. Das Paket fragt denselben Zustand ab, den die **Weboberfläche** des Xoro alle paar Sekunden lädt (`POST /cgi-bin/index.cgi` mit `cmd=basic_info`), im Heimnetz. Will der Xoro vorher eine Anmeldung, meldet sich das Paket an wie die Weboberfläche (`POST /cgi-bin/login.cgi`) und fragt erneut. Einen anderen Befehl schickt es nicht; es kann also keine Einstellung ändern, kein Update starten und den Server nicht neu starten.
 
-**Einrichten:** In CustosHome beim Paket **Adresse des Xoro** (z. B. `http://192.168.1.60`), **Benutzername** (meist `admin`, leer, wenn der Zustand ohne Anmeldung kommt) und **Passwort** eintragen; CustosHome hält das Passwort versiegelt, der Assistent sieht es nie. Die Weboberfläche kennt nur einen Benutzer, den Admin: ein langes Passwort nehmen und den Xoro nicht aus dem Internet erreichbar machen.
+**Einrichten:** In CustosHome beim Paket **Adresse des Xoro** (z. B. `http://192.168.1.60`), **Benutzername** (meist `admin`, leer, wenn der Zustand ohne Anmeldung kommt) und **Passwort** eintragen; CustosHome hält das Passwort versiegelt, der Assistent sieht es nie. Führt die Adresse über einen Reverse-Proxy mit eigener Basic-Anmeldung (etwa eine Zugriffsliste des Nginx Proxy Manager), zusätzlich **Benutzername des Proxys** und **Passwort des Proxys** eintragen; auch `https` geht. Die lokale Adresse ist einfacher. Die Weboberfläche kennt nur einen Benutzer, den Admin: ein langes Passwort nehmen und den Xoro nicht aus dem Internet erreichbar machen.
 
 **Werkzeuge:** Tuner anzeigen (aktive, mit `all` auch freie: Client, Transponder, Standard, Pegel, Qualität, PIDs), Xoro-Überblick (Name, Firmware, Hardware, aktive Tuner, Clients, Speicher, Betriebszeit). Pegel und Qualität werden berechnet wie in der Weboberfläche.

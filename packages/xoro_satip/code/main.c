@@ -153,6 +153,17 @@ static int32_t fail(const char *message) {
 static const char *address;
 static const char *username;
 static const char *password;
+static const char *proxy_auth; /* "Basic …" for a reverse proxy in front of the Xoro, or NULL */
+
+static void base64(Text *t, const unsigned char *s, size_t n) {
+  static const char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  for (size_t i = 0; i < n; i += 3) {
+    uint32_t v = (uint32_t)s[i] << 16 | (i + 1 < n ? (uint32_t)s[i + 1] << 8 : 0) | (i + 2 < n ? s[i + 2] : 0);
+    char o[4] = {abc[v >> 18 & 63], abc[v >> 12 & 63], i + 1 < n ? abc[v >> 6 & 63] : '=',
+                 i + 2 < n ? abc[v & 63] : '='};
+    put(t, o, 4);
+  }
+}
 
 /* POST <address><path> with a form body; the status, the answer kept for read_answer. */
 static int32_t post(const char *path, const char *body) {
@@ -161,7 +172,12 @@ static int32_t post(const char *path, const char *body) {
   add(&request, "{\"url\":");
   jstr(&request, url.s);
   add(&request, ",\"method\":\"POST\",\"headers\":{\"Content-Type\":\"application/x-www-form-urlencoded; "
-                "charset=UTF-8\",\"X-Requested-With\":\"XMLHttpRequest\"}}");
+                "charset=UTF-8\",\"X-Requested-With\":\"XMLHttpRequest\"");
+  if (proxy_auth) {
+    add(&request, ",\"Authorization\":");
+    jstr(&request, proxy_auth);
+  }
+  add(&request, "}}");
   return basis_net(request.s, (int32_t)request.len, body, (int32_t)strlen(body));
 }
 
@@ -198,7 +214,10 @@ static int32_t explain(int32_t status) {
   if (status == 0)
     return say("The Xoro does not hand out its status. Check user name and password of the web interface in the "
                "settings of the package; if they are right, see the README of the package.");
-  if (status == 401 || status == 403) return say("The Xoro refuses the package. Check user name and password.");
+  if (status == 401)
+    return say("The address asks for a login of its own (401), usually a reverse proxy in front of the Xoro. Set "
+               "the user and password of the proxy in the settings of the package, or use the local address.");
+  if (status == 403) return say("The Xoro or a proxy in front of it refuses the package (403).");
   if (status == 404) return say("The Xoro does not know this (404). Is the address the one of its web interface?");
   if (status < 0) return say("The Xoro cannot be reached at the address in the settings.");
   char m[80];
@@ -365,6 +384,15 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   address = json_str(settings, "address", NULL);
   username = json_str(settings, "username", NULL);
   password = json_str(settings, "password", NULL);
+  const char *proxy_user = json_str(settings, "proxy_username", NULL);
+  proxy_auth = NULL;
+  if (proxy_user && *proxy_user) {
+    Text pair = {0}, header = {0};
+    add(&pair, "%s:%s", proxy_user, json_str(settings, "proxy_password", ""));
+    add(&header, "Basic ");
+    base64(&header, (const unsigned char *)pair.s, pair.len);
+    proxy_auth = header.s;
+  }
   if (!address || (strncmp(address, "http://", 7) && strncmp(address, "https://", 8)))
     return say("The address of the Xoro is missing in the settings of the package.");
   size_t n = strlen(address);
