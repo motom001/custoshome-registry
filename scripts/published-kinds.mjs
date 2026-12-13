@@ -6,7 +6,7 @@
 // the kinds of that commit are the `export const …_KIND = "<kind>"` constants in gateway/src.
 // Outside CI a network failure only warns, so the check also runs offline.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -62,17 +62,14 @@ async function knownKinds(sha) {
   if (!r.ok) throw new Error(`source of ${APP} ${sha}: ${r.status}`);
   const dir = mkdtempSync(join(tmpdir(), "kinds-"));
   try {
-    const archive = join(dir, "src.tar.gz");
-    writeFileSync(archive, Buffer.from(await r.arrayBuffer()));
-    execFileSync("tar", [
-      "-xzf",
-      archive,
-      "-C",
-      dir,
-      "--strip-components=1",
-      "--wildcards",
-      "*/gateway/src/*.ts",
-    ]);
+    // The archive goes to tar on its standard input; only the .ts files of gateway/src are unpacked.
+    execFileSync(
+      "tar",
+      ["-xz", "-C", dir, "--strip-components=1", "--wildcards", "*/gateway/src/*.ts"],
+      {
+        input: Buffer.from(await r.arrayBuffer()),
+      },
+    );
     const src = join(dir, "gateway", "src");
     const kinds = new Set();
     for (const f of readdirSync(src).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")))
