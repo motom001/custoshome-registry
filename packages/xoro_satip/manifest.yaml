@@ -1,0 +1,65 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: xoro_satip
+name: Xoro SAT>IP Server
+description: Reads the tuners of a Xoro SAT>IP Server 8100 in the home network (playing, lock, transponder, signal level and quality, client) and its state, through its own web interface, never through a cloud. Changes nothing.
+de:
+  name: Xoro SAT>IP-Server
+  description: Liest die Tuner eines Xoro SAT>IP Server 8100 im Heimnetz (aktiv, Lock, Transponder, Signalpegel und -qualität, Client) und seinen Zustand, über seine eigene Weboberfläche, nie über eine Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [media]
+icon: package
+dependencies: {}
+code:
+  module: code/xoro_satip.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of the Xoro
+      type: address
+      required: true
+      example: http://192.168.1.60
+      help: The local address of the web interface of the Xoro SAT>IP Server. Inside Docker an IP address works better than a name.
+      de:
+        name: Adresse des Xoro
+        help: Die lokale Adresse der Weboberfläche des Xoro SAT>IP Server. In Docker klappt eine IP-Adresse besser als ein Name.
+    - key: username
+      name: User name
+      type: text
+      required: false
+      maxLength: 80
+      example: admin
+      help: The user name of the web interface. Leave empty if the Xoro hands out its status without login.
+      de:
+        name: Benutzername
+        help: Der Benutzername der Weboberfläche. Leer lassen, wenn der Xoro seinen Zustand ohne Anmeldung herausgibt.
+    - key: password
+      name: Password
+      type: secret
+      required: false
+      help: The password of the web interface.
+      de:
+        name: Passwort
+        help: Das Passwort der Weboberfläche.
+  tools:
+    - name: tuners.list
+      title: Show tuners
+      de: { title: Tuner anzeigen }
+      description: Shows the tuners of the Xoro that are in use, with client, transponder, standard, signal level in dBm, quality and PIDs; with all true also the idle ones.
+      kind: read
+      input:
+        type: object
+        properties:
+          all: { type: boolean, description: Also idle tuners. }
+        additionalProperties: false
+    - name: system.info
+      title: Xoro overview
+      de: { title: Xoro-Überblick }
+      description: Shows name, firmware and hardware of the Xoro, how many tuners are in use, how many clients are connected, memory and uptime.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

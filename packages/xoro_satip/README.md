@@ -1,0 +1,36 @@
+# Xoro SAT>IP Server
+
+Lets your assistant read your Xoro SAT>IP Server 8100: which of its eight tuners are in use, for which client, on which transponder, with which signal level and quality, and how the server itself is doing. It changes nothing: every tool only reads.
+
+The Xoro has no documented API. The package asks for the same status the **web interface** of the Xoro loads every few seconds (`POST /cgi-bin/index.cgi` with `cmd=basic_info`), in the home network. If the Xoro wants a login first, the package signs in like the web interface does (`POST /cgi-bin/login.cgi`) and asks again. It sends no other command, so it cannot change a setting, start an update or reboot the server.
+
+## Setting up
+
+In CustosHome, open the package and set:
+
+| Setting             | What                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| Address of the Xoro | the local address of its web interface, e.g. `http://192.168.1.60`                      |
+| User name           | the user of the web interface, usually `admin`; empty if the status comes without login |
+| Password            | its password; CustosHome keeps it sealed, the assistant never sees it                   |
+
+The web interface knows only one user, the admin. Use a long password and keep the Xoro out of reach from the internet.
+
+## Tools
+
+| Tool                     | What it answers                                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `xoro_satip.tuners.list` | tuners in use with client, transponder (frequency, polarisation, symbol rate), standard, level, quality, PIDs; `all` for idle ones too |
+| `xoro_satip.system.info` | name, firmware, hardware, tuners in use, clients, memory, uptime                                                                       |
+
+Level (dBm) and quality (%) are computed the way the web interface shows them. If TVHeadend uses the Xoro, the TVHeadend package shows the same tuners from its side, with its own signal and error counters.
+
+## Deutsch
+
+Lässt deinen Assistenten deinen Xoro SAT>IP Server 8100 lesen: welche seiner acht Tuner aktiv sind, für welchen Client, auf welchem Transponder, mit welchem Signalpegel und welcher Qualität, und wie es dem Server selbst geht. Es ändert nichts: Jedes Werkzeug liest nur.
+
+Der Xoro hat keine dokumentierte API. Das Paket fragt denselben Zustand ab, den die **Weboberfläche** des Xoro alle paar Sekunden lädt (`POST /cgi-bin/index.cgi` mit `cmd=basic_info`), im Heimnetz. Will der Xoro vorher eine Anmeldung, meldet sich das Paket an wie die Weboberfläche (`POST /cgi-bin/login.cgi`) und fragt erneut. Einen anderen Befehl schickt es nicht; es kann also keine Einstellung ändern, kein Update starten und den Server nicht neu starten.
+
+**Einrichten:** In CustosHome beim Paket **Adresse des Xoro** (z. B. `http://192.168.1.60`), **Benutzername** (meist `admin`, leer, wenn der Zustand ohne Anmeldung kommt) und **Passwort** eintragen; CustosHome hält das Passwort versiegelt, der Assistent sieht es nie. Die Weboberfläche kennt nur einen Benutzer, den Admin: ein langes Passwort nehmen und den Xoro nicht aus dem Internet erreichbar machen.
+
+**Werkzeuge:** Tuner anzeigen (aktive, mit `all` auch freie: Client, Transponder, Standard, Pegel, Qualität, PIDs), Xoro-Überblick (Name, Firmware, Hardware, aktive Tuner, Clients, Speicher, Betriebszeit). Pegel und Qualität werden berechnet wie in der Weboberfläche.
