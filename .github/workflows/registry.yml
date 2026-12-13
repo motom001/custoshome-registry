@@ -21,8 +21,8 @@ jobs:
   registry:
     uses: motom001/basis-app/.github/workflows/registry.yml@main
     with:
-      # MCP tools in package code need @basis-app/packages 0.11.1 or newer.
-      tools: "0.11.1-next.202612131454"
+      # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip) and net_ws (zigbee2mqtt) need 0.11.1-next.202612131622.
+      tools: "0.11.1-next.202612131622"
       publish: false
     permissions:
       contents: read

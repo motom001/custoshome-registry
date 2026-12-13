@@ -1,0 +1,121 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: adguard_home
+name: AdGuard Home
+description: Reads state, statistics, query log, filter lists, clients and DNS rewrites of AdGuard Home in the home network through its local API, never through a cloud. Changes nothing.
+de:
+  name: AdGuard Home
+  description: Liest Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients und DNS-Umschreibungen von AdGuard Home im Heimnetz über seine lokale API, nie über eine Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network]
+icon: package
+dependencies: {}
+code:
+  module: code/adguard_home.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of AdGuard Home
+      type: address
+      required: true
+      example: http://192.168.1.2:3000
+      help: The address of the web interface of AdGuard Home in the home network, with its port.
+      de:
+        name: Adresse von AdGuard Home
+        help: Die Adresse der Weboberfläche von AdGuard Home im Heimnetz, mit Port.
+    - key: username
+      name: User name
+      type: text
+      maxLength: 200
+      help: A user of AdGuard Home (users in AdGuardHome.yaml). Leave empty only if AdGuard Home has no users.
+      de:
+        name: Benutzername
+        help: Ein Benutzer von AdGuard Home (users in AdGuardHome.yaml). Nur leer lassen, wenn AdGuard Home keine Benutzer hat.
+    - key: password
+      name: Password
+      type: secret
+      help: The password of this user. CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort
+        help: Das Passwort dieses Benutzers. CustosHome hält es versiegelt, der Assistent sieht es nie.
+  tools:
+    - name: system.info
+      title: AdGuard Home overview
+      de: { title: AdGuard-Home-Überblick }
+      description: Shows the version of AdGuard Home, whether protection is on or paused, where DNS listens, since when it runs, how many blocklists and rules are on, and whether safe browsing, parental control and safe search are on.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: stats.get
+      title: Read the statistics
+      de: { title: Statistik lesen }
+      description: Returns the number of DNS queries and how many were blocked over the period AdGuard Home keeps, the average answer time, and the most asked and most blocked domains, the most active clients and the upstreams.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: querylog.list
+      title: Read the query log
+      de: { title: Abfrageprotokoll lesen }
+      description: Lists the newest DNS queries with time, client, domain, what AdGuard Home did and the rule that decided. Filter by part of a domain or client (search) and by what happened (status); 30 unless limit says otherwise (at most 200).
+      kind: read
+      input:
+        type: object
+        properties:
+          search:
+            {
+              type: string,
+              maxLength: 120,
+              description: Part of a domain name or a client IP address.,
+            }
+          status:
+            type: string
+            enum: [all, blocked, allowlisted, rewritten]
+            description: Only queries that were blocked, allowed by an allow rule or rewritten; all unless given.
+          limit: { type: integer, minimum: 1, maximum: 200, description: How many queries. }
+        additionalProperties: false
+    - name: domains.check
+      title: Check a domain
+      de: { title: Domain prüfen }
+      description: Says whether AdGuard Home blocks, allows or rewrites a domain, and which rule of which list decides. With client, as for that client.
+      kind: read
+      input:
+        type: object
+        properties:
+          domain:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 253,
+              pattern: "^[^./\\s][^/\\s]*$",
+              description: "The domain name, e.g. example.org.",
+            }
+          client:
+            {
+              type: string,
+              maxLength: 64,
+              pattern: "^[A-Za-z0-9.:-]*$",
+              description: IP address or ClientID of a client.,
+            }
+        required: [domain]
+        additionalProperties: false
+    - name: filters.list
+      title: List filter lists and rules
+      de: { title: Filterlisten und Regeln auflisten }
+      description: Lists the blocklists and allowlists with rules and last update, the own rules and the blocked services.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: clients.list
+      title: List clients
+      de: { title: Clients auflisten }
+      description: Lists the clients set up in AdGuard Home with their addresses, tags and own settings, and the clients AdGuard Home only saw.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: rewrites.list
+      title: List DNS rewrites
+      de: { title: DNS-Umschreibungen auflisten }
+      description: Lists the DNS rewrites, domain and answer, and whether each is on.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

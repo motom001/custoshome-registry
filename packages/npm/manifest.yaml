@@ -1,0 +1,103 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: npm
+name: Nginx Proxy Manager
+description: Reads proxy hosts, redirections, 404 hosts, streams, certificates and access lists of Nginx Proxy Manager in the home network through its own API, never through a cloud. Changes nothing.
+de:
+  name: Nginx Proxy Manager
+  description: Liest Proxy-Hosts, Weiterleitungen, 404-Hosts, Streams, Zertifikate und Zugriffslisten von Nginx Proxy Manager im Heimnetz über seine eigene API, nie über eine Cloud. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network]
+icon: package
+dependencies: {}
+code:
+  module: code/npm.wasm
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of Nginx Proxy Manager
+      type: address
+      required: true
+      example: http://192.168.1.3:81
+      help: The address of the admin interface of Nginx Proxy Manager in the home network, usually port 81.
+      de:
+        name: Adresse von Nginx Proxy Manager
+        help: Die Adresse der Admin-Oberfläche von Nginx Proxy Manager im Heimnetz, meist Port 81.
+    - key: email
+      name: E-mail address
+      type: text
+      required: true
+      maxLength: 200
+      help: The e-mail address of a user only for CustosHome, with view rights only, as the README of the package says.
+      de:
+        name: E-Mail-Adresse
+        help: Die E-Mail-Adresse eines eigenen Benutzers für CustosHome, nur mit Leserechten, wie im README des Pakets beschrieben.
+    - key: password
+      name: Password
+      type: secret
+      required: true
+      help: The password of this user. CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort
+        help: Das Passwort dieses Benutzers. CustosHome hält es versiegelt, der Assistent sieht es nie.
+  tools:
+    - name: hosts.list
+      title: List hosts
+      de: { title: Hosts auflisten }
+      description: Lists the proxy hosts with their target, redirections and 404 hosts, with https, certificate, access list and whether each is on or refused by Nginx. Filter by kind or part of a domain or target.
+      kind: read
+      input:
+        type: object
+        properties:
+          kind:
+            type: string
+            enum: [all, proxy, redirection, dead]
+            description: Only proxy hosts, redirections or 404 hosts (dead); all unless given.
+          query: { type: string, maxLength: 120, description: Part of a domain or of the target. }
+        additionalProperties: false
+    - name: hosts.get
+      title: Show a host
+      de: { title: Host anzeigen }
+      description: Shows one host with target, certificate and when it runs out, https, HTTP/2, HSTS, websockets, access list, custom locations and any Nginx error. Never shows custom Nginx configuration.
+      kind: read
+      input:
+        type: object
+        properties:
+          host:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 253,
+              description: A domain of the host or its id from hosts.list.,
+            }
+        required: [host]
+        additionalProperties: false
+    - name: streams.list
+      title: List streams
+      de: { title: Streams auflisten }
+      description: Lists the TCP and UDP streams with incoming port and target.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: certificates.list
+      title: List certificates
+      de: { title: Zertifikate auflisten }
+      description: Lists the certificates, soonest to run out first, with domains, provider, days left and how many hosts use each.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: access_lists.list
+      title: List access lists
+      de: { title: Zugriffslisten auflisten }
+      description: Lists the access lists with how many users sign in with a password, which addresses are allowed or denied, and how many hosts use each. Never shows user names or passwords.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: system.info
+      title: Nginx Proxy Manager overview
+      de: { title: Nginx-Proxy-Manager-Überblick }
+      description: Shows the version of Nginx Proxy Manager, how many hosts and streams there are, which are off or refused by Nginx, and which certificate runs out next.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

@@ -8,7 +8,7 @@ const dir = fileURLToPath(new URL("..", import.meta.url));
 const read = (path: string) => parseManifestText(readFileSync(`${dir}${path}`, "utf8")).value;
 const manifest = read("manifest.yaml") as {
   contents: Record<string, string>;
-  settings: { key: string; type: string }[];
+  code: { settings: { key: string; type: string }[] };
 };
 const upstream = read("contents/upstream.yaml") as {
   address: string;
@@ -20,7 +20,7 @@ const reads = (tool: string) => upstream.read.some((r) => new RegExp(r, "u").tes
 describe("home_assistant pass-through", () => {
   it("takes the address and a sealed token from its own settings", () => {
     expect(manifest.contents).toEqual({ mcpUpstream: "contents/upstream.yaml" });
-    const types = Object.fromEntries(manifest.settings.map((s) => [s.key, s.type]));
+    const types = Object.fromEntries(manifest.code.settings.map((s) => [s.key, s.type]));
     expect(types[upstream.address]).toBe("address");
     expect(upstream.signIn.kind).toBe("token");
     expect(types[upstream.signIn.setting]).toBe("secret");

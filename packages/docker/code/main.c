@@ -1,9 +1,10 @@
 /*
- * The docker package of CustosHome: reads containers, their logs, images and the engine's state through a
+ * The docker package of CustosHome: reads containers, their logs and resources, compose stacks, volumes, networks,
+ * images and the engine's state through a
  * read-only socket proxy. Changes nothing; every tool is kind "read".
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
- *   {"action":"tool","tool":"containers.list","input":{...},"preview":false,"settings":{"proxy":"http://…:2375"}}
+ *   {"action":"tool","tool":"containers.list","input":{...},"preview":false,"settings":{"proxy":"http://127.0.0.1:2375"}}
  * and gets plain text through `result`.
  */
 #include <stdarg.h>
@@ -295,6 +296,188 @@ static int32_t system_info(void) {
   return finish(&t);
 }
 
+/* The compose project of a container, or NULL. */
+static const char *project_of(const JValue *c) {
+  return json_str(json_get(c, "Labels"), "com.docker.compose.project", NULL);
+}
+
+/* Memory in use as `docker stats` counts it: without the page cache. */
+static double memory_used(const JValue *mem) {
+  JValue *stats = json_get(mem, "stats");
+  double used = json_num(mem, "usage", 0);
+  double cache = json_num(stats, "inactive_file", json_num(stats, "total_inactive_file", json_num(stats, "cache", 0)));
+  return used > cache ? used - cache : used;
+}
+
+static int32_t container_stats(Text *t, const char *name, int with_cpu) {
+  char path[220];
+  snprintf(path, sizeof path, "/containers/%s/stats?stream=false%s", name, with_cpu ? "" : "&one-shot=true");
+  int32_t status;
+  JValue *s = get_json(path, &status);
+  if (!s) return status;
+  JValue *mem = json_get(s, "memory_stats");
+  double used = memory_used(mem), limit = json_num(mem, "limit", 0);
+  add(t, "- %s: memory ", name);
+  size_text(t, used);
+  if (limit > 0) add(t, " (%.1f%% of the limit)", used * 100 / limit);
+  if (with_cpu) {
+    JValue *cpu = json_get(s, "cpu_stats"), *pre = json_get(s, "precpu_stats");
+    double d = json_num(json_get(cpu, "cpu_usage"), "total_usage", 0) -
+               json_num(json_get(pre, "cpu_usage"), "total_usage", 0);
+    double sys = json_num(cpu, "system_cpu_usage", 0) - json_num(pre, "system_cpu_usage", 0);
+    double cpus = json_num(cpu, "online_cpus", 1);
+    if (sys > 0 && d >= 0) add(t, ", CPU %.1f%%", d / sys * cpus * 100);
+    double rx = 0, tx = 0;
+    JValue *nets = json_get(s, "networks");
+    for (JValue *n = nets ? nets->child : NULL; n; n = n->next) {
+      rx += json_num(n, "rx_bytes", 0);
+      tx += json_num(n, "tx_bytes", 0);
+    }
+    add(t, ", network in ");
+    size_text(t, rx);
+    add(t, " out ");
+    size_text(t, tx);
+    add(t, ", processes %.0f", json_num(json_get(s, "pids_stats"), "current", 0));
+  }
+  add(t, "\n");
+  return 200;
+}
+
+/* At most this many containers get their memory read in one call. */
+#define STATS_MAX 30
+
+static int32_t containers_stats(const JValue *input) {
+  Text t = {0};
+  const char *name = json_str(input, "container", NULL);
+  if (name) {
+    if (!valid_name(name)) {
+      add(&t, "Give the name or id of a container.");
+      return finish(&t);
+    }
+    int32_t status = container_stats(&t, name, 1);
+    if (status != 200) return explain(&t, status, "container");
+    return finish(&t);
+  }
+  int32_t status;
+  JValue *list = get_json("/containers/json", &status);
+  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
+  int count = 0;
+  for (JValue *c = list->child; c; c = c->next) count++;
+  if (!count) {
+    add(&t, "No running containers.");
+    return finish(&t);
+  }
+  add(&t, "Memory of %d running %s (CPU only for one container at a time):\n", count,
+      count == 1 ? "container" : "containers");
+  int done = 0;
+  for (JValue *c = list->child; c && done < STATS_MAX; c = c->next, done++) {
+    const char *n = first_name(c);
+    if (!valid_name(n) || container_stats(&t, n, 0) != 200) add(&t, "- %s: no figures\n", n);
+  }
+  if (count > STATS_MAX) add(&t, "… and %d more; ask for one container by name.\n", count - STATS_MAX);
+  return finish(&t);
+}
+
+static int32_t projects_list(void) {
+  Text t = {0};
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
+  /* Projects in the order they first appear; a container without one counts as "no stack". */
+  const char *names[64];
+  int projects = 0;
+  for (JValue *c = list->child; c; c = c->next) {
+    const char *p = project_of(c);
+    if (!p) continue;
+    int known = 0;
+    for (int i = 0; i < projects; i++) known |= !strcmp(names[i], p);
+    if (!known && projects < 64) names[projects++] = p;
+  }
+  if (!projects) {
+    add(&t, "No compose stacks: no container carries the label com.docker.compose.project.");
+    return finish(&t);
+  }
+  add(&t, "%d compose %s:\n", projects, projects == 1 ? "stack" : "stacks");
+  for (int i = 0; i < projects; i++) {
+    int total = 0, running = 0;
+    for (JValue *c = list->child; c; c = c->next) {
+      const char *p = project_of(c);
+      if (!p || strcmp(p, names[i])) continue;
+      total++;
+      running += !strcmp(json_str(c, "State", ""), "running");
+    }
+    add(&t, "- %s: %d of %d running%s\n", names[i], running, total, running < total ? ", not complete" : "");
+    for (JValue *c = list->child; c; c = c->next) {
+      const char *p = project_of(c);
+      if (!p || strcmp(p, names[i])) continue;
+      add(&t, "  - %s (%s): %s, %s\n", json_str(json_get(c, "Labels"), "com.docker.compose.service", "?"),
+          first_name(c), json_str(c, "State", "?"), json_str(c, "Status", "?"));
+    }
+  }
+  int alone = 0;
+  for (JValue *c = list->child; c; c = c->next) alone += !project_of(c);
+  if (alone) add(&t, "%d %s without a stack.\n", alone, alone == 1 ? "container" : "containers");
+  return finish(&t);
+}
+
+static int32_t volumes_list(void) {
+  Text t = {0};
+  int32_t status;
+  JValue *answer = get_json("/volumes", &status);
+  JValue *volumes = json_get(answer, "Volumes");
+  if (!answer) return explain(&t, status, "list");
+  JValue *containers = get_json("/containers/json?all=1", &status);
+  int count = 0;
+  for (JValue *v = volumes ? volumes->child : NULL; v; v = v->next) count++;
+  if (!count) {
+    add(&t, "No volumes.");
+    return finish(&t);
+  }
+  add(&t, "%d %s:\n", count, count == 1 ? "volume" : "volumes");
+  for (JValue *v = volumes->child; v; v = v->next) {
+    const char *name = json_str(v, "Name", "?");
+    add(&t, "- %s (%s): ", name, json_str(v, "Driver", "?"));
+    int users = 0;
+    for (JValue *c = containers ? containers->child : NULL; c; c = c->next) {
+      JValue *mounts = json_get(c, "Mounts");
+      for (JValue *m = mounts ? mounts->child : NULL; m; m = m->next)
+        if (!strcmp(json_str(m, "Type", ""), "volume") && !strcmp(json_str(m, "Name", ""), name)) {
+          add(&t, users ? ", %s" : "used by %s", first_name(c));
+          users++;
+          break;
+        }
+    }
+    if (!users) add(&t, "used by no container");
+    add(&t, "\n");
+  }
+  return finish(&t);
+}
+
+static int32_t networks_list(void) {
+  Text t = {0};
+  int32_t status;
+  JValue *list = get_json("/networks", &status);
+  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
+  JValue *containers = get_json("/containers/json", &status);
+  int count = 0;
+  for (JValue *n = list->child; n; n = n->next) count++;
+  add(&t, "%d %s:\n", count, count == 1 ? "network" : "networks");
+  for (JValue *n = list->child; n; n = n->next) {
+    const char *name = json_str(n, "Name", "?");
+    add(&t, "- %s (%s%s)", name, json_str(n, "Driver", "?"), json_true(n, "Internal") ? ", internal" : "");
+    JValue *ipam = json_get(json_get(n, "IPAM"), "Config");
+    if (ipam && ipam->child) add(&t, ", %s", json_str(ipam->child, "Subnet", "?"));
+    int users = 0;
+    for (JValue *c = containers ? containers->child : NULL; c; c = c->next)
+      if (json_get(json_get(json_get(c, "NetworkSettings"), "Networks"), name)) {
+        add(&t, users ? ", %s" : ": %s", first_name(c));
+        users++;
+      }
+    add(&t, "\n");
+  }
+  return finish(&t);
+}
+
 /* ---- ABI ---- */
 
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
@@ -312,9 +495,9 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (strcmp(json_str(call, "action", ""), "tool") != 0) return fail("Unknown action.");
   proxy = json_str(json_get(call, "settings"), "proxy", NULL);
   if (!proxy || (strncmp(proxy, "http://", 7) && strncmp(proxy, "https://", 8)))
-    return fail("The address of the socket proxy is missing in the settings.");
+    return fail("Docker is not reachable: mount the Docker socket into CustosHome, or enter the address of Docker on another host.");
   for (const char *p = proxy; *p; p++)
-    if (*p == '"' || *p == '\\' || *p < 0x20) return fail("The address of the socket proxy is not valid.");
+    if (*p == '"' || *p == '\\' || *p < 0x20) return fail("The Docker address is not valid.");
   size_t n = strlen(proxy);
   if (n && proxy[n - 1] == '/') ((char *)proxy)[n - 1] = 0;
 
@@ -323,6 +506,10 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "containers.list")) return containers_list(in);
   if (!strcmp(tool, "containers.inspect")) return containers_inspect(in);
   if (!strcmp(tool, "containers.logs")) return containers_logs(in);
+  if (!strcmp(tool, "containers.stats")) return containers_stats(in);
+  if (!strcmp(tool, "projects.list")) return projects_list();
+  if (!strcmp(tool, "volumes.list")) return volumes_list();
+  if (!strcmp(tool, "networks.list")) return networks_list();
   if (!strcmp(tool, "images.list")) return images_list();
   if (!strcmp(tool, "system.info")) return system_info();
   return fail("Unknown tool.");

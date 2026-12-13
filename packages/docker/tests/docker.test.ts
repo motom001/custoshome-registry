@@ -13,7 +13,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * The docker package in the real runner of @basis-app/packages, against a made-up socket proxy. Made-up data only.
+ * The docker package in the real runner of @basis-app/packages, against a made-up Docker API. Made-up data only.
  * Needs the module: run code/build.sh first (CI does).
  */
 const dir = fileURLToPath(new URL("..", import.meta.url));
@@ -26,12 +26,18 @@ const CONTAINERS = [
     Image: "postgres:17",
     State: "running",
     Status: "Up 3 days",
+    Labels: { "com.docker.compose.project": "garden", "com.docker.compose.service": "db" },
+    Mounts: [{ Type: "volume", Name: "garden-data" }],
+    NetworkSettings: { Networks: { garden_default: {} } },
   },
   {
     Names: ["/weather"],
     Image: "example/weather:1.2",
     State: "exited",
     Status: "Exited (1) 2 hours ago",
+    Labels: { "com.docker.compose.project": "garden", "com.docker.compose.service": "weather" },
+    Mounts: [],
+    NetworkSettings: { Networks: {} },
   },
 ];
 const INSPECT = {
@@ -48,6 +54,17 @@ const INSPECT = {
     Health: { Status: "unhealthy" },
   },
   HostConfig: { RestartPolicy: { Name: "unless-stopped" } },
+};
+const STATS = {
+  memory_stats: { usage: 300_000_000, limit: 1_000_000_000, stats: { inactive_file: 100_000_000 } },
+  cpu_stats: {
+    cpu_usage: { total_usage: 2_000_000 },
+    system_cpu_usage: 100_000_000,
+    online_cpus: 4,
+  },
+  precpu_stats: { cpu_usage: { total_usage: 1_000_000 }, system_cpu_usage: 90_000_000 },
+  networks: { eth0: { rx_bytes: 5_000_000, tx_bytes: 2_000_000 } },
+  pids_stats: { current: 12 },
 };
 const frame = (stream: number, text: string) => {
   const data = Buffer.from(text);
@@ -80,6 +97,23 @@ beforeAll(async () => {
         Buffer.concat([frame(1, "starting\n"), frame(2, "error: no answer from example.org\n")]),
       );
     }
+    if (url.pathname === "/containers/garden-db/stats") return json(STATS);
+    if (url.pathname === "/volumes")
+      return json({
+        Volumes: [
+          { Name: "garden-data", Driver: "local" },
+          { Name: "old-cache", Driver: "local" },
+        ],
+      });
+    if (url.pathname === "/networks")
+      return json([
+        { Name: "bridge", Driver: "bridge", IPAM: { Config: [{ Subnet: "172.17.0.0/16" }] } },
+        {
+          Name: "garden_default",
+          Driver: "bridge",
+          IPAM: { Config: [{ Subnet: "172.20.0.0/16" }] },
+        },
+      ]);
     if (url.pathname === "/images/json")
       return json([{ RepoTags: ["postgres:17"], Size: 450_000_000, Created: 1_765_000_000 }]);
     if (url.pathname === "/info")
@@ -134,13 +168,17 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await tools.get(name)!.run(input)).text;
 
 describe("docker package", () => {
-  it("offers five tools, all read-only", () => {
+  it("offers nine tools, all read-only", () => {
     expect([...tools.keys()].sort()).toEqual([
       "docker.containers.inspect",
       "docker.containers.list",
       "docker.containers.logs",
+      "docker.containers.stats",
       "docker.images.list",
+      "docker.networks.list",
+      "docker.projects.list",
       "docker.system.info",
+      "docker.volumes.list",
     ]);
     expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
   });
@@ -189,5 +227,27 @@ describe("docker package", () => {
     const info = await run("docker.system.info");
     expect(info).toContain("Docker 29.0.0 on Made-up Linux (x86_64)");
     expect(info).toContain("Containers: 2 (1 running, 0 paused, 1 stopped)");
+  });
+
+  it("reads the resources of containers", async () => {
+    expect(await run("docker.containers.stats", { container: "garden-db" })).toBe(
+      "- garden-db: memory 200.0 MB (20.0% of the limit), CPU 40.0%, network in 5.0 MB out 2.0 MB, processes 12\n",
+    );
+    expect(await run("docker.containers.stats")).toBe(
+      "Memory of 1 running container (CPU only for one container at a time):\n- garden-db: memory 200.0 MB (20.0% of the limit)\n",
+    );
+    expect(asked).toContain("GET /containers/garden-db/stats?stream=false&one-shot=true");
+  });
+
+  it("lists compose stacks, volumes and networks", async () => {
+    expect(await run("docker.projects.list")).toBe(
+      "1 compose stack:\n- garden: 1 of 2 running, not complete\n  - db (garden-db): running, Up 3 days\n  - weather (weather): exited, Exited (1) 2 hours ago\n",
+    );
+    expect(await run("docker.volumes.list")).toBe(
+      "2 volumes:\n- garden-data (local): used by garden-db\n- old-cache (local): used by no container\n",
+    );
+    expect(await run("docker.networks.list")).toBe(
+      "2 networks:\n- bridge (bridge), 172.17.0.0/16\n- garden_default (bridge), 172.20.0.0/16: garden-db\n",
+    );
   });
 });
