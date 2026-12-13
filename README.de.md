@@ -12,10 +12,11 @@ Der signierte Paketkatalog von [CustosHome](https://github.com/motom001/custosho
 
 ## Pakete
 
-| Paket                                 | Was es liest                                                                                                    |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [docker](packages/docker)             | Container, ihre Logs, Images, Zustand von Docker; nur lesend über einen Socket-Proxy                            |
-| [adguard_home](packages/adguard_home) | Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients, DNS-Umschreibungen; nur lesend über die lokale API |
+| Paket                                 | Was es liest                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [docker](packages/docker)             | Container, ihre Logs, Images, Zustand von Docker; nur lesend über einen Socket-Proxy                                     |
+| [adguard_home](packages/adguard_home) | Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients, DNS-Umschreibungen; nur lesend über die lokale API          |
+| [hue](packages/hue)                   | Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge; nur lesend über die lokale CLIP-API v2 |
 
 ## An einem Paket arbeiten
 
