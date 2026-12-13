@@ -10,8 +10,10 @@ describe("upstream.yaml", () => {
   });
 
   it("names why a package has nothing to watch", () => {
-    for (const [id, entry] of Object.entries<{ watch: unknown[]; note?: string }>(packages))
-      if (!entry.watch.length) expect(entry.note, id).toBeTruthy();
+    const silent = Object.entries<{ watch: unknown[]; note?: string }>(packages)
+      .filter(([, entry]) => !entry.watch.length && !entry.note)
+      .map(([id]) => id);
+    expect(silent).toEqual([]);
   });
 });
 

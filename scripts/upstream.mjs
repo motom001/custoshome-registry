@@ -45,7 +45,7 @@ export function readConfig(text) {
       if (["release", "commits"].includes(s.kind) && !/^[\w.-]+\/[\w.-]+$/.test(s.repo ?? ""))
         throw new Error(`${where}: needs \`repo\` as owner/name`);
       if (s.kind === "commits" && !s.path) throw new Error(`${where}: needs \`path\``);
-      if (["file", "page", "feed"].includes(s.kind) && !/^https:\/\//.test(s.url ?? ""))
+      if (["file", "page", "feed"].includes(s.kind) && !(s.url ?? "").startsWith("https://"))
         throw new Error(`${where}: needs an https \`url\``);
       if (s.kind === "page" && !s.pattern) throw new Error(`${where}: a page needs \`pattern\``);
       if (s.pattern) new RegExp(s.pattern);

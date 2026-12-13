@@ -14,6 +14,7 @@ packages:
         kind: commits
         repo: motom001/dms
         path: server/src/http/api-v1
+        known: "d91060aedb47"
 
   adguard_home:
     docs: https://github.com/AdguardTeam/AdGuardHome/tree/master/openapi
@@ -27,6 +28,7 @@ packages:
         kind: release
         repo: AdguardTeam/AdGuardHome
         compare: minor
+        known: "1.0"
 
   docker:
     docs: https://docs.docker.com/reference/api/engine/
@@ -49,6 +51,7 @@ packages:
         kind: release
         repo: home-assistant-libs/pychromecast
         compare: minor
+        known: "14.1"
 
   home_assistant:
     docs: https://developers.home-assistant.io/docs/api/rest
@@ -57,9 +60,11 @@ packages:
         kind: release
         repo: home-assistant/core
         compare: minor
+        known: "2026.12"
       - name: Developer blog (API changes are announced here)
         kind: feed
         url: https://developers.home-assistant.io/blog/rss.xml
+        known: "X-Ingress-Path is deprecated in favor of X-Forwarded-Prefix"
 
   homey:
     docs: https://api.developer.homey.app
@@ -77,6 +82,7 @@ packages:
         kind: page
         url: https://www.philips-hue.com/en-gb/support/release-notes/bridge
         pattern: "Bridge v2 Software version (\\d+\\.\\d+)"
+        known: "6.7"
 
   influxdb:
     docs: https://docs.influxdata.com/influxdb/v2/api/
@@ -93,14 +99,15 @@ packages:
         kind: release
         repo: jellyfin/jellyfin
         compare: minor
+        known: "12.4"
 
   netcup_ccp:
     docs: https://github.com/motom001/netcup-ccp
     watch:
-      - name: Release
-        kind: release
+      - name: Server API
+        kind: commits
         repo: motom001/netcup-ccp
-        compare: minor
+        path: src/server
 
   npm:
     docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
@@ -113,6 +120,7 @@ packages:
         kind: release
         repo: NginxProxyManager/nginx-proxy-manager
         compare: minor
+        known: "2.17"
 
   omada:
     docs: https://community.tp-link.com/en/business/forum/topic/590430
@@ -121,6 +129,7 @@ packages:
         kind: page
         url: https://support.omadanetworks.com/au/product/omada-software-controller/
         pattern: "Omada_Network_Application_v(\\d+\\.\\d+)"
+        known: "6.3"
 
   printer:
     docs: https://www.pwg.org/ipp/everywhere.html
@@ -134,6 +143,7 @@ packages:
         kind: release
         repo: starkillerOG/reolink_aio
         compare: minor
+        known: "0.23"
 
   tvheadend:
     docs: https://github.com/tvheadend/tvheadend
@@ -142,6 +152,7 @@ packages:
         kind: commits
         repo: tvheadend/tvheadend
         path: src/api
+        known: "ef8ccd5ce0fe"
 
   ugreen:
     docs: https://github.com/Tom-Bom-badil/home-assistant_ugreen-nas
@@ -151,6 +162,7 @@ packages:
         kind: release
         repo: Tom-Bom-badil/home-assistant_ugreen-nas
         compare: minor
+        known: "2026.12"
 
   xoro_satip:
     docs: https://www.satip.info
@@ -164,3 +176,4 @@ packages:
         kind: release
         repo: Koenkk/zigbee2mqtt
         compare: minor
+        known: "2.14"
