@@ -18,7 +18,7 @@ The package talks to the FRITZ!Box **in the home network** through TR-064, the i
 | User name                | the user from step 2; empty only if your box signs in with its password alone                         |
 | Password                 | the password of that user; CustosHome keeps it sealed, the assistant never sees it                    |
 
-4. Over HTTPS the FRITZ!Box shows a self-signed certificate: in the settings of the connection, check the certificate of the address and trust it. From then on only exactly that certificate is accepted.
+4. Over HTTPS the FRITZ!Box shows a self-signed certificate: in the settings of the connection, check the certificate of exactly this address (with port 49443) and trust it there. From then on only exactly that certificate is accepted. A certificate trusted elsewhere counts only where its names cover the address: the box's certificate names `fritz.box`, not always its IP address.
 
 CustosHome recognises a FRITZ!Box on its page "Found" by its announcement in the network (SSDP), the title of its web page, or, only as a hint, the network card of AVM, and fills in the address.
 

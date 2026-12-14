@@ -223,12 +223,55 @@ static const char *address, *user_setting, *password;
 static char user[130];
 /* Why the last call failed, in plain words for the assistant; the SOAP error code of the box (0: none, -1: the
  * service or action does not exist here). */
-static char problem[500];
+static char problem[700];
 static int fault_code;
 
 static char realm[200], nonce[300], opaque[300];
 static int digest_ready, digest_has_opaque;
 static unsigned nc;
+
+/* Says in plain words why the last call reached no answer, from the reason the host gives with a negative status
+ * (since @basis-app/packages names the cause, for example "self-signed certificate (DEPTH_ZERO_SELF_SIGNED_CERT)"
+ * or "ECONNREFUSED"); the reason itself follows in brackets. */
+static void reach_problem(int32_t status) {
+  char why[200];
+  int32_t len = basis_answer_length();
+  if (len < 0) len = 0;
+  if (len > (int32_t)sizeof why - 1) len = (int32_t)sizeof why - 1;
+  size_t n = len ? (size_t)basis_answer_read(why, len) : 0;
+  why[n] = 0;
+  for (size_t i = 0; i < n; i++)
+    if ((unsigned char)why[i] < 32) why[i] = ' ';
+  const char *text;
+  if (contains(why, "certificate") || contains(why, "CERT_") || contains(why, "_CERT"))
+    text = status == -2 || contains(why, "changed") || contains(why, "not the confirmed")
+               ? "The certificate of the FRITZ!Box is not the trusted one. Check and trust it in the settings of the "
+                 "connection."
+               : "The FRITZ!Box answers with its own, self-signed certificate, and CustosHome does not trust it yet. "
+                 "In the settings of the connection, choose \"Check certificate\", compare the fingerprint and "
+                 "trust it. Or use TR-064 without TLS: http://<box>:49000.";
+  else if (status == -2)
+    text = "CustosHome does not let the package reach this address. Save the address of the FRITZ!Box in the "
+           "settings of the connection, so CustosHome confirms it.";
+  else if (contains(why, "ECONNREFUSED"))
+    text = "The FRITZ!Box refuses the connection on this port. TR-064 answers on port 49443 (HTTPS) or 49000 (HTTP), "
+           "and only when \"Allow access for applications\" is on (Home Network, Network, Network Settings).";
+  else if (contains(why, "ENOTFOUND") || contains(why, "EAI_AGAIN"))
+    text = "The name in the address cannot be resolved where CustosHome runs. Use the IP address of the FRITZ!Box, "
+           "for example https://192.168.178.1:49443.";
+  else if (contains(why, "time limit") || contains(why, "ETIMEDOUT") || contains(why, "UNREACH") ||
+           contains(why, "timeout"))
+    text = "No answer from the address in the settings. Check the address, and that the network where CustosHome "
+           "runs (another VLAN, a second router, a firewall) lets it reach the FRITZ!Box on this port.";
+  else
+    text = "The FRITZ!Box cannot be reached at the address in the settings. TR-064 answers on port 49443 (HTTPS) or "
+           "49000 (HTTP), and only when \"Allow access for applications\" is on (Home Network, Network, Network "
+           "Settings).";
+  if (why[0])
+    snprintf(problem, sizeof problem, "%s (%s)", text, why);
+  else
+    snprintf(problem, sizeof problem, "%s", text);
+}
 
 /* Sends one request; the answer (zero-terminated, length in got) or NULL with `problem` set. */
 static char *http(const char *method, const char *path, const char *soapaction, const char *auth,
@@ -253,17 +296,8 @@ static char *http(const char *method, const char *path, const char *soapaction, 
     return NULL;
   }
   *status = basis_net(request.s, (int32_t)request.len, body, body ? (int32_t)strlen(body) : 0);
-  if (*status == -2) {
-    snprintf(problem, sizeof problem,
-             "The certificate of the FRITZ!Box is not the trusted one. Check and trust it in the settings of the "
-             "connection.");
-    return NULL;
-  }
   if (*status < 0) {
-    snprintf(problem, sizeof problem,
-             "The FRITZ!Box cannot be reached at the address in the settings. TR-064 answers on port 49443 "
-             "(HTTPS) or 49000 (HTTP), and only when \"Allow access for applications\" is on (Home Network, "
-             "Network, Network Settings).");
+    reach_problem(*status);
     return NULL;
   }
   int32_t len = basis_answer_length();
@@ -1105,7 +1139,10 @@ static void area_ports(Text *t, const JValue *in) {
     if (*remote && strcmp(remote, "0.0.0.0")) add(t, "  only from %s", remote);
     add(t, "\n");
   }
-  add(t, "Port sharing set per device in the FRITZ!Box (Internet, Permit Access) may not all show here.\n");
+  add(t, "Not shown here, because TR-064 does not offer them: shares set per device in the FRITZ!Box (Internet, Permit "
+         "Access), above all an Exposed Host, which forwards every port to one device (often the second router of a "
+         "double NAT). Zero forwardings here does not mean the box forwards nothing; look in the FRITZ!Box under "
+         "Internet, Permit Access.\n");
 }
 
 static void area_dect(Text *t, const JValue *in) {
