@@ -18,6 +18,7 @@ The package talks only to **your netcup-ccp container in the home network**, wit
    ```
 
    then `docker compose up -d netcup-ccp`.
+
 2. In CustosHome, open the package and set:
 
 | Setting              | What                                                                                         |
