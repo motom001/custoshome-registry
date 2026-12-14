@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- The read token says that you choose it yourself and where it goes, with a link to the set-up steps.
+
 ## 0.2.2
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

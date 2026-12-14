@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.4
+
+- Der API-Schlüssel verlinkt direkt auf Mein Konto, Schnittstellen, API-Schlüssel in deinem Ablago.
+
 ## 0.2.3
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
