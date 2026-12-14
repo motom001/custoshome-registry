@@ -6,7 +6,7 @@ description: Reads rooms, Zigbee devices, groups, scenes and the bridge of Zigbe
 de:
   name: Zigbee2MQTT
   description: Liest Räume, Zigbee-Geräte, Gruppen, Szenen und die Bridge von Zigbee2MQTT im Heimnetz über den WebSocket seines Frontends, nie über eine Cloud. Ändert nichts.
-version: 0.2.3
+version: 0.2.4
 author:
   name: Thomas Meissner
   github: motom001
@@ -62,8 +62,7 @@ code:
             {
               type: string,
               maxLength: 80,
-              description: Name of a room or Zigbee group,
-              or part of it.,
+              description: "Name of a room or Zigbee group, or part of it.",
             }
           kind:
             type: string
@@ -109,8 +108,7 @@ code:
               type: string,
               minLength: 1,
               maxLength: 120,
-              description: Id from devices.list,
-              the IEEE address or the name of the device.,
+              description: "Id from devices.list, the IEEE address or the name of the device.",
             }
         required: [device]
         additionalProperties: false

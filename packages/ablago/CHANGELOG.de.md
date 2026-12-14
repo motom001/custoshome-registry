@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.5
+
+- Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte dem Eingabeschema unbekannte Schlüssel hinzugefügt.
+
 ## 0.2.4
 
 - Der API-Schlüssel verlinkt direkt auf Mein Konto, Schnittstellen, API-Schlüssel in deinem Ablago.

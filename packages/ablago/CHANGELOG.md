@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.
+
 ## 0.2.4
 
 - The API key links straight to My account, Interfaces, API keys in your Ablago.

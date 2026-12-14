@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had made the input schema invalid (for `homey.home.read` the AI assistant did not get the tool at all).
+
 ## 0.3.2
 
 - Rooms, devices and scenes answer CustosHome's `home.rooms.list`, `home.devices.list` and `home.scenes.list` too, next to the other smart home systems (`contents/home.yaml`).

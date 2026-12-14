@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.
+
 ## 0.3.2
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

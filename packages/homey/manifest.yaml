@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes a Homey Pro or Homey Self-Ho
 de:
   name: Homey
   description: Liest und ändert, wo du es erlaubst, einen Homey Pro oder Homey Self-Hosted Server im Heimnetz über seine lokale Web-API, nie über die Cloud (Räume, Geräte, Flows mit ihren Karten, Stimmungen, Variablen, Benutzer, Insights; Gerätewerte setzen, Flows starten und bearbeiten, Geräte umbenennen und verschieben).
-version: 0.3.2
+version: 0.3.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -60,7 +60,7 @@ code:
         type: object
         properties:
           room:
-            { type: string, maxLength: 80, description: Name of a room or floor, or part of it. }
+            { type: string, maxLength: 80, description: "Name of a room or floor, or part of it." }
           kind:
             type: string
             description: Kind of device, after Matter.
@@ -124,8 +124,7 @@ code:
             {
               type: string,
               maxLength: 120,
-              description: Id (homey:…) or name of one flow,
-              for its cards.,
+              description: "Id (homey:…) or name of one flow, for its cards.",
             }
         additionalProperties: false
     - name: scenes.list
@@ -193,7 +192,8 @@ code:
           area:
             type: string
             enum: [variables, users, insights, flow_cards, flow_folders, flow_tokens, apps]
-          query: { type: string, maxLength: 80, description: Part of the name, title, id or owner. }
+          query:
+            { type: string, maxLength: 80, description: "Part of the name, title, id or owner." }
           kind:
             type: string
             enum: [trigger, condition, action]
@@ -203,8 +203,7 @@ code:
               type: integer,
               minimum: 1,
               maximum: 500,
-              description: At most this many entries,
-              100 unless given.,
+              description: "At most this many entries, 100 unless given.",
             }
           path:
             {

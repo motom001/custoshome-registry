@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.3
+
+- Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte das Eingabeschema ungültig gemacht (bei `homey.home.read` bekam der KI-Assistent das Werkzeug gar nicht).
+
 ## 0.3.2
 
 - Räume, Geräte und Szenen antworten auch auf `home.rooms.list`, `home.devices.list` und `home.scenes.list` von CustosHome, neben den anderen Smart-Home-Systemen (`contents/home.yaml`).

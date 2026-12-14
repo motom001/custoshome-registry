@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.4
+
+- Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte dem Eingabeschema unbekannte Schlüssel hinzugefügt.
+
 ## 0.2.3
 
 - Beim Lese-Token steht, dass du es selbst festlegst und wo es hingehört, mit einem Link zur Einrichtung.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.
+
 ## 0.2.3
 
 - The read token says that you choose it yourself and where it goes, with a link to the set-up steps.

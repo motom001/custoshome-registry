@@ -10,7 +10,7 @@ description: Reads and, where you allow it, changes Home Assistant in the home n
 de:
   name: Home Assistant
   description: Liest und ändert, wo du es erlaubst, Home Assistant im Heimnetz mit wenigen Werkzeugen (Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf, Statistiken) und legt Automationen, Skripte und Szenen an und bearbeitet sie, jede Änderung mit Vorschau und deiner Bestätigung.
-version: 0.4.3
+version: 0.4.4
 author:
   name: Thomas Meissner
   github: motom001
@@ -63,7 +63,7 @@ code:
         type: object
         properties:
           room:
-            { type: string, maxLength: 80, description: Name of an area or floor, or part of it. }
+            { type: string, maxLength: 80, description: "Name of an area or floor, or part of it." }
           kind:
             type: string
             description: Kind of device, after Matter.
@@ -107,8 +107,7 @@ code:
               type: string,
               minLength: 1,
               maxLength: 120,
-              description: Id from devices.list,
-              the entity id or the name of the device.,
+              description: "Id from devices.list, the entity id or the name of the device.",
             }
         required: [device]
         additionalProperties: false
@@ -143,8 +142,7 @@ code:
               type: string,
               minLength: 1,
               maxLength: 120,
-              description: Id from devices.list,
-              the entity id or the name of the device.,
+              description: "Id from devices.list, the entity id or the name of the device.",
             }
           value:
             {
