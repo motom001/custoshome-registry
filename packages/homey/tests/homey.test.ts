@@ -37,8 +37,8 @@ const DEVICES = {
     class: "light",
     available: true,
     capabilitiesObj: {
-      onoff: { value: true, lastUpdated: at },
-      dim: { value: 0.4, lastUpdated: at },
+      onoff: { value: true, type: "boolean", setable: true, lastUpdated: at },
+      dim: { value: 0.4, type: "number", min: 0, max: 1, setable: true, lastUpdated: at },
     },
   },
   "d-plug": {
@@ -60,7 +60,7 @@ const DEVICES = {
     class: "sensor",
     available: true,
     capabilitiesObj: {
-      alarm_contact: { value: true, lastUpdated: at },
+      alarm_contact: { value: true, type: "boolean", setable: false, lastUpdated: at },
       measure_battery: { value: 80, units: "%", lastUpdated: at },
     },
   },
@@ -71,7 +71,15 @@ const DEVICES = {
     class: "thermostat",
     available: false,
     capabilitiesObj: {
-      target_temperature: { value: 19, units: "°C", lastUpdated: at },
+      target_temperature: {
+        value: 19,
+        units: "°C",
+        type: "number",
+        min: 5,
+        max: 30,
+        setable: true,
+        lastUpdated: at,
+      },
       measure_temperature: { value: 17.5, units: "°C", lastUpdated: at },
       valve_position: { value: 30, units: "%", lastUpdated: at },
     },
@@ -89,10 +97,110 @@ const DEVICES = {
   },
 };
 const FLOWS = {
-  f1: { id: "f1", name: "Lights off at night", enabled: true },
-  f2: { id: "f2", name: "Holiday mode", enabled: false },
+  f1: {
+    id: "f1",
+    name: "Lights off at night",
+    enabled: true,
+    folder: "fo1",
+    trigger: { id: "homey:manager:cron:time", args: { time: "23:00" } },
+    conditions: [
+      { id: "homey:manager:logic:lt", args: { value: 3 }, inverted: true, group: "group1" },
+    ],
+    actions: [
+      {
+        id: "homey:device:d-lamp:off",
+        args: {},
+        group: "then",
+        delay: { enabled: true, number: "25", multiplier: 60 },
+      },
+    ],
+  },
+  f2: { id: "f2", name: "Holiday mode", enabled: false, trigger: {}, conditions: [], actions: [] },
 };
-const ADVANCED = { a1: { id: "a1", name: "Morning routine", enabled: true } };
+const ADVANCED = {
+  a1: {
+    id: "a1",
+    name: "Morning routine",
+    enabled: true,
+    cards: {
+      c1: {
+        type: "trigger",
+        id: "homey:manager:cron:time",
+        args: { time: "07:00" },
+        outputSuccess: ["c2"],
+      },
+      c2: { type: "action", id: "homey:device:d-lamp:off", args: {} },
+    },
+  },
+};
+const FOLDERS = { fo1: { id: "fo1", name: "Lights", parent: null } };
+const CARDS = {
+  trigger: {
+    "homey:manager:cron:time": {
+      id: "homey:manager:cron:time",
+      uri: "homey:manager:cron",
+      title: "The time is",
+      ownerName: "Date & time",
+      args: [{ name: "time", type: "time" }],
+    },
+  },
+  condition: {
+    "homey:manager:logic:lt": {
+      id: "homey:manager:logic:lt",
+      title: "Value is less than",
+      ownerName: "Logic",
+      args: [{ name: "value", type: "number" }],
+    },
+  },
+  action: {
+    "homey:device:d-lamp:off": {
+      id: "homey:device:d-lamp:off",
+      title: "Turn off",
+      ownerName: "Ceiling lamp",
+      args: [],
+    },
+  },
+};
+const VARIABLES = {
+  v1: { id: "v1", name: "Guests", type: "boolean", value: false },
+  v2: { id: "v2", name: "Heating offset", type: "number", value: 1.5 },
+};
+const USERS = {
+  u1: {
+    id: "u1",
+    name: "Alex",
+    role: "owner",
+    present: true,
+    asleep: false,
+    enabled: true,
+    email: "alex@example.org",
+  },
+};
+const LOGS = {
+  "homey:device:d-climate:measure_humidity": {
+    id: "homey:device:d-climate:measure_humidity",
+    title: "Humidity",
+    units: "%",
+  },
+  "homey:manager:energy:power": {
+    id: "homey:manager:energy:power",
+    ownerUri: "homey:manager:energy",
+    ownerId: "power",
+    ownerName: "Energy",
+    title: "Power usage",
+    units: "W",
+    lastValue: 420,
+  },
+};
+const APPS = {
+  "com.example.weather": {
+    id: "com.example.weather",
+    name: "Weather",
+    version: "1.2.0",
+    enabled: true,
+    state: "running",
+  },
+};
 const MOODS = { m1: { id: "m1", name: "Movie evening", zone: "z3" } };
 const INSIGHTS = {
   values: [
@@ -109,6 +217,7 @@ const asked: string[] = [];
 let tools: Map<string, PackageToolHandle>;
 let key = KEY;
 const answers: string[] = [];
+const changes: string[] = [];
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -118,12 +227,35 @@ beforeAll(async () => {
       res.end(JSON.stringify(body));
     };
     if (req.headers.authorization !== `Bearer ${KEY}`) return void res.writeHead(401).end("{}");
-    if (req.method !== "GET") return void res.writeHead(405).end();
     const url = new URL(req.url ?? "/", "http://homey");
+    if (req.method !== "GET") {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        changes.push(`${req.method} ${url.pathname} ${body}`);
+        if (req.method === "POST" && url.pathname === "/api/manager/flow/flow")
+          return json({ id: "f-new", ...JSON.parse(body) });
+        if (url.pathname.startsWith("/api/manager/users/"))
+          return void res.writeHead(403).end("{}");
+        json({});
+      });
+      return;
+    }
     if (url.pathname === "/api/manager/zones/zone") return json(ZONES);
     if (url.pathname === "/api/manager/devices/device") return json(DEVICES);
     if (url.pathname === "/api/manager/flow/flow") return json(FLOWS);
     if (url.pathname === "/api/manager/flow/advancedflow") return json(ADVANCED);
+    if (url.pathname === "/api/manager/flow/flowfolder") return json(FOLDERS);
+    if (url.pathname === "/api/manager/flow/flowcardtrigger") return json(CARDS.trigger);
+    if (url.pathname === "/api/manager/flow/flowcardcondition") return json(CARDS.condition);
+    if (url.pathname === "/api/manager/flow/flowcardaction") return json(CARDS.action);
+    if (url.pathname === "/api/manager/logic/variable") return json(VARIABLES);
+    if (url.pathname === "/api/manager/users/user") return json(USERS);
+    if (url.pathname === "/api/manager/insights/log") return json(LOGS);
+    if (url.pathname === "/api/manager/apps/app") return json(APPS);
+    if (url.pathname === "/api/manager/apps/app/com.example.weather/setting")
+      return json({ interval: 15, api_token: "made-up-weather-token" });
+    if (url.pathname === "/api/manager/zones/zone/z4") return json(ZONES.z4);
     if (url.pathname === "/api/manager/moods/mood") return json(MOODS);
     if (url.pathname === "/api/manager/system")
       return json({
@@ -131,6 +263,8 @@ beforeAll(async () => {
         homeyVersion: "12.4.0",
         uptime: 864000,
       });
+    if (url.pathname === "/api/manager/insights/log/homey%3Amanager%3Aenergy/power/entry")
+      return json({ ...INSIGHTS, units: "W" });
     if (
       url.pathname ===
       "/api/manager/insights/log/homey%3Adevice%3Ad-climate/measure_temperature/entry"
@@ -180,17 +314,26 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await call(name, input)).text;
 
 describe("homey package", () => {
-  it("offers the seven tools of level 1, all read-only", () => {
+  it("offers the seven tools of level 1, one more to read, and four write tools with a preview", () => {
     expect([...tools.keys()].sort()).toEqual([
+      "homey.api.change",
       "homey.automations.list",
+      "homey.devices.control",
       "homey.devices.get",
       "homey.devices.list",
+      "homey.flows.change",
       "homey.history.get",
+      "homey.home.change",
+      "homey.home.read",
       "homey.rooms.list",
       "homey.scenes.list",
       "homey.system.info",
     ]);
-    expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+    for (const [name, t] of tools) {
+      const write = /\.(control|change)$/.test(name);
+      expect(t.kind, name).toBe(write ? "write" : "read");
+      expect(Boolean(t.preview), name).toBe(write);
+    }
   });
 
   it("lists rooms with their floor and devices", async () => {
@@ -239,13 +382,14 @@ describe("homey package", () => {
     expect(thermo).toContain("- target_temperature: 19°C");
     expect(thermo).toContain("- valve_position (Homey): 30 %");
     expect(await run("homey.devices.get", { device: "garage" })).toBe(
-      "No device with that id or name. devices.list shows them.",
+      "No device with that id or name. homey.devices.list lists them.",
     );
   });
 
   it("lists flows and moods", async () => {
     const flows = await run("homey.automations.list");
     expect(flows).toContain("3 flows, 2 of them on:");
+    expect(flows).toContain("- Lights off at night: on, folder Lights");
     expect(flows).toContain("- Holiday mode: off");
     expect(flows).toContain("- Morning routine: on (advanced flow)");
     expect(await run("homey.scenes.list")).toBe("1 mood:\n- Movie evening in Living room\n");
@@ -281,8 +425,252 @@ describe("homey package", () => {
     );
   });
 
-  it("only reads, and never shows the API key", async () => {
+  it("shows one flow with its cards", async () => {
+    const flow = await run("homey.automations.list", { flow: "lights off" });
+    expect(flow).toContain("Lights off at night: on, folder Lights (homey:f1)");
+    expect(flow).toContain(
+      'When:\n    - The time is (Date & time) [homey:manager:cron:time] {"time":"23:00"}',
+    );
+    expect(flow).toContain("And:\n    - not: Value is less than (Logic) [homey:manager:logic:lt]");
+    expect(flow).toContain(
+      "Then:\n    - Turn off (Ceiling lamp) [homey:device:d-lamp:off] after 1500 s group then",
+    );
+    const advanced = await run("homey.automations.list", { flow: "homey:a1" });
+    expect(advanced).toContain("c1 trigger: The time is (Date & time)");
+    expect(advanced).toContain("; then → c2");
+    expect(await run("homey.automations.list", { flow: "o" })).toContain("3 flows fit");
+  });
+
+  it("reads variables, users, Insights logs, flow cards, apps and any GET path", async () => {
+    const vars = await run("homey.home.read", { area: "variables" });
+    expect(vars).toContain("- Guests (boolean): no (homey:v1)");
+    expect(vars).toContain("- Heating offset (number): 1.50 (homey:v2)");
+    const users = await run("homey.home.read", { area: "users" });
+    expect(users).toBe("1 user:\n- Alex, owner: home\n");
+    expect(answers.join("\n")).not.toContain("alex@example.org");
+    const logs = await run("homey.home.read", { area: "insights", query: "power" });
+    expect(logs).toContain("- Energy: Power usage (W), last 420 — log homey:manager:energy/power");
+    expect(await run("homey.home.read", { area: "insights", query: "humid" })).toContain(
+      "- Humidity (%) — log homey:device:d-climate/measure_humidity",
+    );
+    const history = await call("homey.history.get", { log: "homey:manager:energy/power" });
+    expect(history.text).toContain("lowest 20.0W, highest 22.5W");
+    expect(history.data).toMatchObject({ log: "homey:manager:energy/power", unit: "W" });
+    const cards = await run("homey.home.read", { area: "flow_cards", kind: "condition" });
+    expect(cards).toBe(
+      "1 flow card:\n- condition: Value is less than (Logic) [homey:manager:logic:lt] args: value (number)\n",
+    );
+    expect(await run("homey.home.read", { area: "apps" })).toContain(
+      "- Weather 1.2.0, running [com.example.weather]",
+    );
+    const settings = await run("homey.home.read", {
+      path: "/api/manager/apps/app/com.example.weather/setting",
+    });
+    expect(settings).toContain("interval: 15");
+    expect(settings).toContain("api_token: (hidden)");
+    expect(answers.join("\n")).not.toContain("made-up-weather-token");
+    expect(await run("homey.home.read", { path: "/api/../secret" })).toContain(
+      "path must start with /api/manager/",
+    );
+  });
+
+  it("reads with GET only, and never shows the API key", async () => {
     expect(asked.every((a) => a.startsWith("GET /api/manager/"))).toBe(true);
+    expect(changes).toEqual([]);
+    expect(answers.join("\n")).not.toContain(KEY);
+  });
+
+  it("previews every change with before and after, without making it", async () => {
+    const t = (name: string) => tools.get(name)!;
+    expect(
+      await t("homey.devices.control").preview!({
+        action: "device_set",
+        device: "ceiling lamp",
+        value: "level",
+        to: 70,
+      }),
+    ).toBe("Sets level of Ceiling lamp (Living room (Ground floor)): 40% -> 70%.");
+    expect(
+      await t("homey.devices.control").preview!({
+        action: "device_set",
+        device: "Radiator attic",
+        value: "target_temperature",
+        to: 21.5,
+      }),
+    ).toBe(
+      "Sets target_temperature of Radiator attic (Attic): 19°C -> 21.5°C. The device is not reachable now; Homey may not get it there.",
+    );
+    expect(
+      await t("homey.devices.control").preview!({
+        action: "flow_start",
+        flow: "Lights off at night",
+      }),
+    ).toContain('Starts the flow "Lights off at night" now');
+    expect(await t("homey.devices.control").preview!({ action: "mood_set", mood: "movie" })).toBe(
+      'Sets the mood "Movie evening" in Living room: its devices take the stored values.',
+    );
+    expect(
+      await t("homey.home.change").preview!({
+        action: "device_rename",
+        device: "homey:d-plug",
+        name: "Espresso machine",
+      }),
+    ).toBe(
+      'Renames the device in Kitchen (Ground floor): "Coffee machine" -> "Espresso machine". Flows that use the device keep working.',
+    );
+    expect(
+      await t("homey.home.change").preview!({
+        action: "device_move",
+        device: "Coffee machine",
+        room: "Attic",
+      }),
+    ).toBe(
+      'Moves "Coffee machine": room Kitchen (Ground floor) -> Attic. Flows that use the device keep working.',
+    );
+    expect(
+      await t("homey.home.change").preview!({
+        action: "variable_set",
+        variable: "Guests",
+        to: "on",
+      }),
+    ).toBe('Sets the variable "Guests" (boolean): no -> yes. Flows that react to it run.');
+    expect(
+      await t("homey.flows.change").preview!({ action: "flow_off", flow: "Lights off at night" }),
+    ).toBe('Switches the flow "Lights off at night": on -> off.');
+    const update = await t("homey.flows.change").preview!({
+      action: "flow_update",
+      flow: "Lights off at night",
+      changes: { trigger: { id: "homey:manager:cron:time", args: { time: "22:30" } } },
+    });
+    expect(update).toContain(
+      'trigger before: \n    - The time is (Date & time) [homey:manager:cron:time] {"time":"23:00"}',
+    );
+    expect(update).toContain(
+      'trigger after: \n    - The time is (Date & time) [homey:manager:cron:time] {"time":"22:30"}',
+    );
+    const create = await t("homey.flows.change").preview!({
+      action: "flow_create",
+      new_flow: {
+        name: "Lamp off at 22:00",
+        folder: "fo1",
+        trigger: { id: "homey:manager:cron:time", args: { time: "22:00" } },
+        actions: [{ id: "homey:device:d-lamp:off", args: {} }],
+      },
+    });
+    expect(create).toContain('Creates the flow "Lamp off at 22:00", on, in folder Lights:');
+    expect(create).toContain("Then:\n    - Turn off (Ceiling lamp)");
+    const zone = await t("homey.api.change").preview!({
+      method: "PUT",
+      path: "/api/manager/zones/zone/z4",
+      body: { name: "Loft" },
+    });
+    expect(zone).toContain('Sends PUT /api/manager/zones/zone/z4 to Homey with:\n{"name":"Loft"}');
+    expect(zone).toContain("Now:\n  id: z4\n  name: Attic");
+    expect(changes).toEqual([]);
+  });
+
+  it("refuses what does not fit, before asking", async () => {
+    const t = (name: string) => tools.get(name)!;
+    expect(
+      await t("homey.devices.control").preview!({
+        action: "device_set",
+        device: "Kitchen window",
+        value: "contact_open",
+        to: false,
+      }),
+    ).toBe("This value can only be read; Homey does not let it be set.");
+    expect(
+      await t("homey.devices.control").preview!({
+        action: "device_set",
+        device: "Radiator attic",
+        value: "target_temperature",
+        to: 40,
+      }),
+    ).toBe("The value is out of range: 5°C to 30°C.");
+    expect(
+      await t("homey.home.change").preview!({
+        action: "variable_set",
+        variable: "Heating offset",
+        to: "much",
+      }),
+    ).toBe("This value is a number: give to as a number.");
+    expect(
+      await t("homey.flows.change").preview!({
+        action: "flow_create",
+        new_flow: { name: "Broken", trigger: { id: "homey:app:gone:trigger" } },
+      }),
+    ).toContain('Homey offers no trigger card "homey:app:gone:trigger"');
+    expect(
+      await t("homey.flows.change").preview!({
+        action: "flow_update",
+        flow: "Morning routine",
+        changes: { actions: [] },
+      }),
+    ).toContain('An advanced flow has no field "actions"');
+    expect(
+      await t("homey.api.change").preview!({
+        method: "POST",
+        path: "/api/manager/users/user",
+        body: {},
+      }),
+    ).toContain("never users, system, updates or apps");
+    expect(changes).toEqual([]);
+  });
+
+  it("makes the change once confirmed", async () => {
+    expect(
+      await run("homey.devices.control", {
+        action: "device_set",
+        device: "Ceiling lamp",
+        value: "level",
+        to: 70,
+      }),
+    ).toBe("Done: level of Ceiling lamp (Living room (Ground floor)) is now 70% (was 40%).");
+    expect(
+      await run("homey.devices.control", {
+        action: "device_set",
+        device: "Coffee machine",
+        to: true,
+      }),
+    ).toContain("is now on (was off)");
+    expect(await run("homey.devices.control", { action: "flow_start", flow: "homey:a1" })).toBe(
+      'Started the flow "Morning routine".',
+    );
+    expect(await run("homey.devices.control", { action: "mood_set", mood: "Movie evening" })).toBe(
+      'Set the mood "Movie evening".',
+    );
+    expect(
+      await run("homey.home.change", {
+        action: "device_move",
+        device: "Coffee machine",
+        room: "Attic",
+      }),
+    ).toBe('Done: "Coffee machine" is now in Attic.');
+    expect(await run("homey.home.change", { action: "variable_set", variable: "v2", to: 2 })).toBe(
+      'Done: "Heating offset" is now 2 (was 1.50).',
+    );
+    expect(
+      await run("homey.flows.change", { action: "flow_off", flow: "Lights off at night" }),
+    ).toBe('Done: the flow "Lights off at night" is off now.');
+    expect(
+      await run("homey.flows.change", {
+        action: "flow_create",
+        new_flow: {
+          name: "Lamp off",
+          trigger: { id: "homey:manager:cron:time", args: { time: "22:00" } },
+        },
+      }),
+    ).toBe('Done: created the flow "Lamp off" (homey:f-new).');
+    expect(changes).toEqual([
+      'PUT /api/manager/devices/device/d-lamp/capability/dim {"value":0.7}',
+      'PUT /api/manager/devices/device/d-plug/capability/onoff {"value":true}',
+      "POST /api/manager/flow/advancedflow/a1/trigger ",
+      "POST /api/manager/moods/mood/m1/set ",
+      'PUT /api/manager/devices/device/d-plug {"zone":"z4"}',
+      'PUT /api/manager/logic/variable/v2 {"value":2}',
+      'PUT /api/manager/flow/flow/f1 {"enabled":false}',
+      'POST /api/manager/flow/flow {"name":"Lamp off","trigger":{"id":"homey:manager:cron:time","args":{"time":"22:00"}},"conditions":[],"actions":[]}',
+    ]);
     expect(answers.join("\n")).not.toContain(KEY);
   });
 
