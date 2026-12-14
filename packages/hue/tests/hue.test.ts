@@ -14,6 +14,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { expectHome } from "../../../scripts/home.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -399,6 +400,7 @@ describe("hue package", () => {
         {
           id: `hue:${id(101)}`,
           name: "Kitchen",
+          in: null,
           kind: "room",
           devices: 3,
           lights: 2,
@@ -560,5 +562,14 @@ describe("hue package", () => {
       await load({ [bridge]: bridgeCert.fingerprint });
     }
     expect(await run("hue.system.info")).toContain("reachable.");
+  });
+
+  it("speaks the shared language home 1", async () => {
+    for (const tool of ["rooms.list", "devices.list", "scenes.list"] as const) {
+      expectHome(tool, (await call(`hue.${tool}`)).data);
+    }
+    const { devices } = (await call("hue.devices.list")).data as { devices: { id: string }[] };
+    for (const d of devices)
+      expectHome("devices.get", (await call("hue.devices.get", { device: d.id })).data);
   });
 });

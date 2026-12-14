@@ -10,7 +10,7 @@ description: Reads and, where you allow it, changes Home Assistant in the home n
 de:
   name: Home Assistant
   description: Liest und ändert, wo du es erlaubst, Home Assistant im Heimnetz mit wenigen Werkzeugen (Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf, Statistiken) und legt Automationen, Skripte und Szenen an und bearbeitet sie, jede Änderung mit Vorschau und deiner Bestätigung.
-version: 0.4.1
+version: 0.4.2
 author:
   name: Thomas Meissner
   github: motom001

@@ -10,6 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { expectHome } from "../../../scripts/home.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -220,7 +221,7 @@ describe("home_assistant standard tools", () => {
           room: "Living room",
           kind: "dimmable_light",
           reachable: true,
-          values: { on_off: { value: true, changed: at } },
+          values: { on_off: { value: true, changed: "2026-12-13T09:15:00.000000Z" } },
         },
       ],
     });
@@ -282,5 +283,16 @@ describe("home_assistant standard tools", () => {
       asked.filter((a) => !a.startsWith("GET ")).every((a) => a === "POST /api/template"),
     ).toBe(true);
     expect(answers.join("\n")).not.toContain(TOKEN);
+  });
+
+  it("speaks the shared language home 1", async () => {
+    for (const tool of ["rooms.list", "devices.list", "scenes.list"] as const) {
+      expectHome(tool, (await call(`home_assistant.${tool}`)).data);
+    }
+    const { devices } = (await call("home_assistant.devices.list")).data as {
+      devices: { id: string }[];
+    };
+    for (const d of devices)
+      expectHome("devices.get", (await call("home_assistant.devices.get", { device: d.id })).data);
   });
 });

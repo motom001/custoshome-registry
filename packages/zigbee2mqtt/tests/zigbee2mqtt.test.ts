@@ -11,6 +11,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { expectHome } from "../../../scripts/home.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -390,5 +391,16 @@ describe("zigbee2mqtt package", () => {
       "Zigbee2MQTT does not accept the token (4401). Set the auth_token of its frontend under Settings of the package.",
     );
     token = TOKEN;
+  });
+
+  it("speaks the shared language home 1", async () => {
+    for (const tool of ["rooms.list", "devices.list", "scenes.list"] as const) {
+      expectHome(tool, (await call(`zigbee2mqtt.${tool}`)).data);
+    }
+    const { devices } = (await call("zigbee2mqtt.devices.list")).data as {
+      devices: { id: string }[];
+    };
+    for (const d of devices)
+      expectHome("devices.get", (await call("zigbee2mqtt.devices.get", { device: d.id })).data);
   });
 });
