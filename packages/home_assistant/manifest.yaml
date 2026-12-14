@@ -1,15 +1,16 @@
 # Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
-# Two parts with the same address and token: the pass-through of Home Assistant's own MCP server (content kind
-# mcpUpstream of CustosHome, contents/upstream.yaml), and code with the smart home standard tools of CustosHome over
-# the REST API (rooms, devices, automations, scenes, history, system; read only).
+# Code only: the smart home standard tools of CustosHome over the REST API, and the whole of Home Assistant over its
+# REST and WebSocket API (registries, integrations, repairs, logs, energy, add-ons, automations, scripts, scenes,
+# traces, history, statistics), changes with a preview and confirmation. It replaces the pass-through of Home
+# Assistant's own MCP server of 0.3, whose many single tools each needed their own permission.
 schema: 1
 id: home_assistant
 name: Home Assistant
-description: Reads the home with the smart home standard tools of CustosHome and passes the tools of Home Assistant's own MCP server through, with the rights and confirmations of CustosHome.
+description: Reads and, where you allow it, changes Home Assistant in the home network with few tools (devices, rooms, registries, integrations, repairs, logs, energy, add-ons, history, statistics), and creates and edits automations, scripts and scenes, each change with a preview and your confirmation.
 de:
   name: Home Assistant
-  description: Liest das Zuhause mit den Smart-Home-Standardwerkzeugen von CustosHome und reicht die Werkzeuge des MCP-Servers von Home Assistant durch, mit den Rechten und Bestätigungen von CustosHome.
-version: 0.3.1
+  description: Liest und ändert, wo du es erlaubst, Home Assistant im Heimnetz mit wenigen Werkzeugen (Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf, Statistiken) und legt Automationen, Skripte und Szenen an und bearbeitet sie, jede Änderung mit Vorschau und deiner Bestätigung.
+version: 0.4.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -20,7 +21,6 @@ icon: package
 dependencies: {}
 contents:
   discovery: contents/discovery.yaml
-  mcpUpstream: contents/upstream.yaml
 code:
   module: code/home_assistant.wasm
   addresses: [url]
@@ -30,18 +30,18 @@ code:
       type: address
       required: true
       example: http://192.168.1.20:8123
-      help: The address CustosHome reaches Home Assistant at, without /api/mcp. Inside Docker an IP address works better than homeassistant.local.
+      help: The address CustosHome reaches Home Assistant at, without a path. Inside Docker an IP address works better than homeassistant.local.
       de:
         name: Adresse von Home Assistant
-        help: Die Adresse, unter der CustosHome Home Assistant erreicht, ohne /api/mcp. In Docker klappt eine IP-Adresse besser als homeassistant.local.
+        help: Die Adresse, unter der CustosHome Home Assistant erreicht, ohne Pfad. In Docker klappt eine IP-Adresse besser als homeassistant.local.
     - key: token
       name: Long-lived access token
       type: secret
       required: true
-      help: Create it in Home Assistant under your profile, Security, Long-lived access tokens. Best for an own user with only the rights the assistant needs.
+      help: Create it in Home Assistant under your profile, Security, Long-lived access tokens. Registries, integrations, repairs, logs, energy, add-ons and editing automations need an administrator; a user of its own for CustosHome keeps its changes apart in the logbook.
       de:
         name: Langlebiges Zugriffstoken
-        help: Leg es in Home Assistant an unter Profil, Sicherheit, Langlebige Zugriffstoken. Am besten für einen eigenen Benutzer mit nur den Rechten, die der Assistent braucht.
+        help: Leg es in Home Assistant an unter Profil, Sicherheit, Langlebige Zugriffstoken. Register, Integrationen, Reparaturen, Logs, Energie, Add-ons und das Bearbeiten von Automationen brauchen einen Administrator; ein eigener Benutzer für CustosHome hält seine Änderungen im Logbuch auseinander.
   tools:
     - name: rooms.list
       title: List rooms
@@ -153,3 +153,274 @@ code:
       description: Shows the version of Home Assistant and how many devices are not reachable.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
+    - name: config.read
+      title: Read the configuration
+      de: { title: Konfiguration lesen }
+      description: "Reads one area of the configuration of Home Assistant: entities (the entity registry with name, area, labels, platform, disabled and hidden; id gives one entity with every field), devices (manufacturer, model, area, labels, firmware; id gives one device with its entities), areas (floors, areas and labels), integrations (config entries with state and why one is not loaded), repairs (open issues and waiting updates), system_log (errors and warnings; level and query narrow), addons (version, state, updates; Home Assistant OS only), energy (energy settings), core (location, units, version). query narrows lists, limit caps them. Secrets are never shown."
+      kind: read
+      input:
+        type: object
+        properties:
+          area:
+            type: string
+            enum:
+              [entities, devices, areas, integrations, repairs, system_log, addons, energy, core]
+          query:
+            type: string
+            maxLength: 120
+            description: Part of an entity id, name, platform, area, manufacturer, domain or message.
+          id:
+            type: string
+            maxLength: 200
+            description: "entities: one entity id; devices: one device id or name."
+          level:
+            type: string
+            enum: [ERROR, WARNING, INFO, DEBUG, CRITICAL]
+            description: "system_log: only this level."
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 2000
+            description: At most this many rows.
+        required: [area]
+        additionalProperties: false
+    - name: automations.read
+      title: Read automations, scripts and scenes
+      de: { title: Automationen, Skripte und Szenen lesen }
+      description: "Lists the automations (or with kind the scripts or scenes) with entity id, id, state, mode and last run. With id (entity id, id or name): the whole configuration as JSON, whether automations.change can edit it, and the last runs. With id and run: the steps of that run (trace) with results and errors."
+      kind: read
+      input:
+        type: object
+        properties:
+          kind:
+            type: string
+            enum: [automation, script, scene]
+            description: automation unless given.
+          id:
+            type: string
+            maxLength: 200
+            description: Entity id, id of the configuration or name.
+          run:
+            type: string
+            maxLength: 80
+            description: "With id: the run id of a trace."
+          query:
+            type: string
+            maxLength: 120
+            description: Part of the entity id or name.
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 2000
+            description: At most this many rows.
+        additionalProperties: false
+    - name: data.read
+      title: Read states, history and statistics
+      de: { title: Zustände, Verlauf und Statistiken lesen }
+      description: "Reads data of any entity, not only devices: states (every entity with its state; with entity one with every attribute), history (changes of one entity), statistics (long-term statistics: without statistic the list of them, with statistic one or several ids separated by commas with mean, min, max, sum and change per period), logbook (what happened and who did it; entity and query narrow), template (renders a template of Home Assistant, changes nothing), actions (the actions there are; with query domain.action its fields). span or start and end set the time, a day unless given."
+      kind: read
+      input:
+        type: object
+        properties:
+          what:
+            type: string
+            enum: [states, history, statistics, logbook, template, actions]
+          entity:
+            type: string
+            maxLength: 200
+            description: Entity id or name.
+          query:
+            type: string
+            maxLength: 120
+            description: Part of the entity id, name or action; for actions domain.action for one.
+          statistic:
+            type: string
+            maxLength: 600
+            description: "statistics: one id or several separated by commas, as data.read statistics lists them."
+          span:
+            type: string
+            enum: [hour, day, week, month, year]
+            description: How far back; day unless given.
+          start:
+            type: string
+            maxLength: 40
+            description: "Instead of span: from, for example 2026-12-01T00:00:00Z."
+          end:
+            type: string
+            maxLength: 40
+            description: "With start: until; now unless given."
+          period:
+            type: string
+            enum: [5minute, hour, day, week, month]
+            description: "statistics: one row per period; from the span unless given."
+          template:
+            type: string
+            maxLength: 10000
+            description: "template: the template, for example {{ states('sensor.outside_temperature') }}."
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 2000
+            description: At most this many rows.
+        required: [what]
+        additionalProperties: false
+    - name: api.read
+      title: Read anything else of Home Assistant
+      de: { title: Alles Weitere von Home Assistant lesen }
+      description: "Reaches what the other tools do not: type sends one reading command of the WebSocket API (get…, list…, info, search, config …; for example config/category_registry/list or search/related with fields), path reads one GET path of the REST API (for example /api/calendars). Answers come as compact text, with json true as JSON. Secrets are hidden; camera pictures are not read."
+      kind: read
+      input:
+        type: object
+        properties:
+          type:
+            type: string
+            maxLength: 120
+            description: A command of the WebSocket API that reads.
+          fields:
+            type: object
+            description: 'With type: the fields of the command, for example {"item_type": "entity", "item_id": "light.kitchen"}.'
+          path:
+            type: string
+            maxLength: 400
+            description: A GET path of the REST API, starting with /api/.
+          json:
+            type: boolean
+            description: The answer as JSON instead of text.
+        additionalProperties: false
+    - name: home.change
+      title: Change Home Assistant
+      de: { title: Home Assistant ändern }
+      description: "Changes something in Home Assistant; you see first what would happen, with before and after. action: call_action (call as domain.action, for example light.turn_on, with target {entity_id, area_id, device_id, label_id} and data; response true for actions that answer), entity_update (entity, and any of name, area, labels, icon, disabled, hidden, new_entity_id, aliases; an empty name or area goes back to the default), device_update (device, and any of name, area, labels, disabled), area_create / floor_create / label_create (name; floor and icon for an area), energy_update (prefs with whole lists of energy_sources, device_consumption or device_consumption_water), integration_reload (integration: entry id, title or domain). Secrets read before are shown as (hidden); never send that text back."
+      kind: write
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum:
+              [
+                call_action,
+                entity_update,
+                device_update,
+                area_create,
+                floor_create,
+                label_create,
+                energy_update,
+                integration_reload,
+              ]
+          call:
+            type: string
+            maxLength: 120
+            description: "call_action: the action, for example light.turn_on or automation.reload."
+          target:
+            type: object
+            description: "call_action: entity_id, area_id, device_id or label_id, each one id or a list."
+          data:
+            type: object
+            description: 'call_action: the fields of the action, for example {"brightness_pct": 40}.'
+          response:
+            type: boolean
+            description: "call_action: also return what the action answers (for example weather.get_forecasts)."
+          entity:
+            type: string
+            maxLength: 200
+            description: "entity_update: entity id or name."
+          device:
+            type: string
+            maxLength: 200
+            description: "device_update: device id or name."
+          name:
+            type: string
+            maxLength: 200
+            description: New name, or the name of the new area, floor or label; empty goes back to the integration's name.
+          area:
+            type: string
+            maxLength: 120
+            description: Area by name or id; empty takes the entity out of its own area.
+          floor:
+            type: string
+            maxLength: 120
+            description: "area_create: floor by name or id."
+          labels:
+            type: array
+            maxItems: 50
+            items: { type: string, maxLength: 120 }
+            description: All labels it should have afterwards, by name or id.
+          icon:
+            type: string
+            maxLength: 120
+            description: For example mdi:lamp; empty removes it.
+          disabled:
+            type: boolean
+            description: Disable (true) or enable (false).
+          hidden:
+            type: boolean
+            description: "entity_update: hide (true) or show (false)."
+          new_entity_id:
+            type: string
+            maxLength: 200
+            description: "entity_update: the new entity id, same domain."
+          aliases:
+            type: array
+            maxItems: 50
+            items: { type: string, maxLength: 120 }
+            description: "entity_update: all other names for voice assistants."
+          prefs:
+            type: object
+            description: "energy_update: the parts of the energy settings that change, each as a whole list."
+          integration:
+            type: string
+            maxLength: 200
+            description: "integration_reload: entry id, title or domain."
+        required: [action]
+        additionalProperties: false
+    - name: automations.change
+      title: Create and edit automations, scripts and scenes
+      de: { title: Automationen, Skripte und Szenen anlegen und bearbeiten }
+      description: "Creates, changes or deletes an automation (or with kind a script or scene) as the editor of Home Assistant does, and switches automations on or off or runs them; you see first the configuration before and after. action: save (config: the whole configuration, for example {alias, description, triggers, conditions, actions, mode}; with id it replaces that one, without id it is new), delete (id), enable / disable (id, automations), run (id: runs an automation without its conditions, a script, or activates a scene). Home Assistant checks the configuration when it saves. Items defined in YAML outside the editor are only read. Secrets shown as (hidden) by automations.read are kept as they were when sent back unchanged."
+      kind: write
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum: [save, delete, enable, disable, run]
+          kind:
+            type: string
+            enum: [automation, script, scene]
+            description: automation unless given.
+          id:
+            type: string
+            maxLength: 200
+            description: Entity id, id of the configuration or name; for a new one optionally its id.
+          config:
+            type: object
+            description: "save: the whole configuration."
+        required: [action]
+        additionalProperties: false
+    - name: api.change
+      title: Change through any command
+      de: { title: Über beliebigen Befehl ändern }
+      description: "Sends a change Home Assistant offers but the other tools do not: type with fields sends one command of the WebSocket API (for example config/category_registry/create), or method POST or DELETE with path and body one request of the REST API. The preview shows the request and, for paths below /api/config/, what is there now. Use home.change or automations.change where they fit. Secrets read before are shown as (hidden); never send that text back."
+      kind: write
+      input:
+        type: object
+        properties:
+          type:
+            type: string
+            maxLength: 120
+            description: A command of the WebSocket API.
+          fields:
+            type: object
+            description: "With type: the fields of the command."
+          method:
+            type: string
+            enum: [POST, DELETE]
+            description: "With path: POST unless given."
+          path:
+            type: string
+            maxLength: 400
+            description: A path of the REST API, starting with /api/.
+          body:
+            description: "With path: the JSON body."
+        additionalProperties: false

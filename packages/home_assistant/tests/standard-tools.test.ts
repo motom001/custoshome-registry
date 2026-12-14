@@ -174,7 +174,10 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
 
 describe("home_assistant standard tools", () => {
   it("offers the seven tools of level 1, all read-only", () => {
-    expect([...tools.keys()].sort()).toEqual([
+    const level1 = [...tools.keys()].filter(
+      (n) => n.split(".").length === 3 && !/\.(read|change)$/u.test(n),
+    );
+    expect(level1.sort()).toEqual([
       "home_assistant.automations.list",
       "home_assistant.devices.get",
       "home_assistant.devices.list",
@@ -183,7 +186,7 @@ describe("home_assistant standard tools", () => {
       "home_assistant.scenes.list",
       "home_assistant.system.info",
     ]);
-    expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+    expect(level1.every((n) => tools.get(n)!.kind === "read" && !tools.get(n)!.preview)).toBe(true);
   });
 
   it("lists areas with their floor and devices", async () => {

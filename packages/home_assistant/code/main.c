@@ -742,6 +742,2038 @@ static int32_t system_info(void) {
   return answer(&t, &d);
 }
 
+/* ---- Everything else of Home Assistant: the WebSocket API, configuration, automations, data, changes ----
+ *
+ * The registries (entities, devices, areas, floors, labels), integrations, repairs, the system log, energy
+ * settings, traces and long-term statistics exist only in the WebSocket API. One snapshot (`net_ws` of
+ * @basis-app/packages) signs in with the body and sends the commands after it (`send`); the answers come by id.
+ * Automations, scripts and scenes are read and saved through the REST paths the editor of Home Assistant uses
+ * (/api/config/<kind>/config/<id>). Secrets (tokens, passwords, codes, webhook ids) are shown as (hidden), in every
+ * answer and every preview, because previews and results go into the log of CustosHome.
+ */
+
+IMPORT("net_ws") int32_t basis_net_ws(const char *json, int32_t len, const char *body, int32_t body_len);
+
+/* The longest text answer of the tools below; the result may hold 64,000 characters. */
+#define LONG_MAX_TEXT 60000
+
+static char problem[600];
+static int preview_mode;
+
+static int32_t finish(Text *t) {
+  if (t->cut) {
+    static const char more[] = "\n… (shortened: narrow it with query, id or limit)\n";
+    t->cut = 0;
+    t->max = t->max + sizeof more;
+    put(t, more, sizeof more - 1);
+  }
+  const char *s = t->s ? t->s : "";
+  basis_result(s, (int32_t)strlen(s));
+  return 0;
+}
+
+static int32_t say_problem(void) { return say(problem); }
+
+static void status_problem(int32_t status) {
+  if (status == 401)
+    snprintf(problem, sizeof problem, "Home Assistant does not accept the token (401). Check it under Settings of the package.");
+  else if (status == 403)
+    snprintf(problem, sizeof problem, "The user of the token may not do this in Home Assistant (403); some parts need an administrator.");
+  else if (status == 404) snprintf(problem, sizeof problem, "Home Assistant does not know this (404).");
+  else if (status == -2)
+    snprintf(problem, sizeof problem, "Home Assistant was refused: for https, check and trust its certificate in the settings of the package.");
+  else if (status < 0) snprintf(problem, sizeof problem, "Home Assistant cannot be reached at the address in the settings.");
+  else snprintf(problem, sizeof problem, "Home Assistant answered %d.", (int)status);
+}
+
+/* Secrets of the home: never shown, also not inside an automation or a trace. */
+static int secret_key(const char *key) {
+  if (!key) return 0;
+  static const char *const words[] = {"password", "passwd", "token", "secret", "api_key", "apikey", "private_key",
+                                      "webhook_id", "credential", "access_key", "passphrase", "psk"};
+  for (size_t i = 0; i < sizeof words / sizeof *words; i++)
+    if (contains(key, words[i])) return 1;
+  return is(key, "pin") || is(key, "code") || is(key, "key") || is(key, "auth") || is(key, "authorization");
+}
+
+/* A text that carries a secret in itself, such as a picture address with ?token=. */
+static int secret_text(const char *s) { return s && (contains(s, "token=") || contains(s, "Bearer ")); }
+
+static const char HIDDEN[] = "(hidden)";
+
+/* A value as JSON, secrets as (hidden). */
+static void jout(Text *t, const JValue *v, const char *key) {
+  if (key && secret_key(key) && v && v->type != J_NULL && v->type != J_ARRAY && v->type != J_OBJECT) {
+    jstr(t, HIDDEN);
+    return;
+  }
+  if (!v) {
+    add(t, "null");
+    return;
+  }
+  switch (v->type) {
+    case J_NULL: add(t, "null"); break;
+    case J_FALSE: add(t, "false"); break;
+    case J_TRUE: add(t, "true"); break;
+    case J_NUMBER:
+      if (v->number == (double)(long long)v->number && fabs(v->number) < 1e15) add(t, "%lld", (long long)v->number);
+      else add(t, "%.10g", v->number);
+      break;
+    case J_STRING: jstr(t, secret_text(v->string) ? HIDDEN : v->string); break;
+    case J_ARRAY:
+    case J_OBJECT:
+      add(t, v->type == J_ARRAY ? "[" : "{");
+      for (const JValue *c = v->child; c; c = c->next) {
+        if (v->type == J_OBJECT) {
+          jstr(t, c->key);
+          add(t, ":");
+        }
+        jout(t, c, v->type == J_OBJECT ? c->key : key);
+        if (c->next) add(t, ",");
+      }
+      add(t, v->type == J_ARRAY ? "]" : "}");
+      break;
+  }
+}
+
+/* A value as JSON exactly as it is, for a request to Home Assistant. */
+static void jraw(Text *t, const JValue *v) {
+  if (!v) {
+    add(t, "null");
+    return;
+  }
+  switch (v->type) {
+    case J_NULL: add(t, "null"); break;
+    case J_FALSE: add(t, "false"); break;
+    case J_TRUE: add(t, "true"); break;
+    case J_NUMBER:
+      if (v->number == (double)(long long)v->number && fabs(v->number) < 1e15) add(t, "%lld", (long long)v->number);
+      else add(t, "%.17g", v->number);
+      break;
+    case J_STRING: jstr(t, v->string); break;
+    case J_ARRAY:
+    case J_OBJECT:
+      add(t, v->type == J_ARRAY ? "[" : "{");
+      for (const JValue *c = v->child; c; c = c->next) {
+        if (v->type == J_OBJECT) {
+          jstr(t, c->key);
+          add(t, ":");
+        }
+        jraw(t, c);
+        if (c->next) add(t, ",");
+      }
+      add(t, v->type == J_ARRAY ? "]" : "}");
+      break;
+  }
+}
+
+/* Whether a value given back by the assistant holds (hidden) somewhere. */
+static int holds_hidden(const JValue *v) {
+  if (!v) return 0;
+  if (v->type == J_STRING) return is(v->string, HIDDEN);
+  for (const JValue *c = v->child; c; c = c->next)
+    if (holds_hidden(c)) return 1;
+  return 0;
+}
+
+/* Puts back the secrets the assistant saw as (hidden): the value at the same place in the old configuration.
+ * 1 when every (hidden) found its value. */
+static int restore_hidden(JValue *now, const JValue *old) {
+  if (!now) return 1;
+  int ok = 1;
+  if (now->type == J_OBJECT) {
+    for (JValue *c = now->child; c; c = c->next) {
+      const JValue *o = old && old->type == J_OBJECT ? json_get(old, c->key) : NULL;
+      if (c->type == J_STRING && is(c->string, HIDDEN)) {
+        if (o && o->type != J_ARRAY && o->type != J_OBJECT) {
+          JValue *next = c->next;
+          char *key = c->key;
+          *c = *o;
+          c->key = key;
+          c->next = next;
+        } else ok = 0;
+      } else ok &= restore_hidden(c, o);
+    }
+  } else if (now->type == J_ARRAY) {
+    const JValue *o = old && old->type == J_ARRAY ? old->child : NULL;
+    for (JValue *c = now->child; c; c = c->next) {
+      if (c->type == J_STRING && is(c->string, HIDDEN)) {
+        if (o && o->type == J_STRING) {
+          JValue *next = c->next;
+          *c = *o;
+          c->next = next;
+        } else ok = 0;
+      } else ok &= restore_hidden(c, o);
+      if (o) o = o->next;
+    }
+  }
+  return ok;
+}
+
+/* ---- Compact text of any answer ---- */
+
+static int empty_value(const JValue *v) {
+  if (!v || v->type == J_NULL) return 1;
+  if (v->type == J_STRING) return !*v->string;
+  if (v->type == J_ARRAY || v->type == J_OBJECT) return !v->child;
+  return 0;
+}
+
+static int scalar(const JValue *v) { return v && v->type != J_ARRAY && v->type != J_OBJECT; }
+
+static int scalar_array(const JValue *v) {
+  if (!v || v->type != J_ARRAY) return 0;
+  for (const JValue *c = v->child; c; c = c->next)
+    if (!scalar(c)) return 0;
+  return 1;
+}
+
+static void scalar_text(Text *t, const JValue *v) {
+  switch (v->type) {
+    case J_NULL: add(t, "-"); break;
+    case J_FALSE: add(t, "no"); break;
+    case J_TRUE: add(t, "yes"); break;
+    case J_NUMBER:
+      if (v->number == (double)(long long)v->number) add(t, "%lld", (long long)v->number);
+      else add(t, "%.4g", v->number);
+      break;
+    case J_STRING: add(t, "%s", secret_text(v->string) ? HIDDEN : v->string); break;
+    default: break;
+  }
+}
+
+static void indent(Text *t, int n) { add(t, "%*s", n, ""); }
+
+static void render_members(Text *t, const JValue *o, int ind, int depth, int inline_first);
+
+static void render_items(Text *t, const JValue *a, int ind, int depth) {
+  for (const JValue *c = a->child; c; c = c->next) {
+    indent(t, ind);
+    add(t, "- ");
+    if (scalar(c)) {
+      scalar_text(t, c);
+      add(t, "\n");
+    } else if (c->type == J_OBJECT) {
+      if (!c->child) add(t, "{}\n");
+      else render_members(t, c, ind + 2, depth, 1);
+    } else if (depth > 0) {
+      add(t, "\n");
+      render_items(t, c, ind + 2, depth - 1);
+    } else {
+      add(t, "[…]\n");
+    }
+  }
+}
+
+static void render_members(Text *t, const JValue *o, int ind, int depth, int inline_first) {
+  int first = 1;
+  for (const JValue *m = o->child; m; m = m->next) {
+    if (empty_value(m)) continue;
+    if (!(inline_first && first)) indent(t, ind);
+    first = 0;
+    add(t, "%s: ", m->key ? m->key : "?");
+    if (secret_key(m->key) && scalar(m)) {
+      add(t, "%s\n", HIDDEN);
+    } else if (scalar(m)) {
+      scalar_text(t, m);
+      add(t, "\n");
+    } else if (scalar_array(m)) {
+      for (const JValue *c = m->child; c; c = c->next) {
+        scalar_text(t, c);
+        if (c->next) add(t, ", ");
+      }
+      add(t, "\n");
+    } else if (depth <= 0) {
+      add(t, "…\n");
+    } else if (m->type == J_ARRAY) {
+      add(t, "\n");
+      render_items(t, m, ind + 2, depth - 1);
+    } else {
+      add(t, "\n");
+      render_members(t, m, ind + 2, depth - 1, 0);
+    }
+  }
+  if (first && inline_first) add(t, "\n");
+}
+
+static void render(Text *t, const JValue *v, int ind, int depth) {
+  if (!v || empty_value(v)) {
+    indent(t, ind);
+    add(t, "(nothing)\n");
+  } else if (scalar(v)) {
+    indent(t, ind);
+    scalar_text(t, v);
+    add(t, "\n");
+  } else if (scalar_array(v)) {
+    indent(t, ind);
+    for (const JValue *c = v->child; c; c = c->next) {
+      scalar_text(t, c);
+      if (c->next) add(t, ", ");
+    }
+    add(t, "\n");
+  } else if (v->type == J_ARRAY) {
+    render_items(t, v, ind, depth);
+  } else {
+    render_members(t, v, ind, depth, 0);
+  }
+}
+
+/* ---- REST with the answer also on errors ---- */
+
+/* <method> <path>; the parsed answer (NULL when it is not JSON), the raw text in *raw. */
+static JValue *rest(const char *method, const char *path, const char *body, int32_t *status, char **raw) {
+  Text request = {.max = 4000};
+  add(&request, "{\"url\":");
+  Text url = {.max = 4000};
+  add(&url, "%s%s", address, path);
+  jstr(&request, url.s);
+  add(&request, ",\"method\":\"%s\",\"headers\":{\"Content-Type\":\"application/json\",\"Authorization\":", method);
+  Text bearer = {.max = 4000};
+  add(&bearer, "Bearer %s", token);
+  jstr(&request, bearer.s);
+  add(&request, "}}");
+  *status = basis_net(request.s, (int32_t)request.len, body, body ? (int32_t)strlen(body) : 0);
+  if (raw) *raw = NULL;
+  if (*status < 0) return NULL;
+  int32_t len = basis_answer_length();
+  char *text = malloc((size_t)len + 1);
+  if (!text) return NULL;
+  size_t got = (size_t)basis_answer_read(text, len);
+  text[got] = 0;
+  if (raw) *raw = text;
+  return json_parse(text, got);
+}
+
+/* The message of an error answer of Home Assistant. */
+static void rest_problem(int32_t status, const JValue *answer, const char *raw) {
+  const char *m = json_str(answer, "message", NULL);
+  if (status == 400 && (m || (raw && *raw)))
+    snprintf(problem, sizeof problem, "Home Assistant refused it: %.500s", m ? m : raw);
+  else status_problem(status);
+}
+
+/* ---- The WebSocket API ---- */
+
+#define WS_MAX 12
+static JValue *ws_msg[WS_MAX];
+
+/* Sends commands (JSON objects without id) in one snapshot; ws_msg[i] holds the answer of command i. 1 when
+ * Home Assistant signed in and answered every command (with success or an error), else 0 with problem set. */
+static int ws_run(const char *const *cmds, int n) {
+  if (n > WS_MAX) n = WS_MAX;
+  int secure = !strncmp(address, "https://", 8);
+  Text url = {.max = 4000};
+  add(&url, "%s%s/api/websocket", secure ? "wss://" : "ws://", address + (secure ? 8 : 7));
+  Text req = {.max = 400000};
+  add(&req, "{\"url\":");
+  jstr(&req, url.s);
+  add(&req, ",\"send\":[");
+  for (int i = 0; i < n; i++) {
+    Text m = {.max = 200000};
+    add(&m, "{\"id\":%d,", i + 1);
+    const char *rest_of = cmds[i] + 1;
+    put(&m, rest_of, strlen(rest_of));
+    if (m.cut) {
+      snprintf(problem, sizeof problem, "The request is too large.");
+      return 0;
+    }
+    if (i) add(&req, ",");
+    jstr(&req, m.s);
+  }
+  add(&req, "],\"replies\":%d,\"quiet_ms\":8000,\"max_ms\":25000}", n + 2);
+  if (req.cut) {
+    snprintf(problem, sizeof problem, "The request is too large.");
+    return 0;
+  }
+  Text auth = {.max = 4000};
+  add(&auth, "{\"type\":\"auth\",\"access_token\":");
+  jstr(&auth, token);
+  add(&auth, "}");
+  for (int i = 0; i < WS_MAX; i++) ws_msg[i] = NULL;
+  int32_t status = basis_net_ws(req.s, (int32_t)req.len, auth.s, (int32_t)auth.len);
+  if (status != 101) {
+    status_problem(status == 404 ? 404 : status);
+    return 0;
+  }
+  int32_t len = basis_answer_length();
+  char *text = malloc((size_t)len + 1);
+  if (!text) return 0;
+  size_t got = (size_t)basis_answer_read(text, len);
+  text[got] = 0;
+  JValue *snap = json_parse(text, got);
+  int signed_in = 0;
+  JValue *list = json_get(snap, "messages");
+  for (JValue *m = list ? list->child : NULL; m; m = m->next) {
+    if (m->type != J_STRING) continue;
+    JValue *x = json_parse(m->string, strlen(m->string));
+    const char *type = json_str(x, "type", "");
+    if (is(type, "auth_invalid")) {
+      snprintf(problem, sizeof problem, "Home Assistant does not accept the token. Check it under Settings of the package.");
+      return 0;
+    }
+    if (is(type, "auth_ok")) signed_in = 1;
+    if (is(type, "result")) {
+      int id = (int)json_num(x, "id", 0);
+      if (id >= 1 && id <= n) ws_msg[id - 1] = x;
+    }
+  }
+  if (!signed_in) {
+    snprintf(problem, sizeof problem, "Home Assistant did not sign in over its WebSocket API (/api/websocket).");
+    return 0;
+  }
+  for (int i = 0; i < n; i++)
+    if (!ws_msg[i]) {
+      snprintf(problem, sizeof problem,
+               "Home Assistant did not answer in time. If CustosHome is older than the version that sends WebSocket "
+               "messages after the sign-in, update CustosHome.");
+      return 0;
+    }
+  return 1;
+}
+
+static int ws_ok(int i) { return json_true(ws_msg[i], "success"); }
+static JValue *ws_res(int i) { return json_get(ws_msg[i], "result"); }
+static const char *ws_err(int i) {
+  return json_str(json_get(ws_msg[i], "error"), "message", json_str(json_get(ws_msg[i], "error"), "code", "error"));
+}
+
+/* One command; its result, or NULL with problem set. */
+static JValue *ws1(const char *cmd) {
+  const char *cmds[1] = {cmd};
+  if (!ws_run(cmds, 1)) return NULL;
+  if (!ws_ok(0)) {
+    snprintf(problem, sizeof problem, "Home Assistant: %.500s", ws_err(0));
+    return NULL;
+  }
+  JValue *r = ws_res(0);
+  static JValue none = {.type = J_NULL};
+  return r ? r : &none;
+}
+
+/* ---- Names of areas, floors and labels ---- */
+
+static JValue *area_reg, *floor_reg, *label_reg;
+
+static const char *reg_name(const JValue *reg, const char *idkey, const char *id) {
+  if (!id) return NULL;
+  for (JValue *a = reg ? reg->child : NULL; a; a = a->next)
+    if (is(json_str(a, idkey, NULL), id)) return json_str(a, "name", id);
+  return id;
+}
+static const char *area_name_of(const char *id) { return reg_name(area_reg, "area_id", id); }
+static const char *floor_name_of(const char *id) { return reg_name(floor_reg, "floor_id", id); }
+static const char *label_name_of(const char *id) { return reg_name(label_reg, "label_id", id); }
+
+static void labels_text(Text *t, const JValue *labels) {
+  int first = 1;
+  for (JValue *l = labels ? labels->child : NULL; l; l = l->next) {
+    if (l->type != J_STRING) continue;
+    add(t, "%s%s", first ? "" : ", ", label_name_of(l->string));
+    first = 0;
+  }
+  if (first) add(t, "-");
+}
+
+/* The id of an area, floor or label by its id or name (case does not matter); NULL with problem set. */
+static const char *reg_find(const JValue *reg, const char *idkey, const char *wanted, const char *what) {
+  for (JValue *a = reg ? reg->child : NULL; a; a = a->next)
+    if (is(json_str(a, idkey, NULL), wanted)) return json_str(a, idkey, NULL);
+  for (JValue *a = reg ? reg->child : NULL; a; a = a->next) {
+    const char *name = json_str(a, "name", "");
+    if (strlen(name) == strlen(wanted) && contains(name, wanted)) return json_str(a, idkey, NULL);
+  }
+  snprintf(problem, sizeof problem, "No %s named \"%.80s\". config.read with area %ss lists them.", what, wanted, what);
+  return NULL;
+}
+
+/* ---- Small helpers ---- */
+
+static int limit_of(const JValue *input, int fallback) {
+  double l = json_num(input, "limit", fallback);
+  return l < 1 ? 1 : l > 2000 ? 2000 : (int)l;
+}
+
+static void iso(char out[32], time_t when) {
+  struct tm tm;
+  gmtime_r(&when, &tm);
+  snprintf(out, 32, "%04d-%02d-%02dT%02d:%02d:%02dZ", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour,
+           tm.tm_min, tm.tm_sec);
+}
+
+static long span_seconds(const char *span) {
+  return is(span, "hour") ? 3600 : is(span, "week") ? 7 * 86400 : is(span, "month") ? 31 * 86400
+       : is(span, "year") ? 366 * 86400 : 86400;
+}
+
+/* An ISO time given by the assistant: only digits, -, :, T, Z, + and . */
+static int safe_time(const char *s) {
+  if (!s || !*s || strlen(s) > 40) return 0;
+  for (const char *p = s; *p; p++)
+    if (!((*p >= '0' && *p <= '9') || *p == '-' || *p == ':' || *p == 'T' || *p == 'Z' || *p == '+' || *p == '.'))
+      return 0;
+  return 1;
+}
+
+/* From and to of a span or of start and end; 0 with problem set. */
+static int period_of(const JValue *input, char from[48], char to[48]) {
+  const char *start = json_str(input, "start", NULL), *end = json_str(input, "end", NULL);
+  if ((start && !safe_time(start)) || (end && !safe_time(end))) {
+    snprintf(problem, sizeof problem, "start and end are times like 2026-12-01T00:00:00Z.");
+    return 0;
+  }
+  time_t now = time(NULL);
+  char a[32], b[32];
+  iso(a, now - span_seconds(json_str(input, "span", "day")));
+  iso(b, now);
+  snprintf(from, 48, "%s", start ? start : a);
+  snprintf(to, 48, "%s", end ? end : b);
+  return 1;
+}
+
+/* Percent-encodes a value for a path or query string. */
+static void qenc(Text *t, const char *s) {
+  for (const unsigned char *p = (const unsigned char *)(s ? s : ""); *p; p++) {
+    if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' ||
+        *p == '_' || *p == '.' || *p == '~')
+      add(t, "%c", *p);
+    else add(t, "%%%02X", *p);
+  }
+}
+
+/* An id for a path: letters, digits, _ and - only. */
+static int safe_id(const char *s) {
+  if (!s || !*s || strlen(s) > 120) return 0;
+  for (const char *p = s; *p; p++)
+    if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_' ||
+          *p == '-'))
+      return 0;
+  return 1;
+}
+
+static JValue *state_of(const char *entity) {
+  for (JValue *e = states ? states->child : NULL; e; e = e->next)
+    if (is(json_str(e, "entity_id", ""), entity)) return e;
+  return NULL;
+}
+
+/* An entity by its id, its exact name or a unique part of the name; NULL with problem set. Needs states. */
+static const char *find_entity(const char *wanted, const char *domain) {
+  if (!wanted || !*wanted) {
+    snprintf(problem, sizeof problem, "Name the entity (entity id or name).");
+    return NULL;
+  }
+  const char *w = strncmp(wanted, "ha:", 3) ? wanted : wanted + 3;
+  JValue *found = NULL;
+  int n = 0;
+  for (JValue *e = states ? states->child : NULL; e; e = e->next) {
+    const char *id = json_str(e, "entity_id", "");
+    if (domain && !domain_is(id, domain)) continue;
+    if (is(id, w)) return id;
+  }
+  for (JValue *e = states ? states->child : NULL; e; e = e->next) {
+    const char *id = json_str(e, "entity_id", "");
+    if (domain && !domain_is(id, domain)) continue;
+    const char *name = name_of(e);
+    if (strlen(name) == strlen(w) && contains(name, w)) return id;
+  }
+  Text some = {.max = 400};
+  for (JValue *e = states ? states->child : NULL; e; e = e->next) {
+    const char *id = json_str(e, "entity_id", "");
+    if (domain && !domain_is(id, domain)) continue;
+    if (contains(name_of(e), w) || contains(id, w)) {
+      if (n < 5) add(&some, "%s%s", n ? ", " : "", id);
+      found = e;
+      n++;
+    }
+  }
+  if (n == 1) return json_str(found, "entity_id", "");
+  if (!n)
+    snprintf(problem, sizeof problem, "No entity%s%s fits \"%.80s\".", domain ? " of " : "", domain ? domain : "", w);
+  else snprintf(problem, sizeof problem, "%d entities fit \"%.80s\": %s%s. Name one exactly.", n, w, some.s ? some.s : "", n > 5 ? " …" : "");
+  return NULL;
+}
+
+/* ---- config.read ---- */
+
+static int entity_fits(const JValue *e, const char *query) {
+  if (!query || !*query) return 1;
+  return contains(json_str(e, "entity_id", ""), query) || contains(json_str(e, "name", ""), query) ||
+         contains(json_str(e, "original_name", ""), query) || contains(json_str(e, "platform", ""), query) ||
+         contains(area_name_of(json_str(e, "area_id", NULL)), query);
+}
+
+static int32_t config_entities(const JValue *input) {
+  const char *query = json_str(input, "query", NULL), *id = json_str(input, "id", NULL);
+  int limit = limit_of(input, 200);
+  Text cmd = {.max = 1000};
+  if (id) {
+    add(&cmd, "{\"type\":\"config/entity_registry/get\",\"entity_id\":");
+    jstr(&cmd, id);
+    add(&cmd, "}");
+  } else add(&cmd, "{\"type\":\"config/entity_registry/list\"}");
+  const char *cmds[] = {cmd.s, "{\"type\":\"config/area_registry/list\"}", "{\"type\":\"config/label_registry/list\"}",
+                        "{\"type\":\"config/device_registry/list\"}"};
+  if (!ws_run(cmds, 4)) return say_problem();
+  if (!ws_ok(0)) {
+    snprintf(problem, sizeof problem, "Home Assistant: %.300s (the entity may have no unique id, so it is not in the registry).", ws_err(0));
+    return say_problem();
+  }
+  area_reg = ws_res(1);
+  label_reg = ws_res(2);
+  JValue *devices = ws_res(3);
+  Text t = {.max = LONG_MAX_TEXT};
+  if (id) {
+    JValue *e = ws_res(0);
+    add(&t, "%s\n", json_str(e, "entity_id", id));
+    const char *dev = json_str(e, "device_id", NULL);
+    for (JValue *d = devices ? devices->child : NULL; d && dev; d = d->next)
+      if (is(json_str(d, "id", NULL), dev))
+        add(&t, "device: %s (%s)\n", json_str(d, "name_by_user", json_str(d, "name", "?")), dev);
+    if (json_str(e, "area_id", NULL)) add(&t, "area name: %s\n", area_name_of(json_str(e, "area_id", NULL)));
+    if (json_get(e, "labels") && json_get(e, "labels")->child) {
+      add(&t, "label names: ");
+      labels_text(&t, json_get(e, "labels"));
+      add(&t, "\n");
+    }
+    render(&t, e, 0, 4);
+    return finish(&t);
+  }
+  int count = 0, shown = 0;
+  Text lines = {.max = LONG_MAX_TEXT};
+  for (JValue *e = ws_res(0) ? ws_res(0)->child : NULL; e; e = e->next) {
+    if (!entity_fits(e, query)) continue;
+    count++;
+    if (shown >= limit) continue;
+    shown++;
+    const char *name = json_str(e, "name", NULL);
+    add(&lines, "- %s", json_str(e, "entity_id", "?"));
+    if (name) add(&lines, " \"%s\"", name);
+    else if (json_str(e, "original_name", NULL)) add(&lines, " (%s)", json_str(e, "original_name", ""));
+    const char *area = json_str(e, "area_id", NULL);
+    if (area) add(&lines, ", area %s", area_name_of(area));
+    else if (json_str(e, "device_id", NULL)) {
+      const char *dev = json_str(e, "device_id", NULL);
+      for (JValue *d = devices ? devices->child : NULL; d; d = d->next)
+        if (is(json_str(d, "id", NULL), dev) && json_str(d, "area_id", NULL))
+          add(&lines, ", area %s (of the device)", area_name_of(json_str(d, "area_id", NULL)));
+    }
+    JValue *labels = json_get(e, "labels");
+    if (labels && labels->child) {
+      add(&lines, ", labels ");
+      labels_text(&lines, labels);
+    }
+    add(&lines, ", %s", json_str(e, "platform", "?"));
+    if (json_str(e, "disabled_by", NULL)) add(&lines, ", disabled by %s", json_str(e, "disabled_by", ""));
+    if (json_str(e, "hidden_by", NULL)) add(&lines, ", hidden");
+    add(&lines, "\n");
+  }
+  add(&t, "%d %s in the registry%s", count, count == 1 ? "entity" : "entities", query ? " fit" : "");
+  if (shown < count) add(&t, ", the first %d (limit)", shown);
+  add(&t, ":\n");
+  put(&t, lines.s ? lines.s : "", lines.len);
+  t.cut |= lines.cut;
+  return finish(&t);
+}
+
+static int32_t config_devices(const JValue *input) {
+  const char *query = json_str(input, "query", NULL), *id = json_str(input, "id", NULL);
+  int limit = limit_of(input, 200);
+  const char *cmds[] = {"{\"type\":\"config/device_registry/list\"}", "{\"type\":\"config/area_registry/list\"}",
+                        "{\"type\":\"config/label_registry/list\"}", "{\"type\":\"config/entity_registry/list\"}"};
+  int32_t status;
+  if (id && !states) load(&status);
+  if (!ws_run(cmds, id ? 4 : 3)) return say_problem();
+  if (!ws_ok(0)) {
+    snprintf(problem, sizeof problem, "Home Assistant: %.500s", ws_err(0));
+    return say_problem();
+  }
+  area_reg = ws_res(1);
+  label_reg = ws_res(2);
+  Text t = {.max = LONG_MAX_TEXT}, lines = {.max = LONG_MAX_TEXT};
+  int count = 0, shown = 0;
+  for (JValue *d = ws_res(0)->child; d; d = d->next) {
+    const char *name = json_str(d, "name_by_user", json_str(d, "name", "?"));
+    if (id) {
+      if (!is(json_str(d, "id", NULL), id) && !(strlen(name) == strlen(id) && contains(name, id))) continue;
+      add(&t, "%s (%s)\n", name, json_str(d, "id", "?"));
+      if (json_str(d, "area_id", NULL)) add(&t, "area name: %s\n", area_name_of(json_str(d, "area_id", NULL)));
+      render(&t, d, 0, 3);
+      add(&t, "entities:\n");
+      for (JValue *e = ws_res(3) ? ws_res(3)->child : NULL; e; e = e->next)
+        if (is(json_str(e, "device_id", NULL), json_str(d, "id", NULL))) {
+          JValue *s = state_of(json_str(e, "entity_id", ""));
+          add(&t, "- %s", json_str(e, "entity_id", "?"));
+          if (s) add(&t, ": %s", json_str(s, "state", "?"));
+          if (json_str(e, "disabled_by", NULL)) add(&t, " (disabled)");
+          add(&t, "\n");
+        }
+      return finish(&t);
+    }
+    const char *area = area_name_of(json_str(d, "area_id", NULL));
+    if (query && !contains(name, query) && !contains(json_str(d, "manufacturer", ""), query) &&
+        !contains(json_str(d, "model", ""), query) && !contains(area, query))
+      continue;
+    count++;
+    if (shown >= limit) continue;
+    shown++;
+    add(&lines, "- %s [%s]", name, json_str(d, "id", "?"));
+    if (json_str(d, "manufacturer", NULL) || json_str(d, "model", NULL))
+      add(&lines, ", %s %s", json_str(d, "manufacturer", ""), json_str(d, "model", ""));
+    if (area) add(&lines, ", area %s", area);
+    JValue *labels = json_get(d, "labels");
+    if (labels && labels->child) {
+      add(&lines, ", labels ");
+      labels_text(&lines, labels);
+    }
+    if (json_str(d, "sw_version", NULL)) add(&lines, ", firmware %s", json_str(d, "sw_version", ""));
+    if (json_str(d, "disabled_by", NULL)) add(&lines, ", disabled");
+    add(&lines, "\n");
+  }
+  if (id) {
+    snprintf(problem, sizeof problem, "No device with the id or name \"%.80s\".", id);
+    return say_problem();
+  }
+  add(&t, "%d %s%s", count, count == 1 ? "device" : "devices", query ? " fit" : "");
+  if (shown < count) add(&t, ", the first %d (limit)", shown);
+  add(&t, ":\n");
+  put(&t, lines.s ? lines.s : "", lines.len);
+  t.cut |= lines.cut;
+  return finish(&t);
+}
+
+static int32_t config_areas(void) {
+  const char *cmds[] = {"{\"type\":\"config/area_registry/list\"}", "{\"type\":\"config/floor_registry/list\"}",
+                        "{\"type\":\"config/label_registry/list\"}"};
+  if (!ws_run(cmds, 3)) return say_problem();
+  area_reg = ws_res(0);
+  floor_reg = ws_res(1);
+  label_reg = ws_res(2);
+  Text t = {.max = LONG_MAX_TEXT};
+  int n = 0;
+  for (JValue *f = floor_reg ? floor_reg->child : NULL; f; f = f->next) n++;
+  add(&t, "Floors (%d):\n", n);
+  for (JValue *f = floor_reg ? floor_reg->child : NULL; f; f = f->next) {
+    add(&t, "- %s [%s]", json_str(f, "name", "?"), json_str(f, "floor_id", "?"));
+    if (json_get(f, "level") && json_get(f, "level")->type == J_NUMBER) add(&t, ", level %g", json_num(f, "level", 0));
+    add(&t, "\n");
+  }
+  n = 0;
+  for (JValue *a = area_reg ? area_reg->child : NULL; a; a = a->next) n++;
+  add(&t, "Areas (%d):\n", n);
+  for (JValue *a = area_reg ? area_reg->child : NULL; a; a = a->next) {
+    add(&t, "- %s [%s]", json_str(a, "name", "?"), json_str(a, "area_id", "?"));
+    if (json_str(a, "floor_id", NULL)) add(&t, ", floor %s", floor_name_of(json_str(a, "floor_id", NULL)));
+    JValue *labels = json_get(a, "labels");
+    if (labels && labels->child) {
+      add(&t, ", labels ");
+      labels_text(&t, labels);
+    }
+    JValue *aliases = json_get(a, "aliases");
+    if (aliases && aliases->child) {
+      add(&t, ", also called ");
+      for (JValue *x = aliases->child; x; x = x->next) add(&t, "%s%s", x->type == J_STRING ? x->string : "", x->next ? ", " : "");
+    }
+    add(&t, "\n");
+  }
+  n = 0;
+  for (JValue *l = label_reg ? label_reg->child : NULL; l; l = l->next) n++;
+  add(&t, "Labels (%d):\n", n);
+  for (JValue *l = label_reg ? label_reg->child : NULL; l; l = l->next) {
+    add(&t, "- %s [%s]", json_str(l, "name", "?"), json_str(l, "label_id", "?"));
+    if (json_str(l, "description", NULL)) add(&t, ": %s", json_str(l, "description", ""));
+    add(&t, "\n");
+  }
+  return finish(&t);
+}
+
+static int32_t config_integrations(const JValue *input) {
+  const char *query = json_str(input, "query", NULL);
+  JValue *r = ws1("{\"type\":\"config_entries/get\"}");
+  if (!r) return say_problem();
+  Text t = {.max = LONG_MAX_TEXT}, lines = {.max = LONG_MAX_TEXT};
+  int count = 0, bad = 0;
+  for (JValue *e = r->child; e; e = e->next) {
+    if (query && !contains(json_str(e, "domain", ""), query) && !contains(json_str(e, "title", ""), query) &&
+        !is(json_str(e, "entry_id", ""), query))
+      continue;
+    const char *state = json_str(e, "state", "?");
+    int ok = is(state, "loaded") || is(state, "not_loaded");
+    if (!is(state, "loaded") && !json_str(e, "disabled_by", NULL)) bad++;
+    count++;
+    add(&lines, "- %s: %s [%s], %s", json_str(e, "domain", "?"), json_str(e, "title", "?"), json_str(e, "entry_id", "?"),
+        json_str(e, "disabled_by", NULL) ? "disabled" : state);
+    if (!ok && json_str(e, "reason", NULL)) add(&lines, " (%s)", json_str(e, "reason", ""));
+    add(&lines, "\n");
+  }
+  add(&t, "%d %s%s, %d not loaded:\n", count, count == 1 ? "integration entry" : "integration entries", query ? " fit" : "", bad);
+  put(&t, lines.s ? lines.s : "", lines.len);
+  t.cut |= lines.cut;
+  return finish(&t);
+}
+
+static int32_t config_repairs(void) {
+  const char *cmds[] = {"{\"type\":\"repairs/list_issues\"}"};
+  if (!ws_run(cmds, 1)) return say_problem();
+  int32_t status;
+  if (!states) load(&status);
+  Text t = {.max = LONG_MAX_TEXT};
+  int n = 0;
+  JValue *issues = json_get(ws_res(0), "issues");
+  for (JValue *i = issues ? issues->child : NULL; i; i = i->next)
+    if (!json_str(i, "dismissed_version", NULL) && !json_true(i, "ignored")) n++;
+  add(&t, "Repairs (%d open):\n", n);
+  for (JValue *i = issues ? issues->child : NULL; i; i = i->next) {
+    int dismissed = json_str(i, "dismissed_version", NULL) || json_true(i, "ignored");
+    add(&t, "- %s / %s, severity %s%s%s", json_str(i, "domain", "?"), json_str(i, "issue_id", "?"),
+        json_str(i, "severity", "?"), dismissed ? ", ignored" : "", json_true(i, "is_fixable") ? ", fixable" : "");
+    if (json_str(i, "translation_key", NULL)) add(&t, ", %s", json_str(i, "translation_key", ""));
+    JValue *ph = json_get(i, "translation_placeholders");
+    if (ph && ph->child) {
+      add(&t, " (");
+      for (JValue *p = ph->child; p; p = p->next) {
+        add(&t, "%s: ", p->key);
+        scalar_text(&t, p);
+        if (p->next) add(&t, ", ");
+      }
+      add(&t, ")");
+    }
+    if (json_str(i, "learn_more_url", NULL)) add(&t, ", %s", json_str(i, "learn_more_url", ""));
+    add(&t, "\n");
+  }
+  int updates = 0;
+  for (JValue *e = states ? states->child : NULL; e; e = e->next)
+    if (domain_is(json_str(e, "entity_id", ""), "update") && is(json_str(e, "state", ""), "on")) {
+      if (!updates) add(&t, "Updates available:\n");
+      updates++;
+      JValue *a = json_get(e, "attributes");
+      add(&t, "- %s: %s → %s\n", name_of(e), json_str(a, "installed_version", "?"), json_str(a, "latest_version", "?"));
+    }
+  if (!updates) add(&t, "No updates waiting.\n");
+  return finish(&t);
+}
+
+static int32_t config_log(const JValue *input) {
+  const char *query = json_str(input, "query", NULL), *level = json_str(input, "level", NULL);
+  int limit = limit_of(input, 50);
+  JValue *r = ws1("{\"type\":\"system_log/list\"}");
+  if (!r) return say_problem();
+  Text t = {.max = LONG_MAX_TEXT}, lines = {.max = LONG_MAX_TEXT};
+  int count = 0, shown = 0;
+  for (JValue *e = r->child; e; e = e->next) {
+    if (level && !contains(json_str(e, "level", ""), level)) continue;
+    JValue *msgs = json_get(e, "message");
+    const char *first = msgs && msgs->child && msgs->child->type == J_STRING ? msgs->child->string : json_str(e, "message", "");
+    if (query && !contains(first, query) && !contains(json_str(e, "name", ""), query)) continue;
+    count++;
+    if (shown >= limit) continue;
+    shown++;
+    char when[32];
+    iso(when, (time_t)json_num(e, "timestamp", 0));
+    add(&lines, "- %s %s %s (%gx", when, json_str(e, "level", "?"), json_str(e, "name", "?"), json_num(e, "count", 1));
+    JValue *src = json_get(e, "source");
+    if (src && src->child && src->child->type == J_STRING) add(&lines, ", %s", src->child->string);
+    add(&lines, "): ");
+    if (secret_text(first)) add(&lines, "%s", HIDDEN);
+    else add(&lines, "%.600s", first);
+    add(&lines, "\n");
+  }
+  add(&t, "%d %s in the system log%s", count, count == 1 ? "entry" : "entries", query || level ? " fit" : "");
+  if (shown < count) add(&t, ", the newest %d (limit)", shown);
+  add(&t, ":\n");
+  put(&t, lines.s ? lines.s : "", lines.len);
+  t.cut |= lines.cut;
+  return finish(&t);
+}
+
+static int32_t config_addons(void) {
+  JValue *r = ws1("{\"type\":\"supervisor/api\",\"endpoint\":\"/addons\",\"method\":\"get\"}");
+  if (!r) {
+    snprintf(problem + strlen(problem), sizeof problem - strlen(problem),
+             " Add-ons exist only with Home Assistant OS or Supervised, and need an administrator.");
+    return say_problem();
+  }
+  JValue *list = json_get(r, "addons");
+  Text t = {.max = LONG_MAX_TEXT};
+  int n = 0, updates = 0;
+  for (JValue *a = list ? list->child : NULL; a; a = a->next) {
+    n++;
+    updates += json_true(a, "update_available");
+  }
+  add(&t, "%d add-ons, %d with an update:\n", n, updates);
+  for (JValue *a = list ? list->child : NULL; a; a = a->next) {
+    add(&t, "- %s [%s] %s, %s", json_str(a, "name", "?"), json_str(a, "slug", "?"), json_str(a, "version", "?"),
+        json_str(a, "state", "?"));
+    if (json_true(a, "update_available")) add(&t, ", update to %s", json_str(a, "version_latest", "?"));
+    add(&t, "\n");
+  }
+  return finish(&t);
+}
+
+static int32_t config_simple(const char *cmd, const char *heading) {
+  JValue *r = ws1(cmd);
+  if (!r) return say_problem();
+  Text t = {.max = LONG_MAX_TEXT};
+  add(&t, "%s\n", heading);
+  render(&t, r, 0, 8);
+  return finish(&t);
+}
+
+static int32_t config_read(const JValue *input) {
+  const char *area = json_str(input, "area", "");
+  if (is(area, "entities")) return config_entities(input);
+  if (is(area, "devices")) return config_devices(input);
+  if (is(area, "areas") || is(area, "floors") || is(area, "labels")) return config_areas();
+  if (is(area, "integrations")) return config_integrations(input);
+  if (is(area, "repairs")) return config_repairs();
+  if (is(area, "system_log")) return config_log(input);
+  if (is(area, "addons")) return config_addons();
+  if (is(area, "energy")) return config_simple("{\"type\":\"energy/get_prefs\"}", "Energy settings:");
+  if (is(area, "core")) return config_simple("{\"type\":\"get_config\"}", "Core configuration:");
+  return say("area must be one of entities, devices, areas, integrations, repairs, system_log, addons, energy, core.");
+}
+
+/* ---- Automations, scripts, scenes ---- */
+
+static const char *kind_in(const JValue *input) {
+  const char *k = json_str(input, "kind", "automation");
+  return is(k, "script") || is(k, "scene") ? k : "automation";
+}
+
+/* The config id of an entity of the kind: the attribute id (automations, scenes), the object id (scripts). */
+static const char *config_id_of(const JValue *e, const char *kind) {
+  if (is(kind, "script")) return json_str(e, "entity_id", "script.") + 7;
+  return json_str(json_get(e, "attributes"), "id", NULL);
+}
+
+/* The entity of a kind by entity id, config id or name; NULL (problem set) when none. */
+static JValue *find_item(const char *kind, const char *wanted) {
+  for (JValue *e = states ? states->child : NULL; e; e = e->next) {
+    const char *eid = json_str(e, "entity_id", "");
+    if (!domain_is(eid, kind)) continue;
+    if (is(eid, wanted) || is(config_id_of(e, kind), wanted)) return e;
+  }
+  const char *eid = find_entity(wanted, kind);
+  return eid ? state_of(eid) : NULL;
+}
+
+/* GET /api/config/<kind>/config/<id>: the configuration, or NULL with *status (404: not from the editor). */
+static JValue *item_config(const char *kind, const char *id, int32_t *status) {
+  if (!safe_id(id)) {
+    *status = 404;
+    return NULL;
+  }
+  char path[300];
+  snprintf(path, sizeof path, "/api/config/%s/config/%s", kind, id);
+  JValue *r = rest("GET", path, NULL, status, NULL);
+  return *status == 200 ? r : NULL;
+}
+
+static int32_t automations_list(const char *kind, const char *query, int limit) {
+  Text t = {.max = LONG_MAX_TEXT}, lines = {.max = LONG_MAX_TEXT};
+  int count = 0, shown = 0;
+  for (JValue *e = states->child; e; e = e->next) {
+    const char *eid = json_str(e, "entity_id", "");
+    if (!domain_is(eid, kind)) continue;
+    if (query && !contains(eid, query) && !contains(name_of(e), query)) continue;
+    count++;
+    if (shown >= limit) continue;
+    shown++;
+    JValue *a = json_get(e, "attributes");
+    add(&lines, "- %s \"%s\"", eid, name_of(e));
+    const char *cid = config_id_of(e, kind);
+    if (cid && !is(kind, "script")) add(&lines, ", id %s", cid);
+    if (!is(kind, "scene")) add(&lines, ", %s", json_str(e, "state", "?"));
+    if (json_str(a, "mode", NULL)) add(&lines, ", mode %s", json_str(a, "mode", ""));
+    if (json_str(a, "last_triggered", NULL)) add(&lines, ", last run %.19s", json_str(a, "last_triggered", ""));
+    if (is(kind, "scene") && !is(json_str(e, "state", ""), "unknown")) add(&lines, ", last on %.19s", json_str(e, "state", ""));
+    add(&lines, "\n");
+  }
+  add(&t, "%d %ss%s", count, kind, query ? " fit" : "");
+  if (shown < count) add(&t, ", the first %d (limit)", shown);
+  add(&t, ":\n");
+  put(&t, lines.s ? lines.s : "", lines.len);
+  t.cut |= lines.cut;
+  if (count) add(&t, "With id: the whole configuration and the last runs.\n");
+  return finish(&t);
+}
+
+static void trace_step(Text *t, const char *path, const JValue *step) {
+  add(t, "- %s", path);
+  const char *when = json_str(step, "timestamp", NULL);
+  if (when) add(t, " %.19s", when);
+  const char *err = json_str(step, "error", NULL);
+  if (err) add(t, " ERROR %s", err);
+  JValue *result = json_get(step, "result");
+  if (result && result->child) {
+    add(t, ": ");
+    Text r = {.max = 600};
+    jout(&r, result, NULL);
+    add(t, "%s%s", r.s ? r.s : "", r.cut ? "…" : "");
+  }
+  add(t, "\n");
+}
+
+static int32_t automations_trace(const char *kind, const char *item, const char *run) {
+  Text cmd = {.max = 1000};
+  add(&cmd, "{\"type\":\"trace/get\",\"domain\":\"%s\",\"item_id\":", kind);
+  jstr(&cmd, item);
+  add(&cmd, ",\"run_id\":");
+  jstr(&cmd, run);
+  add(&cmd, "}");
+  JValue *r = ws1(cmd.s);
+  if (!r) return say_problem();
+  Text t = {.max = LONG_MAX_TEXT};
+  JValue *ts = json_get(r, "timestamp");
+  add(&t, "Run %s of %s.%s: %s, %s", run, kind, item, json_str(r, "state", "?"), json_str(r, "script_execution", "?"));
+  if (ts) add(&t, ", %.19s to %.19s", json_str(ts, "start", "?"), json_str(ts, "finish", "?"));
+  add(&t, "\n");
+  if (json_str(r, "error", NULL)) add(&t, "Error: %s\n", json_str(r, "error", ""));
+  if (json_str(r, "trigger", NULL)) add(&t, "Trigger: %s\n", json_str(r, "trigger", ""));
+  add(&t, "Steps:\n");
+  JValue *trace = json_get(r, "trace");
+  for (JValue *p = trace ? trace->child : NULL; p; p = p->next)
+    for (JValue *s = p->child; s; s = s->next) trace_step(&t, p->key, s);
+  JValue *ctx = json_get(r, "context");
+  if (ctx) add(&t, "Context: %s\n", json_str(ctx, "id", "?"));
+  return finish(&t);
+}
+
+static int32_t automations_read(const JValue *input) {
+  const char *kind = kind_in(input);
+  const char *id = json_str(input, "id", NULL), *run = json_str(input, "run", NULL);
+  int32_t status;
+  if (!load(&status)) return explain(status);
+  if (!id) return automations_list(kind, json_str(input, "query", NULL), limit_of(input, 300));
+  JValue *e = find_item(kind, id);
+  if (!e) return say_problem();
+  const char *eid = json_str(e, "entity_id", "");
+  const char *cid = config_id_of(e, kind);
+  if (run) {
+    if (!cid) return say("This item has no id, so Home Assistant keeps no runs of it.");
+    return automations_trace(kind, cid, run);
+  }
+  Text t = {.max = LONG_MAX_TEXT};
+  add(&t, "%s \"%s\"", eid, name_of(e));
+  if (!is(kind, "scene")) add(&t, ", %s", json_str(e, "state", "?"));
+  if (json_str(json_get(e, "attributes"), "last_triggered", NULL))
+    add(&t, ", last run %.19s", json_str(json_get(e, "attributes"), "last_triggered", ""));
+  add(&t, "\n");
+  JValue *config = cid ? item_config(kind, cid, &status) : NULL;
+  if (config) {
+    add(&t, "id %s, editable with automations.change. Configuration:\n", cid);
+  } else if (!is(kind, "scene")) {
+    Text cmd = {.max = 600};
+    add(&cmd, "{\"type\":\"%s/config\",\"entity_id\":", kind);
+    jstr(&cmd, eid);
+    add(&cmd, "}");
+    JValue *r = ws1(cmd.s);
+    config = r ? json_get(r, "config") : NULL;
+    add(&t, "Defined in YAML outside the editor, so automations.change cannot save it. Configuration:\n");
+  }
+  if (config) {
+    Text c = {.max = 40000};
+    jout(&c, config, NULL);
+    put(&t, c.s ? c.s : "", c.len);
+    if (c.cut) add(&t, "…");
+    add(&t, "\n");
+  } else {
+    add(&t, "Home Assistant did not give its configuration.\n");
+  }
+  if (cid && !is(kind, "scene")) {
+    Text cmd = {.max = 600};
+    add(&cmd, "{\"type\":\"trace/list\",\"domain\":\"%s\",\"item_id\":", kind);
+    jstr(&cmd, cid);
+    add(&cmd, "}");
+    JValue *runs = ws1(cmd.s);
+    int n = 0;
+    for (JValue *r = runs ? runs->child : NULL; r; r = r->next) n++;
+    add(&t, "Last runs (%d, newest last; run gives the steps):\n", n);
+    int skip = n > 10 ? n - 10 : 0;
+    for (JValue *r = runs ? runs->child : NULL; r; r = r->next) {
+      if (skip-- > 0) continue;
+      JValue *ts = json_get(r, "timestamp");
+      add(&t, "- run %s, %.19s, %s, %s", json_str(r, "run_id", "?"), json_str(ts, "start", "?"), json_str(r, "state", "?"),
+          json_str(r, "script_execution", "?"));
+      if (json_str(r, "error", NULL)) add(&t, ", error: %s", json_str(r, "error", ""));
+      if (json_str(r, "trigger", NULL)) add(&t, ", trigger: %s", json_str(r, "trigger", ""));
+      add(&t, "\n");
+    }
+  }
+  return finish(&t);
+}
+
+/* ---- data.read ---- */
+
+static int32_t data_states(const JValue *input) {
+  int32_t status;
+  if (!load(&status)) return explain(status);
+  const char *entity = json_str(input, "entity", NULL), *query = json_str(input, "query", NULL);
+  Text t = {.max = LONG_MAX_TEXT};
+  if (entity) {
+    const char *eid = find_entity(entity, NULL);
+    if (!eid) return say_problem();
+    JValue *e = state_of(eid);
+    add(&t, "%s: %s (changed %.19s, updated %.19s)\nattributes:\n", eid, json_str(e, "state", "?"),
+        json_str(e, "last_changed", "?"), json_str(e, "last_updated", "?"));
+    render(&t, json_get(e, "attributes"), 2, 5);
+    return finish(&t);
+  }
+  int limit = limit_of(input, 300), count = 0, shown = 0;
+  Text lines = {.max = LONG_MAX_TEXT};
+  for (JValue *e = states->child; e; e = e->next) {
+    const char *eid = json_str(e, "entity_id", "");
+    if (query && !contains(eid, query) && !contains(name_of(e), query)) continue;
+    count++;
+    if (shown >= limit) continue;
+    shown++;
+    const char *s = json_str(e, "state", "?");
+    const char *unit = json_str(json_get(e, "attributes"), "unit_of_measurement", NULL);
+    add(&lines, "- %s: %s%s%s", eid, secret_text(s) ? HIDDEN : s, unit ? " " : "", unit ? unit : "");
+    if (!is(name_of(e), eid)) add(&lines, " (%s)", name_of(e));
+    add(&lines, "\n");
+  }
+  add(&t, "%d %s%s", count, count == 1 ? "entity" : "entities", query ? " fit" : "");
+  if (shown < count) add(&t, ", the first %d (limit)", shown);
+  add(&t, ":\n");
+  put(&t, lines.s ? lines.s : "", lines.len);
+  t.cut |= lines.cut;
+  return finish(&t);
+}
+
+static int32_t data_history(const JValue *input) {
+  int32_t status;
+  if (!load(&status)) return explain(status);
+  const char *eid = find_entity(json_str(input, "entity", NULL), NULL);
+  if (!eid) return say_problem();
+  if (!safe_entity(eid)) return say("This entity has no history.");
+  char from[48], to[48];
+  if (!period_of(input, from, to)) return say_problem();
+  Text path = {.max = 1000};
+  add(&path, "/api/history/period/");
+  qenc(&path, from);
+  add(&path, "?filter_entity_id=%s&end_time=", eid);
+  qenc(&path, to);
+  add(&path, "&minimal_response&no_attributes");
+  JValue *log = rest("GET", path.s, NULL, &status, NULL);
+  if (status != 200 || !log) return explain(status);
+  int limit = limit_of(input, 300), n = 0;
+  JValue *rows = log->child;
+  for (JValue *p = rows ? rows->child : NULL; p; p = p->next) n++;
+  Text t = {.max = LONG_MAX_TEXT};
+  add(&t, "%s from %s to %s: %d changes", eid, from, to, n);
+  int skip = n > limit ? n - limit : 0;
+  if (skip) add(&t, ", the last %d (limit)", limit);
+  add(&t, ":\n");
+  for (JValue *p = rows ? rows->child : NULL; p; p = p->next) {
+    if (skip-- > 0) continue;
+    add(&t, "- %.19s %s\n", json_str(p, "last_changed", json_str(p, "last_updated", "?")), json_str(p, "state", "?"));
+  }
+  return finish(&t);
+}
+
+static void ms_iso(Text *t, const JValue *v) {
+  if (v && v->type == J_NUMBER) {
+    char when[32];
+    iso(when, (time_t)(v->number / 1000));
+    add(t, "%s", when);
+  } else if (v && v->type == J_STRING) add(t, "%.19s", v->string);
+  else add(t, "?");
+}
+
+static int32_t data_statistics(const JValue *input) {
+  const char *stat = json_str(input, "statistic", NULL), *query = json_str(input, "query", NULL);
+  if (!stat) {
+    JValue *r = ws1("{\"type\":\"recorder/list_statistic_ids\"}");
+    if (!r) return say_problem();
+    int limit = limit_of(input, 300), count = 0, shown = 0;
+    Text t = {.max = LONG_MAX_TEXT}, lines = {.max = LONG_MAX_TEXT};
+    for (JValue *s = r->child; s; s = s->next) {
+      const char *id = json_str(s, "statistic_id", "");
+      if (query && !contains(id, query) && !contains(json_str(s, "name", ""), query)) continue;
+      count++;
+      if (shown >= limit) continue;
+      shown++;
+      add(&lines, "- %s", id);
+      if (json_str(s, "name", NULL)) add(&lines, " \"%s\"", json_str(s, "name", ""));
+      const char *unit = json_str(s, "statistics_unit_of_measurement", json_str(s, "display_unit_of_measurement", NULL));
+      if (unit) add(&lines, ", %s", unit);
+      add(&lines, ", %s%s%s\n", json_str(s, "source", "?"), json_true(s, "has_mean") || json_str(s, "mean_type", NULL) ? ", mean" : "",
+          json_true(s, "has_sum") ? ", sum" : "");
+    }
+    add(&t, "%d long-term statistics%s", count, query ? " fit" : "");
+    if (shown < count) add(&t, ", the first %d (limit)", shown);
+    add(&t, ":\n");
+    put(&t, lines.s ? lines.s : "", lines.len);
+    t.cut |= lines.cut;
+    return finish(&t);
+  }
+  char from[48], to[48];
+  if (!period_of(input, from, to)) return say_problem();
+  const char *span = json_str(input, "span", "day");
+  const char *period = json_str(input, "period", is(span, "hour") ? "5minute" : is(span, "day") ? "hour"
+                                                  : is(span, "year") ? "month" : "day");
+  Text cmd = {.max = 4000};
+  add(&cmd, "{\"type\":\"recorder/statistics_during_period\",\"start_time\":");
+  jstr(&cmd, from);
+  add(&cmd, ",\"end_time\":");
+  jstr(&cmd, to);
+  add(&cmd, ",\"period\":");
+  jstr(&cmd, period);
+  add(&cmd, ",\"types\":[\"mean\",\"min\",\"max\",\"sum\",\"change\",\"state\"],\"statistic_ids\":[");
+  /* Several statistics, separated by commas. */
+  char ids[600];
+  snprintf(ids, sizeof ids, "%s", stat);
+  int first = 1;
+  for (char *s = strtok(ids, ", "); s; s = strtok(NULL, ", ")) {
+    add(&cmd, first ? "" : ",");
+    jstr(&cmd, s);
+    first = 0;
+  }
+  add(&cmd, "]}");
+  JValue *r = ws1(cmd.s);
+  if (!r) return say_problem();
+  Text t = {.max = LONG_MAX_TEXT};
+  int limit = limit_of(input, 400);
+  add(&t, "Statistics per %s from %s to %s:\n", period, from, to);
+  if (!r->child) add(&t, "(no values; config.read does not list statistics, data.read statistics without statistic does)\n");
+  for (JValue *s = r->child; s; s = s->next) {
+    int n = 0;
+    for (JValue *p = s->child; p; p = p->next) n++;
+    add(&t, "%s (%d rows%s):\n", s->key, n, n > limit ? ", the last ones (limit)" : "");
+    int skip = n > limit ? n - limit : 0;
+    for (JValue *p = s->child; p; p = p->next) {
+      if (skip-- > 0) continue;
+      add(&t, "- ");
+      ms_iso(&t, json_get(p, "start"));
+      static const char *const keys[] = {"mean", "min", "max", "state", "sum", "change"};
+      for (size_t k = 0; k < 6; k++) {
+        JValue *v = json_get(p, keys[k]);
+        if (v && v->type == J_NUMBER) add(&t, " %s %.4g", keys[k], v->number);
+      }
+      add(&t, "\n");
+    }
+  }
+  return finish(&t);
+}
+
+static int32_t data_logbook(const JValue *input) {
+  int32_t status;
+  char from[48], to[48];
+  if (!period_of(input, from, to)) return say_problem();
+  Text path = {.max = 1000};
+  add(&path, "/api/logbook/");
+  qenc(&path, from);
+  add(&path, "?end_time=");
+  qenc(&path, to);
+  const char *entity = json_str(input, "entity", NULL);
+  if (entity) {
+    if (!load(&status)) return explain(status);
+    const char *eid = find_entity(entity, NULL);
+    if (!eid) return say_problem();
+    add(&path, "&entity=%s", eid);
+  }
+  JValue *log = rest("GET", path.s, NULL, &status, NULL);
+  if (status != 200 || !log) return explain(status);
+  const char *query = json_str(input, "query", NULL);
+  int limit = limit_of(input, 200), n = 0;
+  for (JValue *p = log->child; p; p = p->next)
+    if (!query || contains(json_str(p, "name", ""), query) || contains(json_str(p, "message", ""), query) ||
+        contains(json_str(p, "entity_id", ""), query))
+      n++;
+  Text t = {.max = LONG_MAX_TEXT};
+  add(&t, "Logbook from %s to %s: %d entries", from, to, n);
+  int skip = n > limit ? n - limit : 0;
+  if (skip) add(&t, ", the last %d (limit)", limit);
+  add(&t, ":\n");
+  for (JValue *p = log->child; p; p = p->next) {
+    if (query && !contains(json_str(p, "name", ""), query) && !contains(json_str(p, "message", ""), query) &&
+        !contains(json_str(p, "entity_id", ""), query))
+      continue;
+    if (skip-- > 0) continue;
+    add(&t, "- %.19s %s", json_str(p, "when", "?"), json_str(p, "name", json_str(p, "entity_id", "?")));
+    if (json_str(p, "message", NULL)) add(&t, " %s", json_str(p, "message", ""));
+    else if (json_str(p, "state", NULL)) add(&t, " → %s", json_str(p, "state", ""));
+    if (json_str(p, "context_event_type", NULL) || json_str(p, "context_name", NULL))
+      add(&t, " (by %s)", json_str(p, "context_name", json_str(p, "context_event_type", "")));
+    add(&t, "\n");
+  }
+  return finish(&t);
+}
+
+static int32_t data_template(const JValue *input) {
+  const char *tpl = json_str(input, "template", NULL);
+  if (!tpl || !*tpl) return say("Give the template, for example {{ states('sun.sun') }}.");
+  Text body = {.max = 20000};
+  add(&body, "{\"template\":");
+  jstr(&body, tpl);
+  add(&body, "}");
+  int32_t status;
+  char *raw;
+  JValue *r = rest("POST", "/api/template", body.s, &status, &raw);
+  if (status != 200) {
+    rest_problem(status, r, raw);
+    return say_problem();
+  }
+  Text t = {.max = LONG_MAX_TEXT};
+  add(&t, "%s", secret_text(raw) ? HIDDEN : (raw ? raw : ""));
+  return finish(&t);
+}
+
+static int32_t data_actions(const JValue *input) {
+  const char *query = json_str(input, "query", NULL);
+  int32_t status;
+  JValue *r = rest("GET", "/api/services", NULL, &status, NULL);
+  if (status != 200 || !r) return explain(status);
+  Text t = {.max = LONG_MAX_TEXT};
+  const char *dot = query ? strchr(query, '.') : NULL;
+  if (dot) {
+    for (JValue *d = r->child; d; d = d->next) {
+      const char *domain = json_str(d, "domain", "");
+      if (strlen(domain) != (size_t)(dot - query) || strncmp(domain, query, dot - query)) continue;
+      JValue *s = json_get(json_get(d, "services"), dot + 1);
+      if (!s) break;
+      add(&t, "%s: %s\n%s\n", query, json_str(s, "name", ""), json_str(s, "description", ""));
+      if (json_get(s, "target")) {
+        add(&t, "target:\n");
+        render(&t, json_get(s, "target"), 2, 4);
+      }
+      if (json_get(s, "response")) {
+        add(&t, "response:\n");
+        render(&t, json_get(s, "response"), 2, 2);
+      }
+      add(&t, "fields:\n");
+      render(&t, json_get(s, "fields"), 2, 5);
+      return finish(&t);
+    }
+    return say("No such action. data.read actions with part of the name lists them.");
+  }
+  int limit = limit_of(input, 400), count = 0, shown = 0;
+  Text lines = {.max = LONG_MAX_TEXT};
+  for (JValue *d = r->child; d; d = d->next) {
+    const char *domain = json_str(d, "domain", "");
+    for (JValue *s = json_get(d, "services") ? json_get(d, "services")->child : NULL; s; s = s->next) {
+      if (query && !contains(domain, query) && !contains(s->key, query) && !contains(json_str(s, "name", ""), query)) continue;
+      count++;
+      if (shown >= limit) continue;
+      shown++;
+      add(&lines, "- %s.%s", domain, s->key);
+      if (json_str(s, "name", NULL) && *json_str(s, "name", "")) add(&lines, ": %s", json_str(s, "name", ""));
+      add(&lines, "\n");
+    }
+  }
+  add(&t, "%d actions%s", count, query ? " fit" : "");
+  if (shown < count) add(&t, ", the first %d (limit)", shown);
+  add(&t, ":\n");
+  put(&t, lines.s ? lines.s : "", lines.len);
+  t.cut |= lines.cut;
+  add(&t, "With query domain.action: its fields.\n");
+  return finish(&t);
+}
+
+static int32_t data_read(const JValue *input) {
+  const char *what = json_str(input, "what", "");
+  if (is(what, "states")) return data_states(input);
+  if (is(what, "history")) return data_history(input);
+  if (is(what, "statistics")) return data_statistics(input);
+  if (is(what, "logbook")) return data_logbook(input);
+  if (is(what, "template")) return data_template(input);
+  if (is(what, "actions")) return data_actions(input);
+  return say("what must be one of states, history, statistics, logbook, template, actions.");
+}
+
+/* ---- api.read and api.change ---- */
+
+/* A WebSocket command that only reads, judged by its last part (config/entity_registry/list → list). */
+static int ws_reads(const char *type) {
+  if (!strncmp(type, "auth/", 5) && !is(type, "auth/current_user")) return 0;
+  if (contains(type, "subscribe")) return 0;
+  const char *last = strrchr(type, '/');
+  last = last ? last + 1 : type;
+  static const char *const starts[] = {"get", "list", "info", "search", "related", "config", "validate",
+                                       "statistics_during_period", "statistic_during_period", "history_during_period",
+                                       "find", "current_user", "ping"};
+  for (size_t i = 0; i < sizeof starts / sizeof *starts; i++)
+    if (!strncmp(last, starts[i], strlen(starts[i]))) return 1;
+  return 0;
+}
+
+/* The command of type with fields; NULL with problem set. */
+static char *ws_command(const JValue *input) {
+  const char *type = json_str(input, "type", "");
+  if (!*type || strlen(type) > 120) {
+    snprintf(problem, sizeof problem, "Give the type of the command, for example config/entity_registry/list.");
+    return NULL;
+  }
+  Text cmd = {.max = 200000};
+  add(&cmd, "{\"type\":");
+  jstr(&cmd, type);
+  const JValue *fields = json_get(input, "fields");
+  for (const JValue *f = fields && fields->type == J_OBJECT ? fields->child : NULL; f; f = f->next) {
+    if (is(f->key, "id") || is(f->key, "type")) continue;
+    add(&cmd, ",");
+    jstr(&cmd, f->key);
+    add(&cmd, ":");
+    jraw(&cmd, f);
+  }
+  add(&cmd, "}");
+  if (cmd.cut) {
+    snprintf(problem, sizeof problem, "The command is too large.");
+    return NULL;
+  }
+  return cmd.s;
+}
+
+/* A REST path below /api/; NULL with problem set. */
+static const char *api_path(const JValue *input) {
+  const char *path = json_str(input, "path", "");
+  if (strncmp(path, "/api/", 5) || strstr(path, "..") || strchr(path, ' ') || strlen(path) > 400) {
+    snprintf(problem, sizeof problem, "path must start with /api/, for example /api/config.");
+    return NULL;
+  }
+  return path;
+}
+
+static int32_t api_read(const JValue *input) {
+  Text t = {.max = LONG_MAX_TEXT};
+  if (json_str(input, "type", NULL)) {
+    const char *type = json_str(input, "type", "");
+    if (!ws_reads(type))
+      return say("This command may change something; api.read sends only commands that read (get…, list…, info, "
+                 "search, config …). Use api.change.");
+    char *cmd = ws_command(input);
+    if (!cmd) return say_problem();
+    JValue *r = ws1(cmd);
+    if (!r) return say_problem();
+    add(&t, "%s:\n", type);
+    if (json_true(input, "json")) jout(&t, r, NULL);
+    else render(&t, r, 0, 8);
+    return finish(&t);
+  }
+  const char *path = api_path(input);
+  if (!path) return say_problem();
+  if (strstr(path, "/api/camera_proxy") || strstr(path, "/api/image_proxy"))
+    return say("Pictures of cameras are not read here.");
+  int32_t status;
+  char *raw;
+  JValue *r = rest("GET", path, NULL, &status, &raw);
+  if (status != 200) {
+    rest_problem(status, r, raw);
+    return say_problem();
+  }
+  add(&t, "GET %s:\n", path);
+  if (!r) add(&t, "%.50000s\n", secret_text(raw) ? HIDDEN : (raw ? raw : ""));
+  else if (json_true(input, "json")) jout(&t, r, NULL);
+  else render(&t, r, 0, 8);
+  return finish(&t);
+}
+
+static int32_t api_change(const JValue *input) {
+  Text t = {.max = LONG_MAX_TEXT};
+  if (json_str(input, "type", NULL)) {
+    char *cmd = ws_command(input);
+    if (!cmd) return say_problem();
+    if (preview_mode) {
+      JValue *c = json_parse(cmd, strlen(cmd));
+      add(&t, "Would send the command %s to Home Assistant:\n", json_str(input, "type", ""));
+      jout(&t, c, NULL);
+      add(&t, "\n");
+      return finish(&t);
+    }
+    JValue *r = ws1(cmd);
+    if (!r) return say_problem();
+    add(&t, "Done: %s.\n", json_str(input, "type", ""));
+    if (!empty_value(r)) render(&t, r, 0, 6);
+    return finish(&t);
+  }
+  const char *method = json_str(input, "method", "POST");
+  if (!is(method, "POST") && !is(method, "DELETE")) return say("method must be POST or DELETE.");
+  const char *path = api_path(input);
+  if (!path) return say_problem();
+  const JValue *body = json_get(input, "body");
+  Text b = {.max = 100000};
+  if (body) jraw(&b, body);
+  if (b.cut) return say("The body is too large.");
+  if (holds_hidden(body)) return say("The body holds (hidden): send the real value or leave that field out.");
+  int32_t status;
+  char *raw;
+  if (preview_mode) {
+    add(&t, "Would send %s %s to Home Assistant", method, path);
+    if (body) {
+      add(&t, " with:\n");
+      jout(&t, body, NULL);
+      add(&t, "\n");
+    } else add(&t, ".\n");
+    if (strstr(path, "/api/config/")) {
+      JValue *now = rest("GET", path, NULL, &status, NULL);
+      if (status == 200 && now) {
+        add(&t, "Now:\n");
+        jout(&t, now, NULL);
+        add(&t, "\n");
+      }
+    }
+    return finish(&t);
+  }
+  JValue *r = rest(method, path, b.len ? b.s : NULL, &status, &raw);
+  if (status < 200 || status >= 300) {
+    rest_problem(status, r, raw);
+    return say_problem();
+  }
+  add(&t, "Done: %s %s.\n", method, path);
+  if (r && !empty_value(r)) render(&t, r, 0, 6);
+  return finish(&t);
+}
+
+/* ---- home.change ---- */
+
+/* The entities a target names, with their state now, for the preview. */
+static void target_states(Text *t, const JValue *target, const JValue *data) {
+  const JValue *ids = json_get(target, "entity_id");
+  if (!ids) ids = json_get(data, "entity_id");
+  if (!ids) return;
+  const JValue *one = ids->type == J_ARRAY ? ids->child : ids;
+  for (; one; one = ids->type == J_ARRAY ? one->next : NULL) {
+    if (one->type != J_STRING) continue;
+    JValue *e = state_of(one->string);
+    if (!e) {
+      add(t, "  %s: unknown entity\n", one->string);
+      continue;
+    }
+    add(t, "  %s (%s): now %s", one->string, name_of(e), json_str(e, "state", "?"));
+    Value v[MAX_VALUES];
+    int n = values_of(e, v);
+    for (int i = 0; i < n; i++)
+      if (v[i].attr) {
+        add(t, ", %s ", v[i].name);
+        value_text(t, e, &v[i]);
+      }
+    add(t, "\n");
+  }
+}
+
+static int32_t change_call(const JValue *input) {
+  const char *name = json_str(input, "call", "");
+  const char *dot = strchr(name, '.');
+  if (!dot || dot == name || !dot[1] || !safe_entity(name))
+    return say("call names the action as domain.action, for example light.turn_on (data.read actions lists them).");
+  const JValue *target = json_get(input, "target"), *data = json_get(input, "data");
+  if (holds_hidden(data)) return say("data holds (hidden): send the real value or leave that field out.");
+  int32_t status;
+  if (!load(&status)) return explain(status);
+  Text t = {.max = LONG_MAX_TEXT};
+  if (preview_mode) {
+    add(&t, "Would call %s", name);
+    if (target) {
+      add(&t, " on ");
+      jout(&t, target, NULL);
+    }
+    if (data) {
+      add(&t, " with ");
+      jout(&t, data, NULL);
+    }
+    add(&t, ".\n");
+    target_states(&t, target, data);
+    return finish(&t);
+  }
+  Text body = {.max = 100000};
+  add(&body, "{");
+  int first = 1;
+  for (const JValue *f = data && data->type == J_OBJECT ? data->child : NULL; f; f = f->next) {
+    add(&body, first ? "" : ",");
+    jstr(&body, f->key);
+    add(&body, ":");
+    jraw(&body, f);
+    first = 0;
+  }
+  for (const JValue *f = target && target->type == J_OBJECT ? target->child : NULL; f; f = f->next) {
+    add(&body, first ? "" : ",");
+    jstr(&body, f->key);
+    add(&body, ":");
+    jraw(&body, f);
+    first = 0;
+  }
+  add(&body, "}");
+  Text path = {.max = 400};
+  add(&path, "/api/services/%.*s/%s%s", (int)(dot - name), name, dot + 1, json_true(input, "response") ? "?return_response" : "");
+  char *raw;
+  JValue *r = rest("POST", path.s, body.s, &status, &raw);
+  if (status != 200) {
+    rest_problem(status, r, raw);
+    return say_problem();
+  }
+  add(&t, "Called %s.\n", name);
+  JValue *changed = json_true(input, "response") ? json_get(r, "changed_states") : r;
+  if (json_true(input, "response") && json_get(r, "service_response")) {
+    add(&t, "Response:\n");
+    render(&t, json_get(r, "service_response"), 2, 8);
+  }
+  int n = 0;
+  for (JValue *e = changed ? changed->child : NULL; e; e = e->next) n++;
+  if (n) add(&t, "Changed now:\n");
+  for (JValue *e = changed ? changed->child : NULL; e; e = e->next)
+    add(&t, "  %s: %s\n", json_str(e, "entity_id", "?"), json_str(e, "state", "?"));
+  return finish(&t);
+}
+
+static void before_after(Text *t, const char *what, const char *before, const char *after) {
+  add(t, "  %s: %s → %s\n", what, before && *before ? before : "-", after && *after ? after : "-");
+}
+
+/* Label ids of the input "labels" (names or ids) as a JSON list; NULL with problem set. */
+static char *labels_json(const JValue *labels, Text *names) {
+  Text j = {.max = 4000};
+  add(&j, "[");
+  for (const JValue *l = labels ? labels->child : NULL; l; l = l->next) {
+    if (l->type != J_STRING) continue;
+    const char *id = reg_find(label_reg, "label_id", l->string, "label");
+    if (!id) return NULL;
+    add(&j, "%s", l == labels->child ? "" : ",");
+    jstr(&j, id);
+    add(names, "%s%s", names->len ? ", " : "", label_name_of(id));
+  }
+  add(&j, "]");
+  return j.s;
+}
+
+static int32_t change_entity(const JValue *input) {
+  int32_t status;
+  if (!load(&status)) return explain(status);
+  const char *eid = find_entity(json_str(input, "entity", NULL), NULL);
+  if (!eid) return say_problem();
+  Text get = {.max = 600};
+  add(&get, "{\"type\":\"config/entity_registry/get\",\"entity_id\":");
+  jstr(&get, eid);
+  add(&get, "}");
+  const char *cmds[] = {get.s, "{\"type\":\"config/area_registry/list\"}", "{\"type\":\"config/label_registry/list\"}"};
+  if (!ws_run(cmds, 3)) return say_problem();
+  if (!ws_ok(0)) return say("This entity is not in the registry (it has no unique id), so it cannot be renamed or moved.");
+  JValue *e = ws_res(0);
+  area_reg = ws_res(1);
+  label_reg = ws_res(2);
+  Text upd = {.max = 8000}, t = {.max = LONG_MAX_TEXT};
+  add(&upd, "{\"type\":\"config/entity_registry/update\",\"entity_id\":");
+  jstr(&upd, eid);
+  add(&t, "%s %s (%s):\n", preview_mode ? "Would change" : "Changed", eid, name_of(state_of(eid)));
+  int changes = 0;
+  JValue *name = json_get(input, "name");
+  if (name && name->type == J_STRING) {
+    add(&upd, ",\"name\":");
+    if (*name->string) jstr(&upd, name->string);
+    else add(&upd, "null");
+    before_after(&t, "name", json_str(e, "name", json_str(e, "original_name", NULL)),
+                 *name->string ? name->string : json_str(e, "original_name", "(the integration's name)"));
+    changes++;
+  }
+  JValue *area = json_get(input, "area");
+  if (area && area->type == J_STRING) {
+    const char *id = *area->string ? reg_find(area_reg, "area_id", area->string, "area") : NULL;
+    if (*area->string && !id) return say_problem();
+    add(&upd, ",\"area_id\":");
+    if (id) jstr(&upd, id);
+    else add(&upd, "null");
+    before_after(&t, "area", area_name_of(json_str(e, "area_id", NULL)), id ? area_name_of(id) : "(the device's area)");
+    changes++;
+  }
+  JValue *labels = json_get(input, "labels");
+  if (labels && labels->type == J_ARRAY) {
+    Text names = {.max = 2000}, old = {.max = 2000};
+    char *j = labels_json(labels, &names);
+    if (!j) return say_problem();
+    add(&upd, ",\"labels\":%s", j);
+    labels_text(&old, json_get(e, "labels"));
+    before_after(&t, "labels", old.s, names.s);
+    changes++;
+  }
+  JValue *icon = json_get(input, "icon");
+  if (icon && icon->type == J_STRING) {
+    add(&upd, ",\"icon\":");
+    if (*icon->string) jstr(&upd, icon->string);
+    else add(&upd, "null");
+    before_after(&t, "icon", json_str(e, "icon", NULL), icon->string);
+    changes++;
+  }
+  JValue *dis = json_get(input, "disabled");
+  if (dis && (dis->type == J_TRUE || dis->type == J_FALSE)) {
+    add(&upd, ",\"disabled_by\":%s", dis->type == J_TRUE ? "\"user\"" : "null");
+    before_after(&t, "disabled", json_str(e, "disabled_by", NULL) ? "yes" : "no", dis->type == J_TRUE ? "yes" : "no");
+    changes++;
+  }
+  JValue *hid = json_get(input, "hidden");
+  if (hid && (hid->type == J_TRUE || hid->type == J_FALSE)) {
+    add(&upd, ",\"hidden_by\":%s", hid->type == J_TRUE ? "\"user\"" : "null");
+    before_after(&t, "hidden", json_str(e, "hidden_by", NULL) ? "yes" : "no", hid->type == J_TRUE ? "yes" : "no");
+    changes++;
+  }
+  const char *new_id = json_str(input, "new_entity_id", NULL);
+  if (new_id) {
+    if (!safe_entity(new_id) || !strchr(new_id, '.') || strncmp(new_id, eid, (size_t)(strchr(eid, '.') - eid + 1)))
+      return say("new_entity_id must keep the domain, for example light.kitchen_ceiling.");
+    add(&upd, ",\"new_entity_id\":");
+    jstr(&upd, new_id);
+    before_after(&t, "entity id", eid, new_id);
+    if (preview_mode) add(&t, "  Automations, scripts and dashboards that use %s must be changed too.\n", eid);
+    changes++;
+  }
+  JValue *aliases = json_get(input, "aliases");
+  if (aliases && aliases->type == J_ARRAY) {
+    add(&upd, ",\"aliases\":");
+    jraw(&upd, aliases);
+    Text old = {.max = 2000}, now = {.max = 2000};
+    jout(&old, json_get(e, "aliases"), NULL);
+    jout(&now, aliases, NULL);
+    before_after(&t, "aliases", old.s, now.s);
+    changes++;
+  }
+  add(&upd, "}");
+  if (!changes) return say("Name what changes: name, area, labels, icon, disabled, hidden, new_entity_id or aliases.");
+  if (preview_mode) return finish(&t);
+  if (!ws1(upd.s)) return say_problem();
+  return finish(&t);
+}
+
+static int32_t change_device(const JValue *input) {
+  const char *wanted = json_str(input, "device", NULL);
+  if (!wanted) return say("Name the device (its id or name; config.read devices lists them).");
+  const char *cmds[] = {"{\"type\":\"config/device_registry/list\"}", "{\"type\":\"config/area_registry/list\"}",
+                        "{\"type\":\"config/label_registry/list\"}"};
+  if (!ws_run(cmds, 3)) return say_problem();
+  area_reg = ws_res(1);
+  label_reg = ws_res(2);
+  JValue *dev = NULL;
+  int n = 0;
+  for (JValue *d = ws_res(0) ? ws_res(0)->child : NULL; d && !dev; d = d->next)
+    if (is(json_str(d, "id", NULL), wanted)) dev = d;
+  for (JValue *d = ws_res(0) ? ws_res(0)->child : NULL; d && !dev; d = d->next) {
+    const char *name = json_str(d, "name_by_user", json_str(d, "name", ""));
+    if (strlen(name) == strlen(wanted) && contains(name, wanted)) dev = d;
+  }
+  if (!dev) {
+    JValue *last = NULL;
+    for (JValue *d = ws_res(0) ? ws_res(0)->child : NULL; d; d = d->next)
+      if (contains(json_str(d, "name_by_user", json_str(d, "name", "")), wanted)) {
+        last = d;
+        n++;
+      }
+    if (n == 1) dev = last;
+    else if (n) return say("Several devices fit; name one exactly or by its id (config.read devices).");
+    else return say("No device fits; config.read devices lists them.");
+  }
+  const char *id = json_str(dev, "id", "");
+  const char *now_name = json_str(dev, "name_by_user", json_str(dev, "name", "?"));
+  Text upd = {.max = 8000}, t = {.max = LONG_MAX_TEXT};
+  add(&upd, "{\"type\":\"config/device_registry/update\",\"device_id\":");
+  jstr(&upd, id);
+  add(&t, "%s the device %s [%s]:\n", preview_mode ? "Would change" : "Changed", now_name, id);
+  int changes = 0;
+  JValue *name = json_get(input, "name");
+  if (name && name->type == J_STRING) {
+    add(&upd, ",\"name_by_user\":");
+    if (*name->string) jstr(&upd, name->string);
+    else add(&upd, "null");
+    before_after(&t, "name", now_name, *name->string ? name->string : json_str(dev, "name", "(the integration's name)"));
+    changes++;
+  }
+  JValue *area = json_get(input, "area");
+  if (area && area->type == J_STRING) {
+    const char *aid = *area->string ? reg_find(area_reg, "area_id", area->string, "area") : NULL;
+    if (*area->string && !aid) return say_problem();
+    add(&upd, ",\"area_id\":");
+    if (aid) jstr(&upd, aid);
+    else add(&upd, "null");
+    before_after(&t, "area", area_name_of(json_str(dev, "area_id", NULL)), aid ? area_name_of(aid) : NULL);
+    if (preview_mode) add(&t, "  Its entities without an area of their own move with it.\n");
+    changes++;
+  }
+  JValue *labels = json_get(input, "labels");
+  if (labels && labels->type == J_ARRAY) {
+    Text names = {.max = 2000}, old = {.max = 2000};
+    char *j = labels_json(labels, &names);
+    if (!j) return say_problem();
+    add(&upd, ",\"labels\":%s", j);
+    labels_text(&old, json_get(dev, "labels"));
+    before_after(&t, "labels", old.s, names.s);
+    changes++;
+  }
+  JValue *dis = json_get(input, "disabled");
+  if (dis && (dis->type == J_TRUE || dis->type == J_FALSE)) {
+    add(&upd, ",\"disabled_by\":%s", dis->type == J_TRUE ? "\"user\"" : "null");
+    before_after(&t, "disabled", json_str(dev, "disabled_by", NULL) ? "yes" : "no", dis->type == J_TRUE ? "yes" : "no");
+    changes++;
+  }
+  add(&upd, "}");
+  if (!changes) return say("Name what changes: name, area, labels or disabled.");
+  if (preview_mode) return finish(&t);
+  if (!ws1(upd.s)) return say_problem();
+  return finish(&t);
+}
+
+static int32_t change_create(const JValue *input, const char *what) {
+  const char *name = json_str(input, "name", NULL);
+  if (!name || !*name) return say("Give the name.");
+  Text cmd = {.max = 2000}, t = {.max = 2000};
+  add(&cmd, "{\"type\":\"config/%s_registry/create\",\"name\":", what);
+  jstr(&cmd, name);
+  if (is(what, "area") && json_str(input, "floor", NULL)) {
+    const char *cmds[] = {"{\"type\":\"config/floor_registry/list\"}"};
+    if (!ws_run(cmds, 1)) return say_problem();
+    const char *fid = reg_find(ws_res(0), "floor_id", json_str(input, "floor", ""), "floor");
+    if (!fid) return say_problem();
+    add(&cmd, ",\"floor_id\":");
+    jstr(&cmd, fid);
+  }
+  if (json_str(input, "icon", NULL)) {
+    add(&cmd, ",\"icon\":");
+    jstr(&cmd, json_str(input, "icon", ""));
+  }
+  add(&cmd, "}");
+  if (preview_mode) {
+    add(&t, "Would create the %s \"%s\"", what, name);
+    if (json_str(input, "floor", NULL)) add(&t, " on the floor %s", json_str(input, "floor", ""));
+    add(&t, ". Before: there is none of that name.\n");
+    return finish(&t);
+  }
+  JValue *r = ws1(cmd.s);
+  if (!r) return say_problem();
+  add(&t, "Created the %s \"%s\" [%s].\n", what, name, json_str(r, is(what, "area") ? "area_id" : is(what, "floor") ? "floor_id" : "label_id", "?"));
+  return finish(&t);
+}
+
+static int32_t change_energy(const JValue *input) {
+  const JValue *prefs = json_get(input, "prefs");
+  if (!prefs || prefs->type != J_OBJECT || !prefs->child)
+    return say("prefs holds the parts that change: energy_sources, device_consumption or device_consumption_water, each "
+               "as a whole list (config.read energy shows them now).");
+  for (const JValue *p = prefs->child; p; p = p->next)
+    if (!is(p->key, "energy_sources") && !is(p->key, "device_consumption") && !is(p->key, "device_consumption_water"))
+      return say("prefs knows only energy_sources, device_consumption and device_consumption_water.");
+  JValue *now = ws1("{\"type\":\"energy/get_prefs\"}");
+  if (!now) return say_problem();
+  Text t = {.max = LONG_MAX_TEXT};
+  add(&t, "%s the energy settings:\n", preview_mode ? "Would change" : "Changed");
+  for (const JValue *p = prefs->child; p; p = p->next) {
+    add(&t, "%s before:\n", p->key);
+    jout(&t, json_get(now, p->key), NULL);
+    add(&t, "\n%s after:\n", p->key);
+    jout(&t, p, NULL);
+    add(&t, "\n");
+  }
+  if (preview_mode) return finish(&t);
+  Text cmd = {.max = 200000};
+  add(&cmd, "{\"type\":\"energy/save_prefs\"");
+  for (const JValue *p = prefs->child; p; p = p->next) {
+    add(&cmd, ",");
+    jstr(&cmd, p->key);
+    add(&cmd, ":");
+    jraw(&cmd, p);
+  }
+  add(&cmd, "}");
+  if (!ws1(cmd.s)) return say_problem();
+  return finish(&t);
+}
+
+static int32_t change_reload(const JValue *input) {
+  const char *wanted = json_str(input, "integration", NULL);
+  if (!wanted) return say("Name the integration: its entry id, title or domain (config.read integrations).");
+  JValue *r = ws1("{\"type\":\"config_entries/get\"}");
+  if (!r) return say_problem();
+  JValue *entry = NULL;
+  int n = 0;
+  for (JValue *e = r->child; e && !entry; e = e->next)
+    if (is(json_str(e, "entry_id", NULL), wanted)) entry = e;
+  if (!entry)
+    for (JValue *e = r->child; e; e = e->next) {
+      const char *title = json_str(e, "title", ""), *domain = json_str(e, "domain", "");
+      if ((strlen(title) == strlen(wanted) && contains(title, wanted)) || is(domain, wanted)) {
+        entry = e;
+        n++;
+      }
+    }
+  if (!entry) return say("No integration entry fits; config.read integrations lists them.");
+  if (n > 1) return say("Several entries fit; name one by its entry id (config.read integrations).");
+  const char *id = json_str(entry, "entry_id", "");
+  Text t = {.max = 2000};
+  if (preview_mode) {
+    add(&t, "Would reload the integration %s \"%s\" [%s], now %s. Its entities are unavailable for a moment.\n",
+        json_str(entry, "domain", "?"), json_str(entry, "title", "?"), id, json_str(entry, "state", "?"));
+    return finish(&t);
+  }
+  if (!safe_id(id)) return say("The entry id is not valid.");
+  char path[300];
+  snprintf(path, sizeof path, "/api/config/config_entries/entry/%s/reload", id);
+  int32_t status;
+  char *raw;
+  JValue *a = rest("POST", path, NULL, &status, &raw);
+  if (status != 200) {
+    rest_problem(status, a, raw);
+    return say_problem();
+  }
+  add(&t, "Reloaded %s \"%s\".%s\n", json_str(entry, "domain", "?"), json_str(entry, "title", "?"),
+      json_true(a, "require_restart") ? " Home Assistant needs a restart for it to take effect." : "");
+  return finish(&t);
+}
+
+static int32_t home_change(const JValue *input) {
+  const char *action = json_str(input, "action", "");
+  if (is(action, "call_action")) return change_call(input);
+  if (is(action, "entity_update")) return change_entity(input);
+  if (is(action, "device_update")) return change_device(input);
+  if (is(action, "area_create")) return change_create(input, "area");
+  if (is(action, "floor_create")) return change_create(input, "floor");
+  if (is(action, "label_create")) return change_create(input, "label");
+  if (is(action, "energy_update")) return change_energy(input);
+  if (is(action, "integration_reload")) return change_reload(input);
+  return say("Unknown action.");
+}
+
+/* ---- automations.change ---- */
+
+/* The top-level keys that differ between two configurations. */
+static void changed_keys(Text *t, const JValue *old, const JValue *now) {
+  int n = 0;
+  for (const JValue *c = now ? now->child : NULL; c; c = c->next) {
+    const JValue *o = json_get(old, c->key);
+    Text a = {.max = 100000}, b = {.max = 100000};
+    jraw(&a, o);
+    jraw(&b, c);
+    if (!o || !a.s || !b.s || strcmp(a.s, b.s)) add(t, "%s%s", n++ ? ", " : "", c->key);
+  }
+  for (const JValue *o = old ? old->child : NULL; o; o = o->next)
+    if (!json_get(now, o->key)) add(t, "%s%s (removed)", n++ ? ", " : "", o->key);
+  if (!n) add(t, "nothing");
+}
+
+/* A script id from its alias: lower case letters, digits and _. */
+static void slug(char out[64], const char *alias) {
+  size_t n = 0;
+  for (const unsigned char *p = (const unsigned char *)alias; *p && n < 60; p++) {
+    char c = (char)*p;
+    if (c >= 'A' && c <= 'Z') c += 32;
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out[n++] = c;
+    else if (n && out[n - 1] != '_') out[n++] = '_';
+  }
+  while (n && out[n - 1] == '_') n--;
+  out[n] = 0;
+}
+
+static int32_t automations_change(const JValue *input) {
+  const char *kind = kind_in(input), *action = json_str(input, "action", "");
+  const char *wanted = json_str(input, "id", NULL);
+  int32_t status;
+  if (!load(&status)) return explain(status);
+  JValue *e = wanted ? find_item(kind, wanted) : NULL;
+  const char *eid = e ? json_str(e, "entity_id", "") : NULL;
+  const char *cid = e ? config_id_of(e, kind) : NULL;
+  Text t = {.max = LONG_MAX_TEXT};
+
+  if (is(action, "enable") || is(action, "disable") || is(action, "run")) {
+    if (!e) return wanted ? say_problem() : say("Name it with id (entity id, id or name).");
+    if (!is(kind, "automation") && !is(action, "run")) return say("Only automations are switched on and off.");
+    const char *svc = is(action, "enable") ? "automation/turn_on" : is(action, "disable") ? "automation/turn_off"
+                    : is(kind, "automation") ? "automation/trigger" : is(kind, "script") ? "script/turn_on" : "scene/turn_on";
+    if (preview_mode) {
+      add(&t, "Would %s %s \"%s\"", is(action, "run") ? (is(kind, "scene") ? "activate" : "run") : is(action, "enable") ? "switch on" : "switch off",
+          eid, name_of(e));
+      if (!is(kind, "scene")) add(&t, ", now %s", json_str(e, "state", "?"));
+      add(&t, is(action, "run") && is(kind, "automation") ? ". Its actions run now, its conditions are skipped.\n" : ".\n");
+      return finish(&t);
+    }
+    Text path = {.max = 200}, body = {.max = 400};
+    add(&path, "/api/services/%s", svc);
+    add(&body, "{\"entity_id\":");
+    jstr(&body, eid);
+    add(&body, "}");
+    char *raw;
+    JValue *r = rest("POST", path.s, body.s, &status, &raw);
+    if (status != 200) {
+      rest_problem(status, r, raw);
+      return say_problem();
+    }
+    add(&t, "Done: %s %s.\n", is(action, "run") ? "ran" : is(action, "enable") ? "switched on" : "switched off", eid);
+    return finish(&t);
+  }
+
+  if (!is(action, "save") && !is(action, "delete")) return say("action must be save, delete, enable, disable or run.");
+  if (wanted && !e) {
+    /* A new item may come with its own id. */
+    if (!is(action, "save") || !safe_id(wanted)) return say_problem();
+    cid = wanted;
+  }
+  JValue *old = cid ? item_config(kind, cid, &status) : NULL;
+  if (e && !old) {
+    if (status == 404)
+      return say("This one is defined in YAML outside the editor of Home Assistant, so it cannot be changed here.");
+    return explain(status);
+  }
+  if (is(action, "delete")) {
+    if (!old) return say("Name what to delete with id.");
+    if (preview_mode) {
+      add(&t, "Would delete %s \"%s\" (id %s). Its configuration now:\n", eid ? eid : kind, e ? name_of(e) : cid, cid);
+      jout(&t, old, NULL);
+      add(&t, "\n");
+      return finish(&t);
+    }
+    char path[300];
+    snprintf(path, sizeof path, "/api/config/%s/config/%s", kind, cid);
+    char *raw;
+    JValue *r = rest("DELETE", path, NULL, &status, &raw);
+    if (status != 200) {
+      rest_problem(status, r, raw);
+      return say_problem();
+    }
+    add(&t, "Deleted %s \"%s\" (id %s).\n", eid ? eid : kind, e ? name_of(e) : cid, cid);
+    return finish(&t);
+  }
+
+  JValue *config = json_get(input, "config");
+  if (!config || config->type != J_OBJECT || !config->child)
+    return say("config holds the whole configuration as Home Assistant's editor saves it (automations.read shows one).");
+  if (holds_hidden(config) && !restore_hidden(config, old))
+    return say("config holds (hidden) where the old configuration has no value: send the real value there.");
+  char made[64];
+  if (!cid) {
+    if (is(kind, "script")) {
+      slug(made, json_str(config, "alias", ""));
+      if (!*made) return say("A new script needs an alias or an id.");
+      for (JValue *x = states->child; x; x = x->next)
+        if (domain_is(json_str(x, "entity_id", ""), "script") && is(json_str(x, "entity_id", "") + 7, made))
+          return say("A script with this id exists; give another alias or id, or name it with id to change it.");
+    } else {
+      struct timespec ts;
+      clock_gettime(CLOCK_REALTIME, &ts);
+      snprintf(made, sizeof made, "%lld", (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+    }
+    cid = made;
+  }
+  const char *label = json_str(config, "alias", json_str(config, "name", cid));
+  if (preview_mode) {
+    if (old) {
+      add(&t, "Would change %s \"%s\" (%s, id %s). Changes: ", kind, label, eid ? eid : "-", cid);
+      changed_keys(&t, old, config);
+      add(&t, "\nBefore:\n");
+      jout(&t, old, NULL);
+      add(&t, "\nAfter:\n");
+    } else {
+      add(&t, "Would create the %s \"%s\" (id %s). Before: new.\nAfter:\n", kind, label, cid);
+    }
+    jout(&t, config, NULL);
+    add(&t, "\n");
+    return finish(&t);
+  }
+  Text body = {.max = 200000};
+  jraw(&body, config);
+  if (body.cut) return say("The configuration is too large.");
+  char path[300];
+  snprintf(path, sizeof path, "/api/config/%s/config/%s", kind, cid);
+  char *raw;
+  JValue *r = rest("POST", path, body.s, &status, &raw);
+  if (status != 200) {
+    rest_problem(status, r, raw);
+    return say_problem();
+  }
+  add(&t, "%s the %s \"%s\" (id %s). Home Assistant reloads it at once; automations.read shows it.\n",
+      old ? "Saved" : "Created", kind, label, cid);
+  return finish(&t);
+}
+
 /* ---- ABI ---- */
 
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
@@ -775,5 +2807,13 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "scenes.list")) return domain_list("scene", "scene", "scenes", "scenes");
   if (!strcmp(tool, "history.get")) return history_get(in);
   if (!strcmp(tool, "system.info")) return system_info();
+  preview_mode = json_true(call_json, "preview");
+  if (!strcmp(tool, "config.read")) return config_read(in);
+  if (!strcmp(tool, "automations.read")) return automations_read(in);
+  if (!strcmp(tool, "data.read")) return data_read(in);
+  if (!strcmp(tool, "api.read")) return api_read(in);
+  if (!strcmp(tool, "home.change")) return home_change(in);
+  if (!strcmp(tool, "automations.change")) return automations_change(in);
+  if (!strcmp(tool, "api.change")) return api_change(in);
   return fail("Unknown tool.");
 }

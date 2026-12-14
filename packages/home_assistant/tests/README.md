@@ -1,14 +1,18 @@
 # Tests
 
-`home_assistant.test.ts` reads the manifest and `contents/upstream.yaml` and checks which tools of Home Assistant's
-MCP server count as reading: the names below are the ones the server offers in its two tool sets. A tool that is
-not clearly reading must stay a write, so it asks for confirmation in CustosHome. The pass-through itself (connect,
-token, tool list, calls) is tested in CustosHome (`gateway/src/upstream.test.ts`) against a made-up server.
+`home_assistant.test.ts` reads the manifest: code only, the address and a sealed token, 14 tools.
 
 `standard-tools.test.ts` runs the module from `code/build.sh` in the runner of `@basis-app/packages` against a made-up
 Home Assistant (a small HTTP server with `/api/states`, `/api/template`, `/api/history` and `/api/config`, made-up
 areas and entities) and checks each standard tool's answer, the kinds and values after Matter, that only the template
 is a POST, and that the token never shows in an answer.
+
+`full.test.ts` runs the same module against a made-up Home Assistant that also speaks its WebSocket API by hand
+(the auth step, results by id) and checks the registries, integrations, repairs, logs, energy, add-ons,
+automations with traces, states, history, statistics, logbook, templates and actions; that a preview changes
+nothing and shows before and after; that a confirmed change sends exactly the right command; that a secret the
+assistant saw as (hidden) is put back when an automation is saved; and that tokens, webhook ids and picture tokens
+never show in an answer.
 
 ```sh
 WASI_SDK=… bash packages/home_assistant/code/build.sh   # in packages/home_assistant

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- All of Home Assistant in seven more tools, through its REST and WebSocket API: `config.read` (entity and device registries, areas, floors, labels, integrations, repairs, system log, add-ons, energy, core), `automations.read` (automations, scripts, scenes with configuration, runs and traces), `data.read` (states, history, long-term statistics, logbook, templates, actions), `api.read` (any reading command or GET).
+- Changes with a preview of before and after and your confirmation: `home.change` (call an action, rename entities and devices and move them to areas, labels, create areas, floors and labels, energy settings, reload an integration), `automations.change` (create, change, delete, switch and run automations, scripts and scenes), `api.change` (any other command).
+- Secrets show as (hidden), also inside automations and traces; sent back unchanged, they keep their old value.
+- The pass-through of Home Assistant's own MCP server is gone: the tools above cover it with far fewer permissions to grant.
+- Needs a current CustosHome whose package runner sends WebSocket messages after the sign-in.
+
 ## 0.3.1
 
 - The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.
