@@ -1,6 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
+import { createServer as createTlsServer } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import {
@@ -437,8 +441,15 @@ function soapArgs(body: string, action: string): Map<string, string> {
   return args;
 }
 
+/** The made-up box over HTTPS, as on port 49443: a self-signed certificate for fritz.box, made for this run. */
+let tlsServer: Server;
+let secureBox: string;
+let fingerprint: string;
+let pinnedTools: Map<string, PackageToolHandle>;
+let untrustedTools: Map<string, PackageToolHandle>;
+
 beforeAll(async () => {
-  server = createServer((req, res) => {
+  const handle = (req: IncomingMessage, res: ServerResponse) => {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
@@ -491,9 +502,47 @@ beforeAll(async () => {
         .join("");
       xml(200, envelope(`<u:${action}Response xmlns:u="${stype}">${out}</u:${action}Response>`));
     });
-  });
+  };
+  server = createServer(handle);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   box = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  const certs = mkdtempSync(join(tmpdir(), "fritzbox-test-"));
+  try {
+    execFileSync(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-days",
+        "1",
+        "-subj",
+        "/CN=fritz.box",
+        "-addext",
+        "subjectAltName=DNS:fritz.box,DNS:www.fritz.box",
+        "-keyout",
+        join(certs, "key.pem"),
+        "-out",
+        join(certs, "cert.pem"),
+      ],
+      { stdio: "ignore" },
+    );
+    const cert = readFileSync(join(certs, "cert.pem"));
+    tlsServer = createTlsServer({ key: readFileSync(join(certs, "key.pem")), cert }, handle);
+    fingerprint = execFileSync("openssl", ["x509", "-noout", "-fingerprint", "-sha256"], {
+      input: cert,
+    })
+      .toString()
+      .split("=")[1]!
+      .trim();
+  } finally {
+    rmSync(certs, { recursive: true, force: true });
+  }
+  await new Promise<void>((done) => tlsServer.listen(0, "127.0.0.1", done));
+  secureBox = `https://127.0.0.1:${(tlsServer.address() as AddressInfo).port}`;
 
   const manifest = parseManifestText(readFileSync(`${dir}/manifest.yaml`, "utf8")).value;
   const { code, problems } = readCode((manifest as { code: unknown }).code, app);
@@ -505,25 +554,42 @@ beforeAll(async () => {
   } catch {
     throw new Error("Build the module first: WASI_SDK=… bash code/build.sh in packages/fritzbox");
   }
-  const runner = new PackageRunner({
-    app,
-    accounts: {
-      ensure: async (p) => ({ id: `svc-${p.id}` }),
-      remove: async () => {},
-      paused: async () => false,
-      call: async () => ({ status: 403, body: new Uint8Array() }),
-    },
-    store: memoryStore(),
-    logger: memoryLogger(),
-    limits: { seconds: 10 },
-  });
-  runner.useSettings(async () => ({ address: box, user: userSetting, password }));
-  await runner.load([
-    { id: "fritzbox", name: "FRITZ!Box", version: "0.1.0", module, code: code!, confirmed: [box] },
-  ]);
-  tools = new Map(runner.tools().map((t) => [t.name, t]));
+  const runnerFor = async (address: string, pinned?: Record<string, string>) => {
+    const runner = new PackageRunner({
+      app,
+      accounts: {
+        ensure: async (p) => ({ id: `svc-${p.id}` }),
+        remove: async () => {},
+        paused: async () => false,
+        call: async () => ({ status: 403, body: new Uint8Array() }),
+      },
+      store: memoryStore(),
+      logger: memoryLogger(),
+      limits: { seconds: 10 },
+    });
+    runner.useSettings(async () => ({ address, user: userSetting, password }));
+    await runner.load([
+      {
+        id: "fritzbox",
+        name: "FRITZ!Box",
+        version: "0.1.0",
+        module,
+        code: code!,
+        confirmed: [address],
+        ...(pinned ? { pinned } : {}),
+      },
+    ]);
+    return new Map(runner.tools().map((t) => [t.name, t]));
+  };
+  tools = await runnerFor(box);
+  // The certificate trusted for exactly this address, as the admin does in the settings of the connection.
+  pinnedTools = await runnerFor(secureBox, { [secureBox]: fingerprint });
+  untrustedTools = await runnerFor(secureBox);
 });
-afterAll(() => new Promise<void>((done) => server.close(() => done())));
+afterAll(async () => {
+  await new Promise<void>((done) => server.close(() => done()));
+  await new Promise<void>((done) => tlsServer.close(() => done()));
+});
 
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const { text } = await tools.get(name)!.run(input);
@@ -754,6 +820,20 @@ describe("fritzbox package", () => {
     } finally {
       password = PASSWORD;
     }
+  });
+
+  it("works over HTTPS once the certificate of the box is trusted", async () => {
+    const { text } = await pinnedTools.get("fritzbox.overview")!.run({});
+    answers.push(text);
+    expect(text).toContain("FRITZ!Box 7590 AX, FRITZ!OS 226.08.02");
+    expect(text).toContain("Internet: connected over DSL");
+  });
+
+  it("names the untrusted certificate over HTTPS, with the reason the runner gives", async () => {
+    const { text } = await untrustedTools.get("fritzbox.overview")!.run({});
+    answers.push(text);
+    expect(text).toContain("certificate CustosHome does not trust for this address");
+    expect(text).toContain("http://<box>:49000");
   });
 
   it("never shows the password, Wi-Fi keys, the provider's sign-in or session ids", () => {

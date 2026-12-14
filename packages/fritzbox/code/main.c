@@ -253,17 +253,30 @@ static char *http(const char *method, const char *path, const char *soapaction, 
     return NULL;
   }
   *status = basis_net(request.s, (int32_t)request.len, body, body ? (int32_t)strlen(body) : 0);
-  if (*status == -2) {
-    snprintf(problem, sizeof problem,
-             "The certificate of the FRITZ!Box is not the trusted one. Check and trust it in the settings of the "
-             "connection.");
-    return NULL;
-  }
   if (*status < 0) {
-    snprintf(problem, sizeof problem,
-             "The FRITZ!Box cannot be reached at the address in the settings. TR-064 answers on port 49443 "
-             "(HTTPS) or 49000 (HTTP), and only when \"Allow access for applications\" is on (Home Network, "
-             "Network, Network Settings).");
+    /* The runner says why in the answer: refused (-2: a changed or untrusted certificate, an address not
+     * confirmed), a network error (-4: TLS, connection, time limit). Pass that on; it names no secret. */
+    char why[300] = "";
+    int32_t wl = basis_answer_length();
+    if (wl > 0) {
+      size_t got_why = (size_t)basis_answer_read(why, wl < (int32_t)sizeof why - 1 ? wl : (int32_t)sizeof why - 1);
+      why[got_why] = 0;
+    }
+    /* An untrusted certificate shows only as "fetch failed": over HTTPS that is the usual cause. */
+    if (contains(why, "certificate") || contains(why, "self-signed") || contains(why, "self signed") ||
+        contains(why, "unable to verify") || contains(why, "cert_") ||
+        (!strncmp(address, "https://", 8) && contains(why, "fetch failed")))
+      snprintf(problem, sizeof problem,
+               "Over HTTPS the FRITZ!Box shows a certificate CustosHome does not trust for this address (%s). In "
+               "the settings of the connection, check the certificate of exactly this address (with its port 49443) "
+               "and trust it, or use http://<box>:49000.",
+               why);
+    else
+      snprintf(problem, sizeof problem,
+               "The FRITZ!Box cannot be reached at the address in the settings (%s). TR-064 answers on port 49443 "
+               "(HTTPS) or 49000 (HTTP), and only when \"Allow access for applications\" is on (Home Network, "
+               "Network, Network Settings).",
+               *why ? why : "no reason given");
     return NULL;
   }
   int32_t len = basis_answer_length();

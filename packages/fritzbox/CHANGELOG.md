@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Says why the FRITZ!Box cannot be reached, with the reason CustosHome gives. Over HTTPS an untrusted certificate showed as "cannot be reached"; now the answer names the certificate and how to trust it for exactly this address (with port 49443), or to use HTTP on port 49000.
+- Tested over HTTPS with a trusted self-signed certificate, as the box shows on port 49443.
+
 ## 0.1.0
 
 - First version: reads a FRITZ!Box in the home network through TR-064, signed in with its own user (HTTP digest authentication), with only four tools.

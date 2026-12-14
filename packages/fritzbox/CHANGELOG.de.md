@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.1.1
+
+- Sagt, warum die FRITZ!Box nicht erreichbar ist, mit dem Grund, den CustosHome nennt. Über HTTPS erschien ein nicht vertrautes Zertifikat als „nicht erreichbar“; jetzt nennt die Antwort das Zertifikat und wie man ihm für genau diese Adresse (mit Port 49443) vertraut, oder HTTP auf Port 49000.
+- Über HTTPS mit einem vertrauten, selbst signierten Zertifikat getestet, wie es die Box auf Port 49443 zeigt.
+
 ## 0.1.0
 
 - Erste Version: liest eine FRITZ!Box im Heimnetz über TR-064, angemeldet mit eigenem Benutzer (HTTP-Digest-Anmeldung), mit nur vier Werkzeugen.
