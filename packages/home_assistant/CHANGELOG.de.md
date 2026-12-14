@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.2
+
+- `devices.list` und `devices.get` geben die Zeit einer Änderung in UTC mit `Z` an (`2026-12-13T09:15:00Z`), wie es die gemeinsame Sprache `home` 1 verlangt, und null, wenn Home Assistant keine hat.
+
 ## 0.4.1
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.

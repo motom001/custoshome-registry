@@ -1,0 +1,496 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/motom001/custoshome-registry/schema/home/1.json",
+  "title": "home 1: the shared language of smart home packages",
+  "description": "Answers (structured content) of the tools a package declares in contents/home.yaml. Fields not named here are allowed; values not named here go under `other`. See docs/smart-home-tools.md of CustosHome and its ADR 0003.",
+  "$defs": {
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?Z$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*:.+$",
+      "description": "Starts with the short name of the system and a colon, unique within one connection."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "room": {
+      "type": "object",
+      "required": ["id", "name", "in", "devices"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "in": {
+          "type": ["string", "null"],
+          "description": "The floor or area around the room, or null."
+        },
+        "devices": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "required": ["id", "name", "room", "kind", "values", "reachable"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "room": {
+          "type": ["string", "null"]
+        },
+        "kind": {
+          "enum": [
+            "light",
+            "dimmable_light",
+            "color_light",
+            "plug",
+            "switch",
+            "thermostat",
+            "window_covering",
+            "door_lock",
+            "fan",
+            "air_purifier",
+            "robot_vacuum",
+            "contact_sensor",
+            "occupancy_sensor",
+            "temperature_sensor",
+            "humidity_sensor",
+            "air_quality_sensor",
+            "smoke_alarm",
+            "water_leak_detector",
+            "energy_meter",
+            "speaker",
+            "video_player",
+            "other"
+          ]
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "on_off": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["boolean", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "level": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "%"
+                }
+              }
+            },
+            "color_temperature": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "K"
+                }
+              }
+            },
+            "hue": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "°"
+                }
+              }
+            },
+            "saturation": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "%"
+                }
+              }
+            },
+            "temperature": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "°C"
+                }
+              }
+            },
+            "target_temperature": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "°C"
+                }
+              }
+            },
+            "thermostat_mode": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["string", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "humidity": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "%"
+                }
+              }
+            },
+            "illuminance": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "lx"
+                }
+              }
+            },
+            "occupancy": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["boolean", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "contact_open": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["boolean", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "water_leak": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["boolean", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "smoke": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["boolean", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "co": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["boolean", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "co2": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "ppm"
+                }
+              }
+            },
+            "pm25": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "µg/m³"
+                }
+              }
+            },
+            "position": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "%"
+                }
+              }
+            },
+            "locked": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["boolean", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "power": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "W"
+                }
+              }
+            },
+            "energy": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "kWh"
+                }
+              }
+            },
+            "battery": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "properties": {
+                "value": {
+                  "type": ["number", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": {
+                  "const": "%"
+                }
+              }
+            },
+            "app": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "type": ["string", "null"]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            },
+            "playback_state": {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": {
+                  "enum": ["playing", "paused", "buffering", "not_playing", null]
+                },
+                "changed": {
+                  "$ref": "#/$defs/time"
+                },
+                "unit": false
+              }
+            }
+          }
+        },
+        "other": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["value"]
+          }
+        },
+        "reachable": {
+          "type": ["boolean", "null"]
+        }
+      }
+    },
+    "scene": {
+      "type": "object",
+      "required": ["id", "name", "room"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "room": {
+          "type": ["string", "null"]
+        },
+        "active": {
+          "type": ["boolean", "null"],
+          "description": "Left out or null when the system does not know."
+        }
+      }
+    },
+    "rooms.list": {
+      "type": "object",
+      "required": ["rooms"],
+      "properties": {
+        "rooms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/room"
+          }
+        }
+      }
+    },
+    "devices.list": {
+      "type": "object",
+      "required": ["devices"],
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/device"
+          }
+        }
+      }
+    },
+    "devices.get": {
+      "$ref": "#/$defs/device"
+    },
+    "scenes.list": {
+      "type": "object",
+      "required": ["scenes"],
+      "properties": {
+        "scenes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scene"
+          }
+        }
+      }
+    }
+  }
+}

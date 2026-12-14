@@ -97,6 +97,21 @@ static void jstr(Text *t, const char *s) {
   put(t, "\"", 1);
 }
 
+/* A time of Home Assistant ("2026-12-13T07:12:00.123+00:00", always UTC) in the shared language: ISO 8601 with Z, or
+   null when there is none. */
+static void jtime(Text *t, const char *s) {
+  size_t n = strlen(s);
+  if (!n) {
+    add(t, "null");
+    return;
+  }
+  if (n > 6 && !strcmp(s + n - 6, "+00:00")) {
+    add(t, "\"%.*sZ\"", (int)(n - 6), s);
+    return;
+  }
+  jstr(t, s);
+}
+
 /* A number as JSON: whole numbers without decimals, others with up to 3. */
 static void jnum(Text *t, double v) {
   if (!isfinite(v)) put(t, "null", 4);
@@ -455,7 +470,7 @@ static void device_json(Text *d, const JValue *e, int full) {
     }
     if (!v[i].attr) {
       add(d, ",\"changed\":");
-      jstr(d, json_str(e, "last_changed", ""));
+      jtime(d, json_str(e, "last_changed", ""));
     }
     add(d, "}");
   }

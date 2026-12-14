@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3
+
+- `rooms.list` nennt `in` für jeden Raum und jede Zone (null: Hue kennt keine Stockwerke), wie es die gemeinsame Sprache `home` 1 verlangt.
+
 ## 0.1.2
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.

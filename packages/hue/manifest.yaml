@@ -6,7 +6,7 @@ description: Reads rooms, zones, lights, sensors, scenes and automations of a Ph
 de:
   name: Philips Hue
   description: Liest Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge im Heimnetz über ihre lokale API, nie über die Cloud. Ändert nichts.
-version: 0.1.2
+version: 0.1.3
 author:
   name: Thomas Meissner
   github: motom001

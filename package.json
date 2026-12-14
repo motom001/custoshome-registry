@@ -17,6 +17,7 @@
   "devDependencies": {
     "@basis-app/packages": "0.11.1-next.202612140848",
     "@types/node": "^26.6.11",
+    "ajv": "^8.20.0",
     "prettier": "^3.6.0",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"

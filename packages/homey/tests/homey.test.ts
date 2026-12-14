@@ -10,6 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { type HomeTool, homeProblems } from "../../../scripts/home.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -680,5 +681,17 @@ describe("homey package", () => {
       "Homey does not accept the API key (401). Check it under Settings of the package.",
     );
     key = KEY;
+  });
+
+  it("speaks the shared language home 1", async () => {
+    const problems: string[] = [];
+    const check = async (tool: HomeTool, input: Record<string, unknown> = {}) =>
+      problems.push(
+        ...homeProblems(tool, (await call(`homey.${tool}`, input)).data).map((p) => `${tool} ${p}`),
+      );
+    for (const tool of ["rooms.list", "devices.list", "scenes.list"] as const) await check(tool);
+    const { devices } = (await call("homey.devices.list")).data as { devices: { id: string }[] };
+    for (const d of devices) await check("devices.get", { device: d.id });
+    expect(problems).toEqual([]);
   });
 });

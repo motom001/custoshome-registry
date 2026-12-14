@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- `rooms.list` names `in` for every room and zone (null: Hue has no floors), as the shared language `home` 1 asks.
+
 ## 0.1.2
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

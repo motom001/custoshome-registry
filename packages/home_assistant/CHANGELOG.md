@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- `devices.list` and `devices.get` give the time of a change in UTC with `Z` (`2026-12-13T09:15:00Z`), as the shared language `home` 1 asks, and null when Home Assistant has none.
+
 ## 0.4.1
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

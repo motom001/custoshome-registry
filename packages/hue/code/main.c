@@ -642,7 +642,7 @@ static int32_t rooms_list(void) {
       jid(&d, id_of(g));
       add(&d, ",\"name\":");
       jstr(&d, name_of(g));
-      add(&d, ",\"kind\":\"%s\",\"devices\":%d,\"lights\":%d,\"lights_on\":%d}", pass ? "zone" : "room", devices,
+      add(&d, ",\"in\":null,\"kind\":\"%s\",\"devices\":%d,\"lights\":%d,\"lights_on\":%d}", pass ? "zone" : "room", devices,
           lights, on);
       if (pass) zones++;
       else rooms++;
