@@ -1,3 +1,7 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { homeProblems } from "./home.ts";
 
@@ -52,5 +56,38 @@ describe("home 1", () => {
       "/rooms/0 must have required property 'in'",
       '/rooms/0/id must match pattern "^[a-z][a-z0-9_]*:.+$"',
     ]);
+  });
+});
+
+describe("packages that declare home", () => {
+  const root = fileURLToPath(new URL("../packages", import.meta.url));
+  const declaring = readdirSync(root).filter((p) => {
+    const m = parse(readFileSync(join(root, p, "manifest.yaml"), "utf8")) as {
+      contents?: Record<string, string>;
+    };
+    return !!m.contents?.home;
+  });
+
+  it("name only tools they bring, and check their answers in their own tests", () => {
+    expect(declaring.sort()).toEqual(["home_assistant", "homey", "hue", "zigbee2mqtt"]);
+    for (const p of declaring) {
+      const m = parse(readFileSync(join(root, p, "manifest.yaml"), "utf8")) as {
+        contents: Record<string, string>;
+        code: { tools: { name: string }[] };
+      };
+      const own = new Set(m.code.tools.map((t) => t.name));
+      const entries = parse(readFileSync(join(root, p, m.contents.home!), "utf8")) as {
+        tool: string;
+      }[];
+      expect(
+        entries.filter((e) => !own.has(e.tool)),
+        p,
+      ).toEqual([]);
+      const tests = readdirSync(join(root, p, "tests"))
+        .filter((f) => f.endsWith(".test.ts"))
+        .map((f) => readFileSync(join(root, p, "tests", f), "utf8"))
+        .join("\n");
+      expect(existsSync(join(root, p, "tests")) && tests.includes("homeProblems("), p).toBe(true);
+    }
   });
 });

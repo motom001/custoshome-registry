@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Rooms, devices and scenes answer CustosHome's `home.rooms.list`, `home.devices.list` and `home.scenes.list` too, next to the other smart home systems (`contents/home.yaml`).
+
 ## 0.4.2
 
 - `devices.list` and `devices.get` give the time of a change in UTC with `Z` (`2026-12-13T09:15:00Z`), as the shared language `home` 1 asks, and null when Home Assistant has none.

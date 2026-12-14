@@ -16,7 +16,10 @@ const manifest = parseManifestText(readFileSync(`${dir}manifest.yaml`, "utf8")).
 
 describe("home_assistant manifest", () => {
   it("brings code with an address and a sealed token, and no pass-through any more", () => {
-    expect(manifest.contents).toEqual({ discovery: "contents/discovery.yaml" });
+    expect(manifest.contents).toEqual({
+      home: "contents/home.yaml",
+      discovery: "contents/discovery.yaml",
+    });
     const types = Object.fromEntries(manifest.code.settings.map((s) => [s.key, s.type]));
     expect(types).toEqual({ url: "address", token: "secret" });
     expect(manifest.code.addresses).toEqual(["url"]);
