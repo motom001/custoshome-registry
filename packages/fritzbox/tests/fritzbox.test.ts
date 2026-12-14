@@ -667,9 +667,9 @@ describe("fritzbox package", () => {
         "  link over WLAN AP:5G:0 to fritz.box, 1.2 Gbit/s / 960.0 Mbit/s\n" +
         "1 other device in the home network (fritzbox.devices.list)\n",
     );
-    expect(await run("fritzbox.box.read", { area: "ports" })).toContain(
-      'TCP 8443 -> 192.168.178.30:443  "NAS"',
-    );
+    const ports = await run("fritzbox.box.read", { area: "ports" });
+    expect(ports).toContain('TCP 8443 -> 192.168.178.30:443  "NAS"');
+    expect(ports).toContain("above all an Exposed Host");
     expect(await run("fritzbox.box.read", { area: "dect" })).toBe(
       "DECT handsets: 1\n  Handset kitchen (FRITZ!Fon C6)\n",
     );

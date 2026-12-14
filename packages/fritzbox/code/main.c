@@ -1139,7 +1139,10 @@ static void area_ports(Text *t, const JValue *in) {
     if (*remote && strcmp(remote, "0.0.0.0")) add(t, "  only from %s", remote);
     add(t, "\n");
   }
-  add(t, "Port sharing set per device in the FRITZ!Box (Internet, Permit Access) may not all show here.\n");
+  add(t, "Not shown here, because TR-064 does not offer them: shares set per device in the FRITZ!Box (Internet, Permit "
+         "Access), above all an Exposed Host, which forwards every port to one device (often the second router of a "
+         "double NAT). Zero forwardings here does not mean the box forwards nothing; look in the FRITZ!Box under "
+         "Internet, Permit Access.\n");
 }
 
 static void area_dect(Text *t, const JValue *in) {

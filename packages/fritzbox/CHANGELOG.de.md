@@ -3,6 +3,8 @@
 ## 0.1.1
 
 - Ist die Box nicht erreichbar, sagt die Antwort warum: ein selbst signiertes Zertifikat, dem CustosHome noch nicht vertraut (mit dem Weg, ihm unter „Zertifikat prüfen“ zu vertrauen, oder `http://<box>:49000`), ein geschlossener Port, ein Name, der sich nicht auflösen lässt, oder gar keine Antwort (anderes VLAN, zweiter Router, Firewall). Den Grund, den CustosHome nennt, gibt sie in Klammern dazu.
+- `fritzbox.box.read` mit `ports` sagt, dass Freigaben pro Gerät, vor allem ein Exposed Host, über TR-064 nicht sichtbar sind; null Portfreigaben heißt also nicht, dass die Box nichts weiterleitet.
+- Einrichten: Ein anderswo vertrautes Zertifikat gilt nur, wo seine Namen die Adresse abdecken; das Zertifikat der Box nennt `fritz.box`, nicht immer ihre IP-Adresse.
 
 ## 0.1.0
 
