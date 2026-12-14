@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.1.2
 
 - The findings carry German names (AVM-Netzwerkkarte, FRITZ!Box-Weboberfläche) for the German catalogue page.

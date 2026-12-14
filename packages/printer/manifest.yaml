@@ -6,7 +6,7 @@ description: Reads state, ink and toner levels and the queue of printers in the 
 de:
   name: Drucker
   description: Liest Zustand, Tinten- und Tonerstände und die Warteschlange von Druckern im Heimnetz über IPP (IPP Everywhere, AirPrint, CUPS), nie über eine Cloud des Herstellers. Ändert nichts.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -47,19 +47,25 @@ code:
   tools:
     - name: status.get
       title: Show printer state
-      de: { title: Druckerzustand anzeigen }
+      de:
+        title: Druckerzustand anzeigen
+        description: "Zeigt den Drucker mit Modell, ob er bereit ist, druckt oder angehalten ist, warum (kein Papier, Papierstau, Toner fast leer …), wie viele Aufträge warten und seine Tinten- oder Tonerstände."
       description: Shows the printer with model, whether it is idle, printing or stopped, why (out of paper, paper jam, toner low …), how many jobs wait and its ink or toner levels.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: supplies.list
       title: List ink and toner
-      de: { title: Tinte und Toner auflisten }
+      de:
+        title: Tinte und Toner auflisten
+        description: "Listet Tinte, Toner, Trommel und Resttonerbehälter des Druckers mit ihrem Stand in Prozent und ob sie fast leer sind."
       description: Lists the ink, toner, drum and waste supplies of the printer with their level in percent and whether they are low.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: jobs.list
       title: List print jobs
-      de: { title: Druckaufträge auflisten }
+      de:
+        title: Druckaufträge auflisten
+        description: "Listet die Aufträge in der Warteschlange (bis zu 20) mit Name, Zustand, wer sie geschickt hat und wann; mit completed true stattdessen die zuletzt fertigen."
       description: Lists the jobs waiting in the queue (up to 20) with name, state, who sent them and when; with completed true the last finished ones instead.
       kind: read
       input:

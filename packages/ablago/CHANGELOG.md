@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.2.2
 
 - The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.

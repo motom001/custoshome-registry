@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.1
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.3.0
 
 - Änderungen mit Bestätigung, jedes Werkzeug aus, bis es erlaubt ist, die Vorschau nennt vorher und nachher: `homey.devices.control` (Gerätewert setzen, Flow starten, Stimmung setzen), `homey.home.change` (Gerät umbenennen, in einen anderen Raum verschieben, Variable setzen), `homey.flows.change` (Flow an- oder ausschalten, bearbeiten, anlegen; Karten werden gegen das geprüft, was Homey anbietet) und `homey.api.change` für jede weitere Änderung an Geräten, Flows, Logik, Zonen, Stimmungen und Insights. Sie brauchen die passenden Rechte des API-Schlüssels (README).

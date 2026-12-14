@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.2
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.3.1
 
 - Verbirgt auch die Zugangsdaten des Providers (PPPoE, L2TP, PPTP: auch Benutzernamen), RADIUS-Passwörter (`pwd`) und andere Zugangsdaten.

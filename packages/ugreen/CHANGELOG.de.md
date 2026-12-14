@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.1
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.2.0
 
 - Zustände in Worten statt Codes: System, Temperatur, Lüfter, Speicherpools, Volumes und Platten („normal“, „degraded“, „warning“ …).

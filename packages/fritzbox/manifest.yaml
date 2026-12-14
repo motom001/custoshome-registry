@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes an AVM FRITZ!Box in the home
 de:
   name: FRITZ!Box
   description: Liest und ändert, wo du es erlaubst, eine AVM FRITZ!Box im Heimnetz über TR-064, nie über MyFRITZ! oder eine andere Cloud (Internetleitung, WLAN, Geräte im Heimnetz, Mesh, Portfreigaben, DECT, Smart Home, Anrufe, Anrufbeantworter, Ereignisse, Updates und jede weitere Aktion von TR-064).
-version: 0.1.2
+version: 0.1.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -55,6 +55,7 @@ code:
       title: FRITZ!Box overview
       de:
         title: FRITZ!Box-Überblick
+        description: "Zeigt Modell, FRITZ!OS und ob ein Update ansteht, die Internetleitung (verbunden seit, Art, öffentliche IPv4 und IPv6, Geschwindigkeit), jedes WLAN (an oder aus, Kanal, Geräte), wie viele Geräte im Heimnetz online sind (LAN, WLAN, Gäste, ohne Internet) und die DECT-Mobilteile. Mehr in fritzbox.devices.list und fritzbox.box.read."
       description: "Shows the model, FRITZ!OS and whether an update is due, the internet line (connected since, type, public IPv4 and IPv6, line speed), every Wi-Fi network (on or off, channel, devices), how many devices of the home network are online (LAN, Wi-Fi, guests, without internet) and the DECT handsets. More: fritzbox.devices.list and fritzbox.box.read."
       kind: read
       input:
@@ -65,6 +66,7 @@ code:
       title: Devices of the home network
       de:
         title: Geräte im Heimnetz
+        description: "Listet die Geräte, die die FRITZ!Box kennt, die Geräte online zuerst, mit Name, IP, MAC-Adresse, LAN-Port oder WLAN, Geschwindigkeit, Gast, VPN und ob ihr Internet gesperrt ist. Geräte offline nur mit all. Mit device alles über dieses eine Gerät, im WLAN auch Signal und Datenraten."
       description: "Lists the devices the FRITZ!Box knows, online ones first, with name, IP, MAC address, LAN port or Wi-Fi, speed, guest, VPN and whether their internet is blocked. Offline ones only with all. With device: everything about that one device, and for Wi-Fi its signal and rates."
       kind: read
       input:
@@ -86,6 +88,7 @@ code:
       title: Read the FRITZ!Box
       de:
         title: FRITZ!Box lesen
+        description: "Liest einen Bereich: system (Modell, FRITZ!OS, Uhrzeit, Rechte des Benutzers des Pakets), internet (Leitung, DSL-Werte, Datenverkehr, IPv6, DNS, DynDNS), wlan (jedes WLAN im Detail), lan (DHCP, Netzwerk), mesh (Repeater und ihre Verbindungen), ports (Portfreigaben), dect (Mobilteile), smarthome (Steckdosen, Leistung, Temperatur, Heizkörperregler; query grenzt ein), phone (Rufnummern, Telefone, Rufumleitungen), calls (Anrufliste; days, kind missed, incoming, outgoing oder rejected, query, limit), answering_machine (Nachrichten), log (Ereignisse; query, limit), firmware (Updates der Box, des Mesh und der Mobilteile). Oder das ganze TR-064: find durchsucht jede Aktion dieser Box nach Wörtern (service grenzt ein, details fügt die Antworten hinzu), service mit soap_action ruft eine lesende Aktion (Get…) mit Argumenten auf. Geheimnisse wie WLAN-Schlüssel und Kennwörter werden nie gezeigt."
       description: "Reads one area: system (model, FRITZ!OS, time, rights of the package's user), internet (line, DSL values, traffic, IPv6, DNS, DynDNS), wlan (every Wi-Fi network in detail), lan (DHCP, network), mesh (repeaters and their links), ports (port forwardings), dect (handsets), smarthome (switches, power, temperature, radiator controls; query narrows), phone (numbers, telephones, call forwarding), calls (call list; days, kind missed, incoming, outgoing or rejected, query, limit), answering_machine (messages), log (event log; query, limit), firmware (updates of the box, the mesh and the handsets). Or the whole TR-064: find searches every action of this box by words (service narrows, details adds the answers), service with soap_action calls one reading action (Get…) with arguments. Secrets such as Wi-Fi keys and passwords are never shown."
       kind: read
       input:
@@ -153,6 +156,7 @@ code:
       title: Change the FRITZ!Box
       de:
         title: FRITZ!Box ändern
+        description: "Ändert etwas an der FRITZ!Box; du siehst vorher, was passieren würde. action: wlan_on / wlan_off (wlan: sein Name, guest oder Nummer 1 bis 4; ein Name schaltet jedes Band mit), device_wake (device: Wake on LAN), device_rename (device, name), internet_block / internet_allow (device: nur sein Internet, das Heimnetz bleibt), switch_on / switch_off / switch_toggle (switch: eine Smart-Home-Steckdose nach Name oder AIN), reconnect (das Internet verbindet sich neu, meist mit neuer öffentlicher IP), reboot (die Box startet neu, zwei bis drei Minuten ohne Internet), call (service, soap_action, arguments: jede andere Aktion von TR-064, wie fritzbox.box.read mit find sie nennt). Ein Zurücksetzen auf Werkseinstellungen gibt es nie. Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
       description: "Changes something on the FRITZ!Box; you see first what would happen. action: wlan_on / wlan_off (wlan: its name, guest or number 1 to 4; a name switches every band with it), device_wake (device: Wake on LAN), device_rename (device, name), internet_block / internet_allow (device: its internet only, the home network stays), switch_on / switch_off / switch_toggle (switch: a smart home outlet by name or AIN), reconnect (the internet connects anew, usually with a new public IP), reboot (the box restarts, two to three minutes without internet), call (service, soap_action, arguments: any other action of TR-064, as fritzbox.box.read with find names it). A factory reset is never done. Secrets read before are shown as (hidden); never send that text back."
       kind: write
       input:

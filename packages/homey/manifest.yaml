@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes a Homey Pro or Homey Self-Ho
 de:
   name: Homey
   description: Liest und ändert, wo du es erlaubst, einen Homey Pro oder Homey Self-Hosted Server im Heimnetz über seine lokale Web-API, nie über die Cloud (Räume, Geräte, Flows mit ihren Karten, Stimmungen, Variablen, Benutzer, Insights; Gerätewerte setzen, Flows starten und bearbeiten, Geräte umbenennen und verschieben).
-version: 0.3.0
+version: 0.3.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -42,13 +42,17 @@ code:
   tools:
     - name: rooms.list
       title: List rooms
-      de: { title: Räume auflisten }
+      de:
+        title: Räume auflisten
+        description: "Listet die Räume (Zonen) des Zuhauses, das Stockwerk, in dem jeder liegt, und wie viele Geräte er hat."
       description: Lists the rooms (zones) of the home, the floor each lies on and how many devices it holds.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: devices.list
       title: List devices
-      de: { title: Geräte auflisten }
+      de:
+        title: Geräte auflisten
+        description: "Listet die Geräte mit Raum, Art und dem Wert, der am meisten über sie sagt (an/aus, offen/zu, Temperatur …). Filter nach Raum, Art oder einem Teil des Namens."
       description: Lists the devices with room, kind and the value that says most about them (on/off, open/closed, temperature …). Filter by room, kind or part of the name.
       kind: read
       input:
@@ -87,7 +91,9 @@ code:
         additionalProperties: false
     - name: devices.get
       title: Show a device
-      de: { title: Gerät anzeigen }
+      de:
+        title: Gerät anzeigen
+        description: "Zeigt alle Werte eines Geräts mit Einheit und wann sich jeder zuletzt geändert hat, und ob es erreichbar ist."
       description: Shows all values of one device with unit and when each last changed, and whether it is reachable.
       kind: read
       input:
@@ -104,7 +110,9 @@ code:
         additionalProperties: false
     - name: automations.list
       title: List flows
-      de: { title: Flows auflisten }
+      de:
+        title: Flows auflisten
+        description: "Listet die Flows und Advanced Flows von Homey mit Ordner und ob jeder an ist (query grenzt nach Name oder Ordner ein). Mit flow dieser eine Flow mit jeder Karte (Wenn, Und, Dann; bei einem Advanced Flow jede Karte mit dem, was auf sie folgt), den Karten-IDs und ihren Argumenten, so wie homey.flows.change sie nimmt."
       description: "Lists the flows and advanced flows of Homey with folder and whether each is on (query narrows by name or folder). With flow: that one flow with every card (when, and if, then; for an advanced flow each card with what follows it), the card ids and their arguments, as homey.flows.change takes them."
       kind: read
       input:
@@ -121,13 +129,17 @@ code:
         additionalProperties: false
     - name: scenes.list
       title: List moods
-      de: { title: Stimmungen auflisten }
+      de:
+        title: Stimmungen auflisten
+        description: "Listet die Stimmungen (Szenen) von Homey und ihre Räume."
       description: Lists the moods (scenes) of Homey and their rooms.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: history.get
       title: Read the history of a value
-      de: { title: Verlauf eines Werts lesen }
+      de:
+        title: Verlauf eines Werts lesen
+        description: "Liefert, wie sich ein Wert eines Geräts über die letzte Stunde, den letzten Tag, die letzte Woche oder den letzten Monat entwickelt hat, mit niedrigstem, höchstem, mittlerem und letztem Wert. Ohne value der Hauptwert des Geräts. Mit log statt device jedes Insights-Log (Energie, Apps, Homey selbst), wie homey.home.read mit area insights es nennt."
       description: "Returns how one value of a device developed over the last hour, day, week or month, with lowest, highest, average and last value. Without value, the device's main value. With log instead of device: any Insights log (energy, apps, Homey itself) as homey.home.read with area insights names it."
       kind: read
       input:
@@ -161,13 +173,17 @@ code:
         additionalProperties: false
     - name: system.info
       title: Homey overview
-      de: { title: Homey-Überblick }
+      de:
+        title: Homey-Überblick
+        description: "Zeigt Modell und Version von Homey, wie lange es läuft und wie viele Geräte nicht erreichbar sind."
       description: Shows the model and version of Homey, how long it runs and how many devices are not reachable.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: home.read
       title: Read more of Homey
-      de: { title: Mehr von Homey lesen }
+      de:
+        title: Mehr von Homey lesen
+        description: "Liest einen Bereich: variables (Logik-Variablen mit Typ und Wert), users (Name, Rolle, zu Hause oder weg, schläft), insights (jedes Insights-Log mit seinem letzten Wert, für homey.history.get), flow_cards (die Auslöser-, Bedingungs- und Aktionskarten, die Homey anbietet, mit ID, Argumenten und Tokens: woraus ein neuer Flow gebaut wird; kind und query grenzen ein), flow_folders, flow_tokens (Tags mit ihren Werten), apps (installierte Apps, Version, Zustand). Oder path: jedes GET der lokalen Web-API unter /api/manager/, z. B. /api/manager/energy/live. Geheimnisse und E-Mail-Adressen werden nie gezeigt."
       description: "Reads one area: variables (Logic variables with type and value), users (name, role, home or away, asleep), insights (every Insights log with its last value, for homey.history.get), flow_cards (the trigger, condition and action cards Homey offers, with id, arguments and tokens: what a new flow is built from; kind and query narrow), flow_folders, flow_tokens (tags with their values), apps (installed apps, version, state). Or path: any GET of the local Web API below /api/manager/, e.g. /api/manager/energy/live. Secrets and e-mail addresses are never shown."
       kind: read
       input:
@@ -198,7 +214,9 @@ code:
         additionalProperties: false
     - name: devices.control
       title: Control devices, flows and moods
-      de: { title: Geräte, Flows und Stimmungen steuern }
+      de:
+        title: Geräte, Flows und Stimmungen steuern
+        description: "Steuert das Zuhause; du siehst vorher, was passieren würde, vorher und nachher. action: device_set (device, value: ein Standardname wie on_off, level, target_temperature, position oder Homeys eigene Fähigkeit, to: der neue Wert in der Einheit, die devices.get zeigt, z. B. true, 70 für 70 %, 21.5), flow_start (flow: startet ihn jetzt), mood_set (mood: ihre Geräte nehmen die gespeicherten Werte an)."
       description: "Controls the home; you see first what would happen, before and after. action: device_set (device, value: a standard name such as on_off, level, target_temperature, position or Homey's own capability, to: the new value in the unit devices.get shows, e.g. true, 70 for 70 %, 21.5), flow_start (flow: starts it now), mood_set (mood: its devices take the stored values)."
       kind: write
       input:
@@ -219,7 +237,9 @@ code:
         additionalProperties: false
     - name: home.change
       title: Rename and move devices, set variables
-      de: { title: Geräte umbenennen und verschieben, Variablen setzen }
+      de:
+        title: Geräte umbenennen und verschieben, Variablen setzen
+        description: "Ändert, wie das Zuhause eingerichtet ist; du siehst vorher, was sich ändern würde, vorher und nachher. action: device_rename (device, name), device_move (device, room: in einen anderen Raum bzw. eine andere Zone), variable_set (variable, to: der neue Wert einer Logik-Variable; Flows, die darauf reagieren, laufen)."
       description: "Changes how the home is set up; you see first what would change, before and after. action: device_rename (device, name), device_move (device, room: into another room/zone), variable_set (variable, to: the new value of a Logic variable; flows that react to it run)."
       kind: write
       input:
@@ -250,7 +270,9 @@ code:
         additionalProperties: false
     - name: flows.change
       title: Create and change flows
-      de: { title: Flows anlegen und ändern }
+      de:
+        title: Flows anlegen und ändern
+        description: "Legt Flows an und ändert sie; du siehst vorher die Karten vorher und nachher. action: flow_on / flow_off (flow), flow_update (flow, changes: nur die zu ändernden Felder; ein Standard-Flow hat name, folder, enabled, trigger, conditions, actions, ein Advanced Flow name, folder, enabled, cards), flow_create (new_flow: ein Standard-Flow {name, trigger: {id, args}, conditions: [{id, args, inverted, group}], actions: [{id, args, group}]} oder ein Advanced Flow {name, cards: {…}}). Karten-IDs und Argumente: homey.home.read mit area flow_cards; ein vorhandener Flow als Beispiel: homey.automations.list mit flow. Flows werden hier nie gelöscht."
       description: "Creates and changes flows; you see first the cards before and after. action: flow_on / flow_off (flow), flow_update (flow, changes: only the fields to change; a standard flow has name, folder, enabled, trigger, conditions, actions, an advanced flow name, folder, enabled, cards), flow_create (new_flow: a standard flow {name, trigger: {id, args}, conditions: [{id, args, inverted, group}], actions: [{id, args, group}]} or an advanced flow {name, cards: {…}}). Card ids and arguments: homey.home.read with area flow_cards; an existing flow as an example: homey.automations.list with flow. Flows are never deleted here."
       kind: write
       input:
@@ -265,7 +287,9 @@ code:
         additionalProperties: false
     - name: api.change
       title: Change through any endpoint
-      de: { title: Über beliebigen Endpunkt ändern }
+      de:
+        title: Über beliebigen Endpunkt ändern
+        description: "Sendet POST, PUT oder DELETE mit einem JSON-Body an die lokale Web-API von Homey, für das, was die anderen Werkzeuge nicht abdecken (zum Beispiel die Einstellungen eines Geräts oder eine Zone). Nur unter /api/manager/ devices, flow, logic, zones, moods und insights; nie users, system, updates oder apps. Die Vorschau zeigt die Anfrage und, für PUT und DELETE, was der Pfad jetzt enthält. Nimm homey.devices.control, homey.home.change und homey.flows.change, wo sie passen."
       description: "Sends POST, PUT or DELETE to the local Web API of Homey with a JSON body, for what the other tools do not cover (for example a device's settings or a zone). Only below /api/manager/ devices, flow, logic, zones, moods and insights; never users, system, updates or apps. The preview shows the request and, for PUT and DELETE, what the path holds now. Use homey.devices.control, homey.home.change and homey.flows.change where they fit."
       kind: write
       input:

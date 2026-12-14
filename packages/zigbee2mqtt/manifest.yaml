@@ -6,7 +6,7 @@ description: Reads rooms, Zigbee devices, groups, scenes and the bridge of Zigbe
 de:
   name: Zigbee2MQTT
   description: Liest Räume, Zigbee-Geräte, Gruppen, Szenen und die Bridge von Zigbee2MQTT im Heimnetz über den WebSocket seines Frontends, nie über eine Cloud. Ändert nichts.
-version: 0.2.1
+version: 0.2.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -41,13 +41,17 @@ code:
   tools:
     - name: rooms.list
       title: List rooms
-      de: { title: Räume auflisten }
+      de:
+        title: Räume auflisten
+        description: "Listet die Räume (aus Anzeigenamen wie „Küche/Deckenlampe“) mit wie vielen Geräten jeder hat, und die Zigbee-Gruppen mit ihren Mitgliedern."
       description: Lists the rooms (from friendly names like "Kitchen/Ceiling lamp") with how many devices each holds, and the Zigbee groups with their members.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: devices.list
       title: List devices
-      de: { title: Geräte auflisten }
+      de:
+        title: Geräte auflisten
+        description: "Listet die Zigbee-Geräte mit Raum, Art und dem Wert, der am meisten über sie sagt (an/aus, offen/zu, Temperatur …). Filter nach Raum oder Gruppe, Art oder einem Teil des Namens."
       description: Lists the Zigbee devices with room, kind and the value that says most about them (on/off, open/closed, temperature …). Filter by room or group, kind or part of the name.
       kind: read
       input:
@@ -91,7 +95,9 @@ code:
         additionalProperties: false
     - name: devices.get
       title: Show a device
-      de: { title: Gerät anzeigen }
+      de:
+        title: Gerät anzeigen
+        description: "Zeigt alle Werte eines Geräts mit Einheit, Modell und Hersteller, seine Gruppen, wann es zuletzt gesehen wurde und ob es erreichbar ist."
       description: Shows all values of one device with unit, model and maker, its groups, when it was last seen and whether it is reachable.
       kind: read
       input:
@@ -109,13 +115,17 @@ code:
         additionalProperties: false
     - name: scenes.list
       title: List scenes
-      de: { title: Szenen auflisten }
+      de:
+        title: Szenen auflisten
+        description: "Listet die in den Zigbee-Gruppen gespeicherten Szenen."
       description: Lists the scenes stored in the Zigbee groups.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: Zigbee2MQTT overview
-      de: { title: Zigbee2MQTT-Überblick }
+      de:
+        title: Zigbee2MQTT-Überblick
+        description: "Zeigt die Version von Zigbee2MQTT, ob die Bridge online ist, den Koordinator und Kanal, wie viele Geräte nicht erreichbar sind und ob das Anlernen offen ist."
       description: Shows the version of Zigbee2MQTT, whether the bridge is online, the coordinator and channel, how many devices are not reachable and whether joining is open.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

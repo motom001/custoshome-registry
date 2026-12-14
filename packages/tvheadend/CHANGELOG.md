@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.2.2
 
 - Setting up: the access entry needs "Rights" under "Change parameters", otherwise TVHeadend ignores the ticked rights. A 403 now says so.

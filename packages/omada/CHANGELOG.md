@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.3.1
 
 - Also hides the provider's sign-in data (PPPoE, L2TP, PPTP: user names too), RADIUS passwords (`pwd`) and other credentials.

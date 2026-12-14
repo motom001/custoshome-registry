@@ -6,7 +6,7 @@ description: Reads Reolink cameras, NVRs and Home Hubs in the home network throu
 de:
   name: Reolink-Kameras
   description: Liest Reolink-Kameras, NVRs und Home Hubs im Heimnetz über ihre lokale API, nie über die Reolink-Cloud. Gerät, Kanäle, Bewegungs- und KI-Erkennung, Aufnahmen mit ihrem Auslöser, Speicher und Stream-Adressen. Ändert nichts und zeigt keine Bilder.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -49,19 +49,25 @@ code:
   tools:
     - name: device.info
       title: Reolink overview
-      de: { title: Reolink-Überblick }
+      de:
+        title: Reolink-Überblick
+        description: "Zeigt Modell, Art (Kamera, NVR oder Home Hub), Name, Hardware und Firmware, wie viele Kanäle online sind, den Speicher, die Uhrzeit auf dem Gerät und welche Ports (HTTP, HTTPS, RTSP, RTMP, ONVIF) an sind."
       description: Shows model, kind (camera, NVR or Home Hub), name, hardware and firmware, how many channels are online, the storage, the time on the device and which ports (HTTP, HTTPS, RTSP, RTMP, ONVIF) are on.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: channels.list
       title: List channels
-      de: { title: Kanäle auflisten }
+      de:
+        title: Kanäle auflisten
+        description: "Listet die Kanäle (Kameras) mit Nummer, Name, Modell und ob jeder online ist. Eine einzelne Kamera hat Kanal 0."
       description: Lists the channels (cameras) with number, name, model and whether each is online. A single camera has channel 0.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: detection.state
       title: Read detection right now
-      de: { title: Erkennung jetzt lesen }
+      de:
+        title: Erkennung jetzt lesen
+        description: "Sagt je Kanal, ob die Kamera gerade Bewegung sieht und, wo sie es kann, eine Person, ein Fahrzeug, ein Tier, ein Gesicht oder ein Paket (KI-Erkennung). Jeder Kanal online oder nur channel."
       description: Says per channel whether the camera sees motion right now and, where it can, a person, vehicle, animal, face or package (AI detection). Every online channel, or only channel.
       kind: read
       input:
@@ -71,7 +77,9 @@ code:
         additionalProperties: false
     - name: recordings.list
       title: List recordings
-      de: { title: Aufnahmen auflisten }
+      de:
+        title: Aufnahmen auflisten
+        description: "Listet die Aufnahmen eines Tages auf dem Speicher des Geräts, die neuesten zuerst, mit Zeit, Länge, Größe und was jede ausgelöst hat (Person, Fahrzeug, Tier, Bewegung, Zeitplan, Türklingel, Paket), wie viele je Auslöser, und die Tage des Monats mit Aufnahmen. Heute auf dem Gerät und Kanal 0, wenn date und channel nichts anderes sagen; 50, wenn limit nichts anderes sagt (höchstens 200). Zeigt kein Bild und kein Video."
       description: Lists the recordings of one day on the storage of the device, newest first, with time, length, size and what triggered each (person, vehicle, animal, motion, timer, doorbell, package), how many per trigger, and the days of the month with recordings. Today on the device and channel 0 unless date and channel say otherwise; 50 unless limit says otherwise (at most 200). Shows no picture and no video.
       kind: read
       input:
@@ -92,13 +100,17 @@ code:
         additionalProperties: false
     - name: storage.info
       title: Read storage and recording
-      de: { title: Speicher und Aufnahme lesen }
+      de:
+        title: Speicher und Aufnahme lesen
+        description: "Zeigt die SD-Karten und Festplatten mit Größe, freiem Platz und Zustand und je Kanal, ob die Aufnahme an ist und was passiert, wenn der Speicher voll ist."
       description: Shows the SD cards and hard disks with size, free space and state, and per channel whether recording is on and what happens when the storage is full.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: streams.list
       title: List stream addresses
-      de: { title: Stream-Adressen auflisten }
+      de:
+        title: Stream-Adressen auflisten
+        description: "Zeigt je Kanal Auflösung, Codec, Bildrate und Bitrate von Haupt- und Substream, ihre RTSP- und FLV-Adressen mit Platzhaltern für Benutzer und Kennwort und einen fertigen streams-Block für go2rtc (WebRTC). Jeder Kanal oder nur channel. Öffnet keinen Stream."
       description: Shows per channel resolution, codec, frame rate and bit rate of the main and sub stream, their RTSP and FLV addresses with placeholders for user and password, and a ready streams block for go2rtc (WebRTC). Every channel, or only channel. Opens no stream.
       kind: read
       input:

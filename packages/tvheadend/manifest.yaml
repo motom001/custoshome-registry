@@ -6,7 +6,7 @@ description: Reads channels, the programme guide, recordings, tuners and who is 
 de:
   name: TVHeadend
   description: Liest Sender, Programmführer, Aufnahmen, Tuner und wer gerade schaut von einem TVHeadend-Server im Heimnetz, über seine eigene API, nie über eine Cloud. Ändert nichts.
-version: 0.2.2
+version: 0.2.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -51,7 +51,9 @@ code:
   tools:
     - name: channels.list
       title: List channels
-      de: { title: Sender auflisten }
+      de:
+        title: Sender auflisten
+        description: "Listet die Sender von TVHeadend mit Nummer und ob jeder an ist. Filter nach einem Teil des Namens."
       description: Lists the channels of TVHeadend with number and whether each is on. Filter by part of the name.
       kind: read
       input:
@@ -61,7 +63,9 @@ code:
         additionalProperties: false
     - name: epg.now
       title: What is on now
-      de: { title: Was läuft gerade }
+      de:
+        title: Was läuft gerade
+        description: "Zeigt, was jetzt auf jedem Sender oder auf einem läuft, aus der Programmzeitschrift, mit Beginn und Ende in UTC."
       description: Shows what runs now on every channel, or on one, from the programme guide, with start and end in UTC.
       kind: read
       input:
@@ -76,7 +80,9 @@ code:
         additionalProperties: false
     - name: epg.search
       title: Search the programme guide
-      de: { title: Programmführer durchsuchen }
+      de:
+        title: Programmführer durchsuchen
+        description: "Findet kommende Sendungen nach Titel, auf einem Sender oder allen, mit Beginn und Ende in UTC. Gib einen Titel, einen Sender oder beides an."
       description: Finds coming programmes by title, on one channel or all, with start and end in UTC. Give a title, a channel or both.
       kind: read
       input:
@@ -89,7 +95,9 @@ code:
         additionalProperties: false
     - name: recordings.list
       title: List recordings
-      de: { title: Aufnahmen auflisten }
+      de:
+        title: Aufnahmen auflisten
+        description: "Listet die geplanten, fertigen oder fehlgeschlagenen Aufnahmen mit Sender, Beginn in UTC, Zustand und Größe."
       description: Lists the planned, finished or failed recordings with channel, start in UTC, state and size.
       kind: read
       input:
@@ -104,19 +112,25 @@ code:
         additionalProperties: false
     - name: tuners.list
       title: Show tuners
-      de: { title: Tuner anzeigen }
+      de:
+        title: Tuner anzeigen
+        description: "Zeigt jeden Tuner (auch SAT>IP-Eingänge) mit dem, was er empfängt, Signal, SNR, Bitrate und Fehlern. Braucht einen Admin-Benutzer in TVHeadend."
       description: Shows each tuner (also SAT>IP inputs) with what it receives, signal, SNR, bitrate and errors. Needs an admin user in TVHeadend.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: clients.list
       title: Who is watching
-      de: { title: Wer schaut gerade }
+      de:
+        title: Wer schaut gerade
+        description: "Listet die laufenden Streams und Aufnahmen mit Client, Benutzer, Sender, Zustand und Fehlern. Braucht einen Admin-Benutzer in TVHeadend."
       description: Lists the running streams and recordings with client, user, channel, state and errors. Needs an admin user in TVHeadend.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: TVHeadend overview
-      de: { title: TVHeadend-Überblick }
+      de:
+        title: TVHeadend-Überblick
+        description: "Zeigt Name und Version von TVHeadend, wie viele Aufnahmen geplant und fehlgeschlagen sind und wie viele Tuner in Gebrauch sind."
       description: Shows name and version of TVHeadend, how many recordings are planned and failed and how many tuners are in use.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

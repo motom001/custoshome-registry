@@ -6,7 +6,7 @@ description: Reads state, statistics, query log, filter lists, clients and DNS r
 de:
   name: AdGuard Home
   description: Liest Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients und DNS-Umschreibungen von AdGuard Home im Heimnetz über seine lokale API, nie über eine Cloud. Ändert nichts.
-version: 0.2.1
+version: 0.2.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -49,19 +49,25 @@ code:
   tools:
     - name: system.info
       title: AdGuard Home overview
-      de: { title: AdGuard-Home-Überblick }
+      de:
+        title: AdGuard-Home-Überblick
+        description: "Zeigt die Version von AdGuard Home, ob der Schutz an oder pausiert ist, wo DNS lauscht, seit wann es läuft, wie viele Sperrlisten und Regeln an sind und ob Safe Browsing, Kindersicherung und sichere Suche an sind."
       description: Shows the version of AdGuard Home, whether protection is on or paused, where DNS listens, since when it runs, how many blocklists and rules are on, and whether safe browsing, parental control and safe search are on.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: stats.get
       title: Read the statistics
-      de: { title: Statistik lesen }
+      de:
+        title: Statistik lesen
+        description: "Liefert die Zahl der DNS-Anfragen und wie viele davon gesperrt wurden, über den Zeitraum, den AdGuard Home aufbewahrt, die mittlere Antwortzeit, die meistgefragten und meistgesperrten Domains, die aktivsten Clients und die Upstreams."
       description: Returns the number of DNS queries and how many were blocked over the period AdGuard Home keeps, the average answer time, and the most asked and most blocked domains, the most active clients and the upstreams.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: querylog.list
       title: Read the query log
-      de: { title: Abfrageprotokoll lesen }
+      de:
+        title: Abfrageprotokoll lesen
+        description: "Listet die neuesten DNS-Anfragen mit Zeit, Client, Domain, was AdGuard Home tat und welche Regel entschied. Filter nach einem Teil von Domain oder Client (search) und nach dem Ergebnis (status); 30, wenn limit nichts anderes sagt (höchstens 200)."
       description: Lists the newest DNS queries with time, client, domain, what AdGuard Home did and the rule that decided. Filter by part of a domain or client (search) and by what happened (status); 30 unless limit says otherwise (at most 200).
       kind: read
       input:
@@ -81,7 +87,9 @@ code:
         additionalProperties: false
     - name: domains.check
       title: Check a domain
-      de: { title: Domain prüfen }
+      de:
+        title: Domain prüfen
+        description: "Sagt, ob AdGuard Home eine Domain sperrt, erlaubt oder umschreibt und welche Regel welcher Liste entscheidet. Mit client so, wie für diesen Client."
       description: Says whether AdGuard Home blocks, allows or rewrites a domain, and which rule of which list decides. With client, as for that client.
       kind: read
       input:
@@ -106,19 +114,25 @@ code:
         additionalProperties: false
     - name: filters.list
       title: List filter lists and rules
-      de: { title: Filterlisten und Regeln auflisten }
+      de:
+        title: Filterlisten und Regeln auflisten
+        description: "Listet die Sperr- und Erlaubnislisten mit Regeln und letzter Aktualisierung, die eigenen Regeln und die gesperrten Dienste."
       description: Lists the blocklists and allowlists with rules and last update, the own rules and the blocked services.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: clients.list
       title: List clients
-      de: { title: Clients auflisten }
+      de:
+        title: Clients auflisten
+        description: "Listet die in AdGuard Home eingerichteten Clients mit Adressen, Tags und eigenen Einstellungen sowie die Clients, die AdGuard Home nur gesehen hat."
       description: Lists the clients set up in AdGuard Home with their addresses, tags and own settings, and the clients AdGuard Home only saw.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: rewrites.list
       title: List DNS rewrites
-      de: { title: DNS-Umschreibungen auflisten }
+      de:
+        title: DNS-Umschreibungen auflisten
+        description: "Listet die DNS-Umschreibungen, Domain und Antwort, und ob jede an ist."
       description: Lists the DNS rewrites, domain and answer, and whether each is on.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

@@ -6,7 +6,7 @@ description: Reads folders, their fields and documents, open tasks and deadlines
 de:
   name: Ablago
   description: Liest Mappen, ihre Angaben und Dokumente, offene Aufgaben und Fristen und den Text von Dokumenten aus Ablago, der Dokumentenablage des Zuhauses, über seine Schnittstelle mit einem Schlüssel „nur lesen“. Ändert nichts.
-version: 0.2.2
+version: 0.2.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -41,13 +41,17 @@ code:
   tools:
     - name: overview.get
       title: Ablago overview
-      de: { title: Ablago-Überblick }
+      de:
+        title: Ablago-Überblick
+        description: "Zählt neue Post, Mappen unter „Zu erledigen“ und überfällige Fristen, Erinnerungen und Aufgaben des Kontos, zu dem der Schlüssel gehört. Nur Zahlen."
       description: Counts new post, folders under "To do" and overdue deadlines, reminders and tasks of the account of the key. Numbers only.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: folders.search
       title: Search folders
-      de: { title: Mappen suchen }
+      de:
+        title: Mappen suchen
+        description: "Sucht die Mappen (Verträge, Rechnungen, Geräte, Personen …) nach Text in Titel, Feldern, Notizen und im Volltext ihrer Dokumente, wie das Suchfeld von Ablago. Liefert Titel, Typ, ID und wo der Text gefunden wurde."
       description: Searches the folders (contracts, invoices, devices, people …) by text in title, fields, notes and the full text of their documents, like the search field of Ablago. Returns title, type, id and where the text was found.
       kind: read
       input:
@@ -78,7 +82,9 @@ code:
         additionalProperties: false
     - name: folders.get
       title: Show a folder
-      de: { title: Mappe anzeigen }
+      de:
+        title: Mappe anzeigen
+        description: "Zeigt eine Mappe mit allen Feldern (Daten, Beträge, Kündigungsfristen, verknüpfte Mappen), ihren Dokumenten, Notizen, offenen Aufgaben, geplanten Erinnerungen und den Mappen, die auf sie zeigen. Kennwörter nie."
       description: Shows one folder with all its fields (dates, amounts, notice periods, linked folders), its documents, notes, open tasks, planned reminders and the folders that point to it. Passwords never.
       kind: read
       input:
@@ -96,7 +102,9 @@ code:
         additionalProperties: false
     - name: tasks.list
       title: List open tasks and deadlines
-      de: { title: Offene Aufgaben und Fristen auflisten }
+      de:
+        title: Offene Aufgaben und Fristen auflisten
+        description: "Listet die offenen Aufgaben des Kontos, zu dem der Schlüssel gehört, Fristen und Erinnerungen zuerst nach Datum, jeweils mit ihrer Mappe. Überfällige sind markiert."
       description: Lists the open tasks of the account of the key, deadlines and reminders first by date, each with its folder. Overdue ones are marked.
       kind: read
       input:
@@ -112,7 +120,9 @@ code:
         additionalProperties: false
     - name: inbox.list
       title: List the folders to do
-      de: { title: Zu erledigende Mappen auflisten }
+      de:
+        title: Zu erledigende Mappen auflisten
+        description: "Listet die Mappen unter „Zu erledigen“ in Ablago (neue Post, Fristen, Aufgaben) mit dem, was bei jeder offen ist."
       description: Lists the folders under "To do" in Ablago (new post, deadlines, tasks) with what is open in each.
       kind: read
       input:
@@ -128,7 +138,9 @@ code:
         additionalProperties: false
     - name: documents.text
       title: Read the text of a document
-      de: { title: Text eines Dokuments lesen }
+      de:
+        title: Text eines Dokuments lesen
+        description: "Liefert den Text eines Dokuments (Textebene des PDFs oder Texterkennung) in Stücken von bis zu 20.000 Zeichen. Die IDs kommen von folders.get."
       description: Returns the text of one document (text layer of the PDF or text recognition), in pieces of up to 20,000 characters. Ids come from folders.get.
       kind: read
       input:
@@ -151,7 +163,9 @@ code:
         additionalProperties: false
     - name: types.list
       title: List folder types
-      de: { title: Mappentypen auflisten }
+      de:
+        title: Mappentypen auflisten
+        description: "Listet die Mappentypen dieses Ablago (Vertrag, Rechnung, Gerät …) mit ihren Feldern, damit sich Suchen und Mappen lesen lassen."
       description: Lists the folder types of this Ablago (Contract, Invoice, Device …) with their fields, so searches and folders can be read.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

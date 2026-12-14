@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.1
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.2.0
 
 - Die Einstellungen „Benutzername des Proxys“ und „Passwort des Proxys“ sind entfallen: CustosHome erreicht den Xoro unter seiner lokalen Adresse. Dafür gespeicherte Werte werden nicht mehr geschickt und verschwinden beim nächsten Speichern der Einstellungen.

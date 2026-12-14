@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.1
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.4.0
 
 - Ganz Home Assistant in sieben weiteren Werkzeugen, über seine REST- und WebSocket-API: `config.read` (Entitäten- und Geräteregister, Bereiche, Etagen, Labels, Integrationen, Reparaturen, Systemlog, Add-ons, Energie, Grundeinstellungen), `automations.read` (Automationen, Skripte, Szenen mit Konfiguration, Läufen und Traces), `data.read` (Zustände, Verlauf, Langzeit-Statistiken, Logbuch, Templates, Aktionen), `api.read` (jeder lesende Befehl oder jedes GET).

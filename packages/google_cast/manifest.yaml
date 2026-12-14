@@ -6,7 +6,7 @@ description: Reads Chromecast, Android TV and Google TV with Cast in the home ne
 de:
   name: Google Cast
   description: Liest Chromecast, Android TV und Google TV mit Cast im Heimnetz über das lokale Cast-Protokoll, nie über die Cloud. Welche App läuft, was spielt, Lautstärke und Standby. Ändert nichts.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -32,19 +32,25 @@ code:
   tools:
     - name: devices.list
       title: List Cast devices
-      de: { title: Cast-Geräte auflisten }
+      de:
+        title: Cast-Geräte auflisten
+        description: "Listet das Cast-Gerät (Chromecast, Android TV, Google TV) mit der laufenden App, was gerade spielt, der Lautstärke und ob es im Standby oder nicht erreichbar ist."
       description: Lists the Cast device (Chromecast, Android TV, Google TV) with the app that runs, what plays, the volume and whether it is in standby or not reachable.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: devices.get
       title: Show a Cast device
-      de: { title: Cast-Gerät anzeigen }
+      de:
+        title: Cast-Gerät anzeigen
+        description: "Zeigt das Cast-Gerät vollständig, mit App, ihrem Statustext, Titel, Serie oder Künstler, Position, Lautstärke, Stummschaltung, Standby und ob der Fernseher seinen Eingang zeigt."
       description: Shows the Cast device in full, with app, its status text, title, series or artist, position, volume, mute, standby and whether the TV shows its input.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: Cast overview
-      de: { title: Cast-Überblick }
+      de:
+        title: Cast-Überblick
+        description: "Zeigt, ob das Cast-Gerät antwortet."
       description: Shows whether the Cast device answers.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

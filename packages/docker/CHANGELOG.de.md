@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.1
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.5.0
 
 - Ein Container im Host-Netz (`network_mode: host`) nennt keine Ports. `discovery.findings` nennt jetzt die TCP-Ports, die sein Image freigibt, damit CustosHome die Adresse des Hosts probiert statt einer öffentlichen Domain.

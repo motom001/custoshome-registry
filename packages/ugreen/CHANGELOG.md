@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.2.0
 
 - States in words instead of codes: system, temperature, fans, storage pools, volumes and disks ("normal", "degraded", "warning" …).

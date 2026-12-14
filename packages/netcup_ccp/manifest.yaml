@@ -6,7 +6,7 @@ description: Reads customer accounts, domains, DNS records and how far a change 
 de:
   name: netcup CCP
   description: Liest Kundenkonten, Domains, DNS-Einträge und wie weit eine Änderung ist, Mail-Einstellungen, Server und überwachte Websites aus deinem eigenen netcup-ccp-Panel im Heimnetz, mit dessen Lese-Token. Spricht nie direkt mit netcup. Ändert nichts.
-version: 0.2.1
+version: 0.2.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -42,13 +42,17 @@ code:
   tools:
     - name: accounts.list
       title: List customer accounts
-      de: { title: Kundenkonten auflisten }
+      de:
+        title: Kundenkonten auflisten
+        description: "Listet die netcup-Kundenkonten des Panels mit ID, Kundennummer, welche APIs von netcup sie nutzen und ob ihre Server verbunden sind."
       description: Lists the netcup customer accounts of the panel with id, customer number, which netcup APIs they use and whether their servers are connected.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: domains.list
       title: List domains
-      de: { title: Domains auflisten }
+      de:
+        title: Domains auflisten
+        description: "Listet die Domains jedes Kundenkontos oder eines einzelnen."
       description: Lists the domains of every customer account, or of one.
       kind: read
       input:
@@ -63,7 +67,9 @@ code:
         additionalProperties: false
     - name: dns.records
       title: Show DNS records
-      de: { title: DNS-Einträge anzeigen }
+      de:
+        title: DNS-Einträge anzeigen
+        description: "Zeigt die DNS-Zone einer Domain bei netcup (TTL, Seriennummer, DNSSEC, welche API) und ihre Einträge. Filter nach Typ oder Host."
       description: Shows the DNS zone of a domain at netcup (TTL, serial, DNSSEC, which API) and its records. Filter by type or host.
       kind: read
       input:
@@ -98,7 +104,9 @@ code:
         additionalProperties: false
     - name: dns.status
       title: Check where DNS changes have arrived
-      de: { title: Prüfen, wo DNS-Änderungen angekommen sind }
+      de:
+        title: Prüfen, wo DNS-Änderungen angekommen sind
+        description: "Fragt die Nameserver von netcup und öffentliche Resolver, wie weit jede Eintragsgruppe einer Domain gekommen ist (in der Warteschlange, bei netcup gespeichert, auf den Nameservern von netcup, weltweit gesehen), mit der letzten Änderung im Panel."
       description: Asks netcup's name servers and public resolvers how far each record set of a domain has got (queued, saved at netcup, on netcup's name servers, seen worldwide), with the last change made in the panel.
       kind: read
       input:
@@ -121,7 +129,9 @@ code:
         additionalProperties: false
     - name: mail.check
       title: Check mail settings
-      de: { title: Mail-Einstellungen prüfen }
+      de:
+        title: Mail-Einstellungen prüfen
+        description: "Prüft, wie andere Mailserver eine Domain sehen (MX, SPF, DKIM, DMARC, DNSSEC), jeweils mit Urteil und den gefundenen Werten."
       description: Checks how other mail servers see a domain (MX, SPF, DKIM, DMARC, DNSSEC), each with a verdict and the values found.
       kind: read
       input:
@@ -144,7 +154,9 @@ code:
         additionalProperties: false
     - name: servers.list
       title: List servers
-      de: { title: Server auflisten }
+      de:
+        title: Server auflisten
+        description: "Listet die Server aus dem Server Control Panel von netcup mit Zustand, Laufzeit, IP-Adressen, Kernen, Arbeitsspeicher und Festplatte. Filter nach Konto oder einem Teil des Namens."
       description: Lists the servers from netcup's Server Control Panel with state, uptime, IP addresses, cores, memory and disk. Filter by account or part of the name.
       kind: read
       input:
@@ -166,7 +178,9 @@ code:
         additionalProperties: false
     - name: sites.list
       title: Check websites and certificates
-      de: { title: Websites und Zertifikate prüfen }
+      de:
+        title: Websites und Zertifikate prüfen
+        description: "Zeigt die Websites, die das Panel überwacht, mit Statuscode, Antwortzeit und wie lange ihre Zertifikate gültig sind."
       description: Shows the websites the panel watches with status code, response time and how long their certificates are valid.
       kind: read
       input:
@@ -181,7 +195,9 @@ code:
         additionalProperties: false
     - name: system.info
       title: Panel overview
-      de: { title: Panel-Überblick }
+      de:
+        title: Panel-Überblick
+        description: "Zeigt die Version von netcup-ccp, wie viele Kundenkonten es hat, ob seine Anmeldung an ist und ob es seine Daten behält."
       description: Shows the version of netcup-ccp, how many customer accounts it has, whether its sign-in is on and whether it keeps its data.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

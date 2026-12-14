@@ -6,7 +6,7 @@ description: Reads proxy hosts, redirections, 404 hosts, streams, certificates a
 de:
   name: Nginx Proxy Manager
   description: Liest Proxy-Hosts, Weiterleitungen, 404-Hosts, Streams, Zertifikate und Zugriffslisten von Nginx Proxy Manager im Heimnetz über seine eigene API, nie über eine Cloud. Ändert nichts.
-version: 0.2.1
+version: 0.2.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -50,7 +50,9 @@ code:
   tools:
     - name: hosts.list
       title: List hosts
-      de: { title: Hosts auflisten }
+      de:
+        title: Hosts auflisten
+        description: "Listet die Proxy-Hosts mit ihrem Ziel, die Weiterleitungen und 404-Hosts, mit HTTPS, Zertifikat, Zugriffsliste und ob jeder an ist oder von Nginx abgelehnt wird. Filter nach Art oder einem Teil von Domain oder Ziel."
       description: Lists the proxy hosts with their target, redirections and 404 hosts, with https, certificate, access list and whether each is on or refused by Nginx. Filter by kind or part of a domain or target.
       kind: read
       input:
@@ -64,7 +66,9 @@ code:
         additionalProperties: false
     - name: hosts.get
       title: Show a host
-      de: { title: Host anzeigen }
+      de:
+        title: Host anzeigen
+        description: "Zeigt einen Host mit Ziel, Zertifikat und wann es abläuft, HTTPS, HTTP/2, HSTS, WebSockets, Zugriffsliste, eigenen Locations und einem etwaigen Nginx-Fehler. Zeigt nie eigene Nginx-Konfiguration."
       description: Shows one host with target, certificate and when it runs out, https, HTTP/2, HSTS, websockets, access list, custom locations and any Nginx error. Never shows custom Nginx configuration.
       kind: read
       input:
@@ -81,25 +85,33 @@ code:
         additionalProperties: false
     - name: streams.list
       title: List streams
-      de: { title: Streams auflisten }
+      de:
+        title: Streams auflisten
+        description: "Listet die TCP- und UDP-Streams mit eingehendem Port und Ziel."
       description: Lists the TCP and UDP streams with incoming port and target.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: certificates.list
       title: List certificates
-      de: { title: Zertifikate auflisten }
+      de:
+        title: Zertifikate auflisten
+        description: "Listet die Zertifikate, die bald ablaufenden zuerst, mit Domains, Anbieter, verbleibenden Tagen und wie viele Hosts jedes nutzen."
       description: Lists the certificates, soonest to run out first, with domains, provider, days left and how many hosts use each.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: access_lists.list
       title: List access lists
-      de: { title: Zugriffslisten auflisten }
+      de:
+        title: Zugriffslisten auflisten
+        description: "Listet die Zugriffslisten mit wie vielen Benutzern, die sich mit Kennwort anmelden, welchen Adressen erlaubt oder verweigert sind und wie viele Hosts jede nutzen. Zeigt nie Benutzernamen oder Kennwörter."
       description: Lists the access lists with how many users sign in with a password, which addresses are allowed or denied, and how many hosts use each. Never shows user names or passwords.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: Nginx Proxy Manager overview
-      de: { title: Nginx-Proxy-Manager-Überblick }
+      de:
+        title: Nginx-Proxy-Manager-Überblick
+        description: "Zeigt die Version von Nginx Proxy Manager, wie viele Hosts und Streams es gibt, welche aus sind oder von Nginx abgelehnt werden und welches Zertifikat als Nächstes abläuft."
       description: Shows the version of Nginx Proxy Manager, how many hosts and streams there are, which are off or refused by Nginx, and which certificate runs out next.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

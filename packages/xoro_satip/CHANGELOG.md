@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.2.0
 
 - The settings "User name of the proxy" and "Password of the proxy" are gone: CustosHome reaches the Xoro at its local address. Values saved for them are no longer sent and disappear the next time the settings are saved.
