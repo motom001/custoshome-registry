@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- When the box cannot be reached, the answer says why: a self-signed certificate CustosHome does not trust yet (with the way to trust it under "Check certificate", or `http://<box>:49000`), a closed port, a name that cannot be resolved, or no answer at all (another VLAN, a second router, a firewall). The reason CustosHome names follows in brackets.
+- `fritzbox.box.read` with `ports` says that shares set per device, above all an Exposed Host, are not visible over TR-064, so zero forwardings does not mean the box forwards nothing.
+- Setting up: a certificate trusted elsewhere counts only where its names cover the address; the box's certificate names `fritz.box`, not always its IP address.
+
 ## 0.1.0
 
 - First version: reads a FRITZ!Box in the home network through TR-064, signed in with its own user (HTTP digest authentication), with only four tools.

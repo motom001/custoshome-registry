@@ -1,6 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { createServer as createTlsServer } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import {
@@ -386,6 +390,12 @@ let server: Server;
 let box: string;
 let password = PASSWORD;
 let userSetting = USER;
+/** Another address for the settings than the made-up box: a self-signed HTTPS box, a closed port. */
+let addressSetting = "";
+let tlsServer: Server;
+let tlsBox: string;
+let closedBox: string;
+let certDir: string;
 const asked: string[] = [];
 /** Every action that is no Get…, as service#action with its arguments. */
 const changes: string[] = [];
@@ -495,6 +505,34 @@ beforeAll(async () => {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   box = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
+  // A box with its own self-signed certificate, made for the test with openssl; nothing is kept.
+  certDir = mkdtempSync(join(tmpdir(), "fritzbox-cert-"));
+  execFileSync(
+    "openssl",
+    ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"].concat([
+      "-keyout",
+      join(certDir, "box.key"),
+      "-out",
+      join(certDir, "box.crt"),
+      "-days",
+      "2",
+      "-subj",
+      "/CN=fritz.box",
+    ]),
+    { stdio: "ignore" },
+  );
+  tlsServer = createTlsServer(
+    { key: readFileSync(join(certDir, "box.key")), cert: readFileSync(join(certDir, "box.crt")) },
+    (_req, res) => res.end("<root/>"),
+  );
+  await new Promise<void>((done) => tlsServer.listen(0, "127.0.0.1", done));
+  tlsBox = `https://127.0.0.1:${(tlsServer.address() as AddressInfo).port}`;
+  // A port where nothing listens: opened once for a free number, then closed.
+  const free = createServer();
+  await new Promise<void>((done) => free.listen(0, "127.0.0.1", done));
+  closedBox = `http://127.0.0.1:${(free.address() as AddressInfo).port}`;
+  await new Promise<void>((done) => free.close(() => done()));
+
   const manifest = parseManifestText(readFileSync(`${dir}/manifest.yaml`, "utf8")).value;
   const { code, problems } = readCode((manifest as { code: unknown }).code, app);
   expect(code).not.toBeNull();
@@ -517,13 +555,24 @@ beforeAll(async () => {
     logger: memoryLogger(),
     limits: { seconds: 10 },
   });
-  runner.useSettings(async () => ({ address: box, user: userSetting, password }));
+  runner.useSettings(async () => ({ address: addressSetting || box, user: userSetting, password }));
   await runner.load([
-    { id: "fritzbox", name: "FRITZ!Box", version: "0.1.0", module, code: code!, confirmed: [box] },
+    {
+      id: "fritzbox",
+      name: "FRITZ!Box",
+      version: "0.1.1",
+      module,
+      code: code!,
+      confirmed: [box, tlsBox, closedBox],
+    },
   ]);
   tools = new Map(runner.tools().map((t) => [t.name, t]));
 });
-afterAll(() => new Promise<void>((done) => server.close(() => done())));
+afterAll(async () => {
+  await new Promise<void>((done) => server.close(() => done()));
+  await new Promise<void>((done) => tlsServer.close(() => done()));
+  rmSync(certDir, { recursive: true, force: true });
+});
 
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const { text } = await tools.get(name)!.run(input);
@@ -618,9 +667,9 @@ describe("fritzbox package", () => {
         "  link over WLAN AP:5G:0 to fritz.box, 1.2 Gbit/s / 960.0 Mbit/s\n" +
         "1 other device in the home network (fritzbox.devices.list)\n",
     );
-    expect(await run("fritzbox.box.read", { area: "ports" })).toContain(
-      'TCP 8443 -> 192.168.178.30:443  "NAS"',
-    );
+    const ports = await run("fritzbox.box.read", { area: "ports" });
+    expect(ports).toContain('TCP 8443 -> 192.168.178.30:443  "NAS"');
+    expect(ports).toContain("above all an Exposed Host");
     expect(await run("fritzbox.box.read", { area: "dect" })).toBe(
       "DECT handsets: 1\n  Handset kitchen (FRITZ!Fon C6)\n",
     );
@@ -753,6 +802,22 @@ describe("fritzbox package", () => {
       );
     } finally {
       password = PASSWORD;
+    }
+  });
+
+  it("says why the box cannot be reached: an untrusted certificate, a closed port", async () => {
+    try {
+      addressSetting = tlsBox;
+      const tls = await run("fritzbox.overview");
+      expect(tls).toContain("self-signed certificate, and CustosHome does not trust it yet");
+      expect(tls).toContain('"Check certificate"');
+      expect(tls).toContain("DEPTH_ZERO_SELF_SIGNED_CERT");
+      addressSetting = closedBox;
+      const closed = await run("fritzbox.overview");
+      expect(closed).toContain("The FRITZ!Box refuses the connection on this port.");
+      expect(closed).toContain("ECONNREFUSED");
+    } finally {
+      addressSetting = "";
     }
   });
 

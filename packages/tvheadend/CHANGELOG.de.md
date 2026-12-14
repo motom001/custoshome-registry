@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.2
+
+- Einrichten: Der Zugriffseintrag braucht „Rights“ unter „Change parameters“, sonst übergeht TVHeadend die angehakten Rechte. Ein 403 sagt das jetzt.
+
 ## 0.2.1
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.

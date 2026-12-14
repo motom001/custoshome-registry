@@ -212,7 +212,8 @@ static int32_t explain(int32_t status) {
     return say("TVHeadend does not let the package in (401). Check user name and password, and set the "
                "authentication type of TVHeadend to \"Both plain and digest\" (README of the package).");
   if (status == 403)
-    return say("The TVHeadend user lacks the right for this (403). Tuners and clients need an admin user.");
+    return say("TVHeadend refuses this (403). In the access entry of the user, \"Change parameters\" must include \"Rights\", "
+               "otherwise the ticked rights do not count; tuners and clients also need \"Admin\".");
   if (status == 404) return say("TVHeadend does not know this (404). Is the address the one of TVHeadend?");
   if (status == 0) return say("TVHeadend answered something that is not JSON. Is the address the one of TVHeadend?");
   if (status < 0) return say("TVHeadend cannot be reached at the address in the settings.");

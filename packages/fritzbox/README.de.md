@@ -18,7 +18,7 @@ Das Paket spricht mit der FRITZ!Box **im Heimnetz** über TR-064, die Schnittste
 | Benutzername          | der Benutzer aus Schritt 2; nur leer, wenn deine Box allein mit ihrem Kennwort anmeldet              |
 | Kennwort              | das Kennwort dieses Benutzers; CustosHome hält es versiegelt, der Assistent sieht es nie             |
 
-4. Über HTTPS zeigt die FRITZ!Box ein selbst signiertes Zertifikat: In den Einstellungen der Verbindung das Zertifikat der Adresse prüfen und ihm vertrauen. Ab dann wird nur genau dieses Zertifikat angenommen.
+4. Über HTTPS zeigt die FRITZ!Box ein selbst signiertes Zertifikat: In den Einstellungen der Verbindung das Zertifikat genau dieser Adresse (mit Port 49443) prüfen und ihm dort vertrauen. Ab dann wird nur genau dieses Zertifikat angenommen. Ein anderswo vertrautes Zertifikat gilt nur, wo seine Namen die Adresse abdecken: Das Zertifikat der Box nennt `fritz.box`, nicht immer ihre IP-Adresse.
 
 CustosHome erkennt eine FRITZ!Box auf der Seite „Gefunden“ an ihrer Ankündigung im Netz (SSDP), am Titel ihrer Weboberfläche oder, nur als Hinweis, an der Netzwerkkarte von AVM, und trägt die Adresse ein.
 

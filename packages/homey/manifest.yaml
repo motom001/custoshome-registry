@@ -2,11 +2,11 @@
 schema: 1
 id: homey
 name: Homey
-description: Reads rooms, devices, flows, moods and history of a Homey Pro in the home network through its local API, never through the cloud. Changes nothing.
+description: Reads and, where you allow it, changes a Homey Pro or Homey Self-Hosted Server in the home network through its local Web API, never through the cloud (rooms, devices, flows with their cards, moods, variables, users, Insights; set device values, start and edit flows, rename and move devices).
 de:
   name: Homey
-  description: Liest Räume, Geräte, Flows, Stimmungen und Verläufe eines Homey Pro im Heimnetz über seine lokale API, nie über die Cloud. Ändert nichts.
-version: 0.2.1
+  description: Liest und ändert, wo du es erlaubst, einen Homey Pro oder Homey Self-Hosted Server im Heimnetz über seine lokale Web-API, nie über die Cloud (Räume, Geräte, Flows mit ihren Karten, Stimmungen, Variablen, Benutzer, Insights; Gerätewerte setzen, Flows starten und bearbeiten, Geräte umbenennen und verschieben).
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -35,10 +35,10 @@ code:
       name: API key
       type: secret
       required: true
-      help: Create it in the Homey web app under Settings, API Keys, with only the read rights named in the README of the package.
+      help: Create it in the Homey web app under Settings, API Keys. The read rights from the README let every read tool work; the write tools need the rights named there too.
       de:
         name: API-Schlüssel
-        help: Leg ihn in der Homey-Web-App an unter Einstellungen, API-Schlüssel, nur mit den Leserechten aus dem README des Pakets.
+        help: Leg ihn in der Homey-Web-App an unter Einstellungen, API-Schlüssel. Mit den Leserechten aus dem README arbeiten alle Lesewerkzeuge; die Schreibwerkzeuge brauchen zusätzlich die dort genannten Rechte.
   tools:
     - name: rooms.list
       title: List rooms
@@ -105,9 +105,20 @@ code:
     - name: automations.list
       title: List flows
       de: { title: Flows auflisten }
-      description: Lists the flows and advanced flows of Homey and whether each is on.
+      description: "Lists the flows and advanced flows of Homey with folder and whether each is on (query narrows by name or folder). With flow: that one flow with every card (when, and if, then; for an advanced flow each card with what follows it), the card ids and their arguments, as homey.flows.change takes them."
       kind: read
-      input: { type: object, properties: {}, additionalProperties: false }
+      input:
+        type: object
+        properties:
+          query: { type: string, maxLength: 80, description: Part of the name of a flow or folder. }
+          flow:
+            {
+              type: string,
+              maxLength: 120,
+              description: Id (homey:…) or name of one flow,
+              for its cards.,
+            }
+        additionalProperties: false
     - name: scenes.list
       title: List moods
       de: { title: Stimmungen auflisten }
@@ -117,7 +128,7 @@ code:
     - name: history.get
       title: Read the history of a value
       de: { title: Verlauf eines Werts lesen }
-      description: Returns how one value of a device developed over the last hour, day, week or month, with lowest, highest, average and last value. Without value, the device's main value.
+      description: "Returns how one value of a device developed over the last hour, day, week or month, with lowest, highest, average and last value. Without value, the device's main value. With log instead of device: any Insights log (energy, apps, Homey itself) as homey.home.read with area insights names it."
       kind: read
       input:
         type: object
@@ -141,7 +152,12 @@ code:
               enum: [hour, day, week, month],
               description: How far back; day unless given.,
             }
-        required: [device]
+          log:
+            {
+              type: string,
+              maxLength: 300,
+              description: 'Instead of device: an Insights log as "<owner uri>/<log id>", e.g. homey:manager:energy/power.',
+            }
         additionalProperties: false
     - name: system.info
       title: Homey overview
@@ -149,3 +165,119 @@ code:
       description: Shows the model and version of Homey, how long it runs and how many devices are not reachable.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
+    - name: home.read
+      title: Read more of Homey
+      de: { title: Mehr von Homey lesen }
+      description: "Reads one area: variables (Logic variables with type and value), users (name, role, home or away, asleep), insights (every Insights log with its last value, for homey.history.get), flow_cards (the trigger, condition and action cards Homey offers, with id, arguments and tokens: what a new flow is built from; kind and query narrow), flow_folders, flow_tokens (tags with their values), apps (installed apps, version, state). Or path: any GET of the local Web API below /api/manager/, e.g. /api/manager/energy/live. Secrets and e-mail addresses are never shown."
+      kind: read
+      input:
+        type: object
+        properties:
+          area:
+            type: string
+            enum: [variables, users, insights, flow_cards, flow_folders, flow_tokens, apps]
+          query: { type: string, maxLength: 80, description: Part of the name, title, id or owner. }
+          kind:
+            type: string
+            enum: [trigger, condition, action]
+            description: "flow_cards: only this kind."
+          limit:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 500,
+              description: At most this many entries,
+              100 unless given.,
+            }
+          path:
+            {
+              type: string,
+              maxLength: 400,
+              description: "Instead of area: a GET path of the Web API, starting with /api/manager/.",
+            }
+        additionalProperties: false
+    - name: devices.control
+      title: Control devices, flows and moods
+      de: { title: Geräte, Flows und Stimmungen steuern }
+      description: "Controls the home; you see first what would happen, before and after. action: device_set (device, value: a standard name such as on_off, level, target_temperature, position or Homey's own capability, to: the new value in the unit devices.get shows, e.g. true, 70 for 70 %, 21.5), flow_start (flow: starts it now), mood_set (mood: its devices take the stored values)."
+      kind: write
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [device_set, flow_start, mood_set] }
+          device: { type: string, maxLength: 120, description: Id (homey:…) or name of the device. }
+          value:
+            {
+              type: string,
+              maxLength: 80,
+              description: "device_set: which value; the device's main value unless given.",
+            }
+          to: { description: "device_set: the new value: true/false, a number or text." }
+          flow: { type: string, maxLength: 120, description: Id (homey:…) or name of the flow. }
+          mood: { type: string, maxLength: 120, description: Id (homey:…) or name of the mood. }
+        required: [action]
+        additionalProperties: false
+    - name: home.change
+      title: Rename and move devices, set variables
+      de: { title: Geräte umbenennen und verschieben, Variablen setzen }
+      description: "Changes how the home is set up; you see first what would change, before and after. action: device_rename (device, name), device_move (device, room: into another room/zone), variable_set (variable, to: the new value of a Logic variable; flows that react to it run)."
+      kind: write
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [device_rename, device_move, variable_set] }
+          device: { type: string, maxLength: 120, description: Id (homey:…) or name of the device. }
+          name:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 120,
+              description: "device_rename: the new name.",
+            }
+          room:
+            {
+              type: string,
+              maxLength: 120,
+              description: "device_move: id (homey:…) or name of the room (zone).",
+            }
+          variable:
+            { type: string, maxLength: 120, description: Id (homey:…) or name of the variable. }
+          to:
+            {
+              description: "variable_set: the new value: true/false, a number or text, after its type.",
+            }
+        required: [action]
+        additionalProperties: false
+    - name: flows.change
+      title: Create and change flows
+      de: { title: Flows anlegen und ändern }
+      description: "Creates and changes flows; you see first the cards before and after. action: flow_on / flow_off (flow), flow_update (flow, changes: only the fields to change; a standard flow has name, folder, enabled, trigger, conditions, actions, an advanced flow name, folder, enabled, cards), flow_create (new_flow: a standard flow {name, trigger: {id, args}, conditions: [{id, args, inverted, group}], actions: [{id, args, group}]} or an advanced flow {name, cards: {…}}). Card ids and arguments: homey.home.read with area flow_cards; an existing flow as an example: homey.automations.list with flow. Flows are never deleted here."
+      kind: write
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [flow_on, flow_off, flow_update, flow_create] }
+          flow: { type: string, maxLength: 120, description: Id (homey:…) or name of the flow. }
+          changes:
+            { type: object, description: "flow_update: the fields to change and their new values." }
+          new_flow: { type: object, description: "flow_create: the new flow." }
+        required: [action]
+        additionalProperties: false
+    - name: api.change
+      title: Change through any endpoint
+      de: { title: Über beliebigen Endpunkt ändern }
+      description: "Sends POST, PUT or DELETE to the local Web API of Homey with a JSON body, for what the other tools do not cover (for example a device's settings or a zone). Only below /api/manager/ devices, flow, logic, zones, moods and insights; never users, system, updates or apps. The preview shows the request and, for PUT and DELETE, what the path holds now. Use homey.devices.control, homey.home.change and homey.flows.change where they fit."
+      kind: write
+      input:
+        type: object
+        properties:
+          method: { type: string, enum: [POST, PUT, DELETE] }
+          path:
+            {
+              type: string,
+              maxLength: 400,
+              description: "The path, e.g. /api/manager/zones/zone/<id>.",
+            }
+          body: { description: The JSON body. }
+        required: [method, path]
+        additionalProperties: false

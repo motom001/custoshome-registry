@@ -302,7 +302,7 @@ describe("tvheadend package", () => {
     admin = false;
     expect(await run("tvheadend.system.info")).not.toContain("Tuners");
     expect(await run("tvheadend.tuners.list")).toBe(
-      "The TVHeadend user lacks the right for this (403). Tuners and clients need an admin user.",
+      'TVHeadend refuses this (403). In the access entry of the user, "Change parameters" must include "Rights", otherwise the ticked rights do not count; tuners and clients also need "Admin".',
     );
     admin = true;
   });

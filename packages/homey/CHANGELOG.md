@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Changes with confirmation, each tool off until allowed, the preview names before and after: `homey.devices.control` (set a device value, start a flow, set a mood), `homey.home.change` (rename a device, move it to another room, set a variable), `homey.flows.change` (switch a flow on or off, edit it, create one; cards are checked against what Homey offers) and `homey.api.change` for any other change of devices, flows, Logic, zones, moods and Insights. They need the matching rights of the API key (README).
+- `homey.automations.list` shows one flow with every card, its arguments and delays, and the folders.
+- `homey.home.read` reads variables, users, every Insights log, the flow cards Homey offers, flow folders, tags, apps, and any GET path of the Web API.
+- `homey.history.get` reads any Insights log too (`log`), and yes/no values.
+- A name that fits several devices or flows is no longer guessed: the answer names them.
+- API keys, passwords, tokens and e-mail addresses are never shown.
+
 ## 0.2.1
 
 - The description and the changes come in German too (`README.de.md`, `CHANGELOG.de.md`); CustosHome shows them when its interface is German.
