@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.2
+
+- Die Funde tragen deutsche Namen (AVM-Netzwerkkarte, FRITZ!Box-Weboberfläche) für die deutsche Katalogseite.
+
 ## 0.1.1
 
 - Ist die Box nicht erreichbar, sagt die Antwort warum: ein selbst signiertes Zertifikat, dem CustosHome noch nicht vertraut (mit dem Weg, ihm unter „Zertifikat prüfen“ zu vertrauen, oder `http://<box>:49000`), ein geschlossener Port, ein Name, der sich nicht auflösen lässt, oder gar keine Antwort (anderes VLAN, zweiter Router, Firewall). Den Grund, den CustosHome nennt, gibt sie in Klammern dazu.

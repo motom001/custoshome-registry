@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- The findings carry German names (AVM-Netzwerkkarte, FRITZ!Box-Weboberfläche) for the German catalogue page.
+
 ## 0.1.1
 
 - When the box cannot be reached, the answer says why: a self-signed certificate CustosHome does not trust yet (with the way to trust it under "Check certificate", or `http://<box>:49000`), a closed port, a name that cannot be resolved, or no answer at all (another VLAN, a second router, a firewall). The reason CustosHome names follows in brackets.
