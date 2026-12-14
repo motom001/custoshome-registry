@@ -35,8 +35,8 @@ jobs:
   registry:
     uses: motom001/basis-app/.github/workflows/registry.yml@main
     with:
-      # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip), net_ws (zigbee2mqtt), net_tls (google_cast) and net_header (ugreen) need 0.11.1-next.202612131649; several instances (printer, google_cast and the device packages) need 0.11.1-next.202612131845.
-      tools: "0.11.1-next.202612131845"
+      # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip), net_ws (zigbee2mqtt), net_tls (google_cast) and net_header (ugreen) need 0.11.1-next.202612131649; several instances (printer, google_cast and the device packages) need 0.11.1-next.202612131845. The catalogue website in the look of Ablago (icons, logo, links) needs 0.11.1-next.202612140045.
+      tools: "0.11.1-next.202612140045"
       publish: true
     permissions:
       contents: read
