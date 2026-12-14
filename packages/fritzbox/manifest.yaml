@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes an AVM FRITZ!Box in the home
 de:
   name: FRITZ!Box
   description: Liest und ändert, wo du es erlaubst, eine AVM FRITZ!Box im Heimnetz über TR-064, nie über MyFRITZ! oder eine andere Cloud (Internetleitung, WLAN, Geräte im Heimnetz, Mesh, Portfreigaben, DECT, Smart Home, Anrufe, Anrufbeantworter, Ereignisse, Updates und jede weitere Aktion von TR-064).
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
