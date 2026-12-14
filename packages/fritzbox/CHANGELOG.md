@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- When the box cannot be reached, the answer says why: a self-signed certificate CustosHome does not trust yet (with the way to trust it under "Check certificate", or `http://<box>:49000`), a closed port, a name that cannot be resolved, or no answer at all (another VLAN, a second router, a firewall). The reason CustosHome names follows in brackets.
+
 ## 0.1.0
 
 - First version: reads a FRITZ!Box in the home network through TR-064, signed in with its own user (HTTP digest authentication), with only four tools.
