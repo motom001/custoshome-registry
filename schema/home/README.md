@@ -15,11 +15,11 @@ Smart home packages (Home Assistant, Homey, Hue, Zigbee2MQTT …) answer `rooms.
 Each package checks its answers in its own test, with its own made-up home:
 
 ```ts
-import { expectHome } from "../../../scripts/home.ts";
+import { homeProblems } from "../../../scripts/home.ts";
 
 it("speaks the shared language home 1", async () => {
-  expectHome("rooms.list", (await call("hue.rooms.list")).data);
+  expect(homeProblems("rooms.list", (await call("hue.rooms.list")).data)).toEqual([]);
 });
 ```
 
-`expectHome` names every problem at once (`/values/level/unit must be equal to constant`).
+`homeProblems` names every problem at once (`/values/level/unit must be equal to constant`).

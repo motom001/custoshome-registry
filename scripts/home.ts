@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { Ajv, type ValidateFunction } from "ajv";
-import { expect } from "vitest";
 
 /**
  * The shared language `home` 1 (CustosHome ADR 0003): every package that declares a tool in `contents/home.yaml`
@@ -26,9 +25,4 @@ export function homeProblems(tool: HomeTool, data: unknown): string[] {
     (e) =>
       `${e.instancePath || "/"} ${e.message}${e.params && "additionalProperty" in e.params ? `: ${String(e.params.additionalProperty)}` : ""}`,
   );
-}
-
-/** Fails the test with every problem at once. */
-export function expectHome(tool: HomeTool, data: unknown) {
-  expect(homeProblems(tool, data), `${tool} does not speak home 1`).toEqual([]);
 }

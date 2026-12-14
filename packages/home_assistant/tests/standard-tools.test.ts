@@ -10,7 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
-import { expectHome } from "../../../scripts/home.ts";
+import { type HomeTool, homeProblems } from "../../../scripts/home.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -286,13 +286,18 @@ describe("home_assistant standard tools", () => {
   });
 
   it("speaks the shared language home 1", async () => {
-    for (const tool of ["rooms.list", "devices.list", "scenes.list"] as const) {
-      expectHome(tool, (await call(`home_assistant.${tool}`)).data);
-    }
+    const problems: string[] = [];
+    const check = async (tool: HomeTool, input: Record<string, unknown> = {}) =>
+      problems.push(
+        ...homeProblems(tool, (await call(`home_assistant.${tool}`, input)).data).map(
+          (p) => `${tool} ${p}`,
+        ),
+      );
+    for (const tool of ["rooms.list", "devices.list", "scenes.list"] as const) await check(tool);
     const { devices } = (await call("home_assistant.devices.list")).data as {
       devices: { id: string }[];
     };
-    for (const d of devices)
-      expectHome("devices.get", (await call("home_assistant.devices.get", { device: d.id })).data);
+    for (const d of devices) await check("devices.get", { device: d.id });
+    expect(problems).toEqual([]);
   });
 });
