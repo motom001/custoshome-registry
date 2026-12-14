@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes the network of a TP-Link Oma
 de:
   name: Omada
   description: Liest und ändert, wo du es erlaubst, das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, Clients, WLANs, VLANs, Switch-Ports, Firewall, Firmware und jeder weitere Endpunkt der Open API).
-version: 0.3.1
+version: 0.3.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -62,6 +62,7 @@ code:
       title: Network overview
       de:
         title: Netzwerk-Überblick
+        description: "Zeigt je Standort, ob die Internetleitung online ist (IP, Anbieter, Latenz, Verlust), wie viele Gateways, Switches und Access Points verbunden sind, die Clients und welches Gerät nicht verbunden ist."
       description: Shows per site whether the internet line is online (IP, provider, latency, loss), how many gateways, switches and access points are connected, the clients, and which device is not connected.
       kind: read
       input:
@@ -76,6 +77,7 @@ code:
       title: Network devices
       de:
         title: Netzwerkgeräte
+        description: "Listet Gateways, Switches und Access Points mit Zustand, IP, Laufzeit, CPU, Arbeitsspeicher, Firmware und Uplink. Mit device alles über dieses eine Gerät (bei einem Access Point die Funkmodule mit Kanal, Breite, Sendeleistung und Auslastung; bei einem Gateway seine WAN-Ports) und ob es neuere Firmware gibt."
       description: "Lists gateways, switches and access points with state, IP, uptime, CPU, memory, firmware and uplink. With device: everything about that one device (for an access point the radios with channel, width, power and utilisation; for a gateway its WAN ports) and whether newer firmware exists."
       kind: read
       input:
@@ -95,6 +97,7 @@ code:
       title: Clients
       de:
         title: Clients
+        description: "Listet die jetzt verbundenen Clients mit IP, WLAN (Netz, Access Point, Signal) oder kabelgebundenem Port, wie lange und wie viel Datenverkehr. Mit known true jeden Client, den der Controller kennt, auch offline, die neuesten zuerst (hours grenzt ein). Mit client alles über diesen einen Client (VLAN, Kanal, SNR, Datenraten, Ratenbegrenzung, feste IP, gesperrt)."
       description: "Lists the clients connected now with IP, Wi-Fi (network, access point, signal) or wired port, how long and how much traffic. With known true: every client the controller knows, offline ones too, newest first (hours narrows). With client: everything about that one client (VLAN, channel, SNR, rates, rate limit, fixed IP, blocked)."
       kind: read
       input:
@@ -126,6 +129,7 @@ code:
       title: Read alerts and events
       de:
         title: Warnungen und Ereignisse lesen
+        description: "Liefert die Alarme (oder mit kind events die Ereignisse) der letzten Stunden, 24, wenn hours nichts anderes sagt (höchstens 720)."
       description: Returns the alerts (or with kind events the events) of the last hours, 24 unless hours says otherwise (at most 720).
       kind: read
       input:
@@ -148,6 +152,7 @@ code:
       title: Read network settings and statistics
       de:
         title: Netzwerk-Einstellungen und Statistiken lesen
+        description: "Liest einen Bereich eines Standorts. Aufbau: sites, wlans (WLANs je WLAN-Gruppe: an/aus, Bänder, Sicherheit, versteckt, Gast, VLAN), networks (LAN-Netze und VLANs mit Subnetz und DHCP), ports (Switch-Ports: Verbindung, Geschwindigkeit, PoE mit Leistung, Profil; device und port grenzen ein), firmware (neuere Firmware je Gerät). Einstellungen: internet (WAN, Lastverteilung), firewall, gateway_acls, switch_acls, ap_acls, port_forwardings, one_to_one_nat, static_routes, policy_routes, dhcp_reservations, dhcp_leases, ddns, lan_dns, vpn, wireguard, wireguard_peers, vpn_tunnels, port_profiles, ap_groups, ip_groups, time_ranges, rate_limits, radius, ntp. Statistik (hours zurück, 24, wenn nichts angegeben ist): dashboard, wifi_summary, traffic, traffic_distribution, isp_load, channels, interference, retries, top_aps, active_clients, poe_usage, switch_summary, health, rogue_aps (fremde Access Points in der Nähe), wids, vpn_status. Geheimnisse wie WLAN-Kennwörter werden nie gezeigt. Für alles andere: omada.api.read."
       description: "Reads one area of a site. Structure: sites, wlans (Wi-Fi networks per WLAN group: on/off, bands, security, hidden, guest, VLAN), networks (LAN networks and VLANs with subnet and DHCP), ports (switch ports: link, speed, PoE with power, profile; device and port narrow), firmware (newer firmware per device). Settings: internet (WAN, load balancing), firewall, gateway_acls, switch_acls, ap_acls, port_forwardings, one_to_one_nat, static_routes, policy_routes, dhcp_reservations, dhcp_leases, ddns, lan_dns, vpn, wireguard, wireguard_peers, vpn_tunnels, port_profiles, ap_groups, ip_groups, time_ranges, rate_limits, radius, ntp. Statistics (hours back, 24 unless given): dashboard, wifi_summary, traffic, traffic_distribution, isp_load, channels, interference, retries, top_aps, active_clients, poe_usage, switch_summary, health, rogue_aps (foreign access points nearby), wids, vpn_status. Secrets such as Wi-Fi passwords are never shown. For anything else: omada.api.read."
       kind: read
       input:
@@ -223,6 +228,7 @@ code:
       title: Search and read the whole Open API
       de:
         title: Gesamte Open API durchsuchen und lesen
+        description: "Erreicht jeden Endpunkt der Open API (etwa 2.500 bei Controller-Version 6). Mit find durchsucht es die Beschreibung, die der Controller selbst liefert, und nennt Methode, Pfad, Zusammenfassung und, mit details oder wenigen Treffern, Parameter, Body und Ergebnisfelder. Mit path liest es diesen GET-Endpunkt und gibt die Antwort als Text zurück; {omadacId} und {siteId} werden eingesetzt, andere Platzhalter müssen gefüllt sein; page=1 und pageSize=100 kommen dazu, wenn query sie nicht nennt. Geheimnisse sind verborgen."
       description: "Reaches every endpoint of the Open API (about 2,500 on controller version 6). With find: searches the description the controller serves itself and names method, path, summary and, with details or few hits, parameters, body and result fields. With path: reads that GET endpoint and returns the answer as text; {omadacId} and {siteId} are filled in, other placeholders must be; page=1 and pageSize=100 are added unless query gives them. Secrets are hidden."
       kind: read
       input:
@@ -262,6 +268,7 @@ code:
       title: Change the network
       de:
         title: Netzwerk ändern
+        description: "Ändert etwas im Omada-Netz; du siehst vorher, was passieren würde. action: client_block / client_unblock (client), client_rename (client, name), client_reconnect (client, nur WLAN), device_reboot (device), device_locate (device; on false schaltet die LED aus), device_upgrade (device, auf die neueste Firmware), wlan_on / wlan_off (wlan), port_set (device = Switch, port und beliebige von enabled, poe, profile, name), port_power_cycle (device = Switch, port: PoE aus und an, das versorgte Gerät startet neu). Für alles andere: omada.api.change."
       description: "Changes something in the Omada network; you see first what would happen. action: client_block / client_unblock (client), client_rename (client, name), client_reconnect (client, Wi-Fi only), device_reboot (device), device_locate (device; on false stops the LED), device_upgrade (device, to the newest firmware), wlan_on / wlan_off (wlan), port_set (device = switch, port, and any of enabled, poe, profile, name), port_power_cycle (device = switch, port: PoE off and on, the powered device restarts). For anything else: omada.api.change."
       kind: write
       input:
@@ -324,6 +331,7 @@ code:
       title: Change through any endpoint
       de:
         title: Über beliebigen Endpunkt ändern
+        description: "Sendet eine Änderung (POST, PUT, PATCH oder DELETE) mit einem JSON-Body an jeden Endpunkt der Open API, wie omada.api.read mit find ihn nennt. Die Vorschau zeigt die Anfrage und, für PUT, PATCH und DELETE, was der Endpunkt jetzt enthält. Nimm omada.network.change, wo es passt. Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
       description: Sends a change (POST, PUT, PATCH or DELETE) to any endpoint of the Open API, as omada.api.read with find names it, with a JSON body. The preview shows the request and, for PUT, PATCH and DELETE, what the endpoint holds now. Use omada.network.change where it fits. Secrets read before are shown as (hidden); never send that text back.
       kind: write
       input:

@@ -6,7 +6,7 @@ description: Reads rooms, zones, lights, sensors, scenes and automations of a Ph
 de:
   name: Philips Hue
   description: Liest Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge im Heimnetz über ihre lokale API, nie über die Cloud. Ändert nichts.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -45,13 +45,17 @@ code:
   tools:
     - name: rooms.list
       title: List rooms
-      de: { title: Räume auflisten }
+      de:
+        title: Räume auflisten
+        description: "Listet die Räume und Zonen des Hue-Systems, wie viele Geräte jeder hat und wie viele seiner Lampen an sind. Hue kennt keine Stockwerke; Zonen stehen oft dafür."
       description: Lists the rooms and zones of the Hue system, how many devices each holds and how many of its lights are on. Hue has no floors; zones often stand for them.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: devices.list
       title: List devices
-      de: { title: Geräte auflisten }
+      de:
+        title: Geräte auflisten
+        description: "Listet Lampen, Steckdosen, Schalter und Sensoren mit Raum, Art und dem Wert, der am meisten über sie sagt (an/aus, Bewegung, offen/zu, Temperatur …). Filter nach Raum oder Zone, Art oder einem Teil des Namens."
       description: Lists the lights, plugs, switches and sensors with room, kind and the value that says most about them (on/off, motion, open/closed, temperature …). Filter by room or zone, kind or part of the name.
       kind: read
       input:
@@ -77,7 +81,9 @@ code:
         additionalProperties: false
     - name: devices.get
       title: Show a device
-      de: { title: Gerät anzeigen }
+      de:
+        title: Gerät anzeigen
+        description: "Zeigt alle Werte eines Geräts mit Einheit und, bei Sensoren, wann sich jeder zuletzt geändert hat; Batterie, Produkt, Software und ob es erreichbar ist."
       description: Shows all values of one device with unit and, for sensors, when each last changed; battery, product, software and whether it is reachable.
       kind: read
       input:
@@ -94,19 +100,25 @@ code:
         additionalProperties: false
     - name: automations.list
       title: List automations
-      de: { title: Automationen auflisten }
+      de:
+        title: Automationen auflisten
+        description: "Listet die Automationen der Hue-App (Aufwachen, Schlafengehen, Timer, Heimkommen …), welche Art jede ist und ob sie an ist."
       description: Lists the automations of the Hue app (wake up, go to sleep, timers, coming home …), what kind each is and whether it is on.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: scenes.list
       title: List scenes
-      de: { title: Szenen auflisten }
+      de:
+        title: Szenen auflisten
+        description: "Listet die Szenen und Smart Scenes mit ihrem Raum oder ihrer Zone und welche aktiv sind."
       description: Lists the scenes and smart scenes with their room or zone, and which are active.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: Hue Bridge overview
-      de: { title: Hue-Bridge-Überblick }
+      de:
+        title: Hue-Bridge-Überblick
+        description: "Zeigt Modell und Software der Hue Bridge, wie viele Geräte nicht erreichbar sind und wie viele auf ein Software-Update warten."
       description: Shows the model and software of the Hue Bridge, how many devices are not reachable and how many wait for a software update.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

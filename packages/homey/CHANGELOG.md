@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.3.0
 
 - Changes with confirmation, each tool off until allowed, the preview names before and after: `homey.devices.control` (set a device value, start a flow, set a mood), `homey.home.change` (rename a device, move it to another room, set a variable), `homey.flows.change` (switch a flow on or off, edit it, create one; cards are checked against what Homey offers) and `homey.api.change` for any other change of devices, flows, Logic, zones, moods and Insights. They need the matching rights of the API key (README).

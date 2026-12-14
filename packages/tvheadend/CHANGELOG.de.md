@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.3
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.2.2
 
 - Einrichten: Der Zugriffseintrag braucht „Rights“ unter „Change parameters“, sonst übergeht TVHeadend die angehakten Rechte. Ein 403 sagt das jetzt.

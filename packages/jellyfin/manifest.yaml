@@ -6,7 +6,7 @@ description: Reads what is playing, the libraries, films, series and music, the 
 de:
   name: Jellyfin
   description: Liest, was gerade läuft, die Bibliotheken, Filme, Serien und Musik, die neuesten Zugänge und die geplanten Aufgaben eines Jellyfin-Servers im Heimnetz, über seine eigene API, nie über eine Cloud. Ändert nichts.
-version: 0.2.1
+version: 0.2.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -41,19 +41,25 @@ code:
   tools:
     - name: sessions.list
       title: What is playing
-      de: { title: Was läuft gerade }
+      de:
+        title: Was läuft gerade
+        description: "Listet, wer gerade was auf welchem Gerät abspielt, wie weit, ob pausiert oder transkodiert, und wie viele Clients verbunden sind."
       description: Lists who plays what on which device right now, how far in, whether paused or transcoded, and how many clients are connected.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: libraries.list
       title: List libraries
-      de: { title: Bibliotheken auflisten }
+      de:
+        title: Bibliotheken auflisten
+        description: "Listet die Mediatheken von Jellyfin mit Typ, Ordnern und ob ein Scan läuft."
       description: Lists the libraries of Jellyfin with their type, folders and whether a scan runs.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: items.search
       title: Search the library
-      de: { title: Bibliothek durchsuchen }
+      de:
+        title: Bibliothek durchsuchen
+        description: "Findet Filme, Serien, Folgen, Alben, Lieder, Künstler oder Bücher nach einem Teil des Namens, mit Jahr, Länge und Bewertung."
       description: Finds films, series, episodes, albums, songs, artists or books by part of the name, with year, length and rating.
       kind: read
       input:
@@ -70,7 +76,9 @@ code:
         additionalProperties: false
     - name: items.latest
       title: Latest additions
-      de: { title: Neueste Zugänge }
+      de:
+        title: Neueste Zugänge
+        description: "Listet, was zuletzt in die Mediathek kam, das Neueste zuerst, mit dem Tag, an dem es hinzukam."
       description: Lists what came into the library last, newest first, with the day it was added.
       kind: read
       input:
@@ -85,13 +93,17 @@ code:
         additionalProperties: false
     - name: tasks.list
       title: List scheduled tasks
-      de: { title: Geplante Aufgaben auflisten }
+      de:
+        title: Geplante Aufgaben auflisten
+        description: "Listet die geplanten Aufgaben von Jellyfin (Mediathek-Scan, Metadaten, Sicherungen …), welche gerade laufen und welche beim letzten Mal fehlschlugen."
       description: Lists the scheduled tasks of Jellyfin (library scan, metadata, backups …), which run now and which failed last time.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: Jellyfin overview
-      de: { title: Jellyfin-Überblick }
+      de:
+        title: Jellyfin-Überblick
+        description: "Zeigt Name und Version von Jellyfin, ob ein Update oder ein Neustart wartet, wie viele Filme, Serien, Folgen, Alben, Lieder und Bücher es gibt und wie viele Clients abspielen."
       description: Shows name and version of Jellyfin, whether an update or a restart waits, how many films, series, episodes, albums, songs and books there are and how many clients play.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

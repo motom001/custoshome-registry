@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.5.0
 
 - A container on the host network (`network_mode: host`) lists no ports. `discovery.findings` now names the TCP ports its image exposes, so CustosHome tries the host's address instead of a public domain.

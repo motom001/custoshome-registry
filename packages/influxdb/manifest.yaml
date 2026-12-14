@@ -6,7 +6,7 @@ description: Reads buckets and databases, measurements, fields, tags and time se
 de:
   name: InfluxDB
   description: Liest Buckets und Datenbanken, Measurements, Felder, Tags und Zeitreihen von InfluxDB 1, 2 oder 3 im Heimnetz, mit einem Nur-Lese-Token. Jede Abfrage hat einen Zeitbereich und eine Zeilengrenze. Ändert nichts.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -88,19 +88,25 @@ code:
   tools:
     - name: server.info
       title: InfluxDB overview
-      de: { title: InfluxDB-Überblick }
+      de:
+        title: InfluxDB-Überblick
+        description: "Zeigt, welche InfluxDB läuft (Version und Abfragesprache), ob sie bereit ist, wie viele Buckets oder Datenbanken es gibt, und die Grenzen dieses Pakets."
       description: Shows which InfluxDB runs (version and query language), whether it is ready, how many buckets or databases there are, and the limits of this package.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: buckets.list
       title: List buckets and databases
-      de: { title: Buckets und Datenbanken auflisten }
+      de:
+        title: Buckets und Datenbanken auflisten
+        description: "Listet die Buckets (InfluxDB 2) oder Datenbanken (InfluxDB 1 und 3) mit ihrer Aufbewahrungsdauer."
       description: Lists the buckets (InfluxDB 2) or databases (InfluxDB 1 and 3) with how long they keep data.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: measurements.list
       title: List measurements
-      de: { title: Measurements auflisten }
+      de:
+        title: Measurements auflisten
+        description: "Listet die Measurements eines Buckets oder einer Datenbank. Bei InfluxDB 2 nur die mit Daten in den letzten Tagen (30, wenn nichts angegeben ist)."
       description: Lists the measurements of a bucket or database. On InfluxDB 2 only those with data in the last days (30 unless given).
       kind: read
       input:
@@ -124,7 +130,9 @@ code:
         additionalProperties: false
     - name: schema.get
       title: Read fields and tags of a measurement
-      de: { title: Felder und Tags eines Measurements lesen }
+      de:
+        title: Felder und Tags eines Measurements lesen
+        description: "Listet die Felder (bei InfluxDB 1 und 3 mit Typ) und die Tag-Schlüssel eines Measurements."
       description: Lists the fields (with their type on InfluxDB 1 and 3) and the tag keys of one measurement.
       kind: read
       input:
@@ -143,7 +151,9 @@ code:
         additionalProperties: false
     - name: tags.values
       title: List values of a tag
-      de: { title: Werte eines Tags auflisten }
+      de:
+        title: Werte eines Tags auflisten
+        description: "Listet die Werte, die ein Tag-Schlüssel in einem Measurement hat, zum Beispiel jede entity_id oder jeden Raum; 200, wenn limit nichts anderes sagt."
       description: Lists the values one tag key has in a measurement, for example every entity_id or room; 200 unless limit says otherwise.
       kind: read
       input:
@@ -158,7 +168,9 @@ code:
         additionalProperties: false
     - name: data.query
       title: Query a time series
-      de: { title: Zeitreihe abfragen }
+      de:
+        title: Zeitreihe abfragen
+        description: "Liest Werte eines Measurements in einem Zeitraum: Einzelwerte oder ein Wert je Fenster (every) mit mean, min, max, sum, count, first, last oder median. Filter nach Tags (where), aufteilen nach Tags (by). Zeiten relativ (-1h, -7d, -2w) oder absolut (2026-12-01, 2026-12-01T08:00:00Z); Antworten in UTC. Die neuesten Werte, wenn pick nicht oldest sagt; höchstens limit Zeilen, nie mehr, als die Einstellungen erlauben."
       description: "Reads values of one measurement in a time range: single values, or one value per window (every) with mean, min, max, sum, count, first, last or median. Filter by tags (where), split by tags (by). Times as relative (-1h, -7d, -2w) or absolute (2026-12-01, 2026-12-01T08:00:00Z); answers in UTC. The newest values unless pick says oldest; limit rows at most, never more than the settings allow."
       kind: read
       input:
@@ -214,7 +226,9 @@ code:
         additionalProperties: false
     - name: query.influxql
       title: Run a read-only InfluxQL query
-      de: { title: Nur-Lese-InfluxQL-Abfrage ausführen }
+      de:
+        title: Nur-Lese-InfluxQL-Abfrage ausführen
+        description: "Führt eine InfluxQL-Anweisung aus, die nur liest: SELECT (mit einer Zeitbedingung in WHERE, ohne INTO) oder SHOW. InfluxDB selbst lehnt auf diesem Weg alles andere ab. Ohne LIMIT fügt das Paket die Zeilengrenze der Einstellungen hinzu. Bei InfluxDB 2 braucht der Bucket eine DBRP-Zuordnung (seit 2.10 eingebaut)."
       description: "Runs one InfluxQL statement that only reads: SELECT (with a time condition in WHERE, without INTO) or SHOW. InfluxDB itself refuses anything else on this path. Without LIMIT the package adds the row limit of the settings. On InfluxDB 2 the bucket needs a DBRP mapping (built in since 2.10)."
       kind: read
       input:

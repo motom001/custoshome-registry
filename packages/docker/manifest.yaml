@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Ändert nichts.
-version: 0.5.0
+version: 0.5.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -32,7 +32,9 @@ code:
   tools:
     - name: containers.list
       title: List containers
-      de: { title: Container auflisten }
+      de:
+        title: Container auflisten
+        description: "Listet die laufenden Container mit Zustand, Laufzeit und Image; mit all true auch die gestoppten."
       description: Lists the running containers with state, uptime and image; with all true also the stopped ones.
       kind: read
       input:
@@ -42,7 +44,9 @@ code:
         additionalProperties: false
     - name: containers.inspect
       title: Show a container
-      de: { title: Container anzeigen }
+      de:
+        title: Container anzeigen
+        description: "Zeigt Zustand, Health, Startzeit, Exit-Code, Neustarts, Neustart-Regel, Netzwerkmodus, die Adressen in jedem Netzwerk und die Portzuordnung (Container-Port, Protokoll, veröffentlichte Host-Adresse) eines Containers. Lässt Umgebungsvariablen und Labels weg."
       description: Shows state, health, start time, exit code, restarts, restart policy, network mode, the addresses on each network and the port mapping (container port, protocol, published host address) of one container. Leaves out environment variables and labels.
       kind: read
       input:
@@ -58,7 +62,9 @@ code:
         additionalProperties: false
     - name: containers.logs
       title: Read the log of a container
-      de: { title: Log eines Containers lesen }
+      de:
+        title: Log eines Containers lesen
+        description: "Liefert die letzten Zeilen des Logs eines Containers (stdout und stderr), 100, wenn lines nichts anderes sagt (höchstens 500)."
       description: Returns the last lines of a container's log (stdout and stderr), 100 unless lines says otherwise (at most 500).
       kind: read
       input:
@@ -76,7 +82,9 @@ code:
         additionalProperties: false
     - name: containers.stats
       title: Resources of containers
-      de: { title: Ressourcen der Container }
+      de:
+        title: Ressourcen der Container
+        description: "Zeigt den Speicher jedes laufenden Containers; für einen Container (nach Name) auch CPU, Netzwerkverkehr und Prozesse."
       description: Shows the memory of every running container; for one container (by name) also CPU, network traffic and processes.
       kind: read
       input:
@@ -91,37 +99,49 @@ code:
         additionalProperties: false
     - name: projects.list
       title: List compose stacks
-      de: { title: Compose-Stacks auflisten }
+      de:
+        title: Compose-Stacks auflisten
+        description: "Listet die Compose-Stacks mit ihren Diensten, wie viele ihrer Container laufen und welcher Stack nicht vollständig ist."
       description: Lists the compose stacks with their services, how many of their containers run and which stack is not complete.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: volumes.list
       title: List volumes
-      de: { title: Volumes auflisten }
+      de:
+        title: Volumes auflisten
+        description: "Listet die Volumes mit ihrem Treiber und den Containern, die sie nutzen; ungenutzte sagen es."
       description: Lists the volumes with their driver and the containers that use them; unused ones say so.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: networks.list
       title: List networks
-      de: { title: Netzwerke auflisten }
+      de:
+        title: Netzwerke auflisten
+        description: "Listet die Netzwerke mit Treiber, Subnetz und den laufenden Containern in jedem."
       description: Lists the networks with driver, subnet and the running containers in each.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: images.list
       title: List images
-      de: { title: Images auflisten }
+      de:
+        title: Images auflisten
+        description: "Listet die Images mit Tag, Größe und Datum und ihre Größe zusammen."
       description: Lists the images with tag, size and date, and their size together.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: Docker overview
-      de: { title: Docker-Überblick }
+      de:
+        title: Docker-Überblick
+        description: "Zeigt die Docker-Version, wie viele Container laufen, pausiert oder gestoppt sind, die Zahl der Images, CPUs und den Arbeitsspeicher."
       description: Shows the Docker version, how many containers run, are paused or stopped, the number of images, CPUs and memory.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: discovery.findings
       title: Findings for "Found"
-      de: { title: Funde für „Gefunden“ }
+      de:
+        title: Funde für „Gefunden“
+        description: "Listet die laufenden Container als Funde für die Seite „Gefunden“ von CustosHome – Image, Containername, Zustand, veröffentlichte und nicht veröffentlichte TCP-Ports (bei einem Container im Host-Netzwerk die Ports, die sein Image freigibt), Netzwerkmodus, Adressen in Docker-Netzwerken und Namen, die wie eine Domain aussehen (Containername, VIRTUAL_HOST, Traefik-Host-Regel) –, damit CustosHome die passenden Pakete vorschlagen und die Adresse finden kann, die antwortet. Lässt Umgebungsvariablen und andere Labels weg."
       description: Lists the running containers as findings for CustosHome's page "Found" - image, container name, state, published and unpublished TCP ports (for a container on the host network, the ports its image exposes), network mode, addresses on Docker networks and names that look like a domain (container name, VIRTUAL_HOST, Traefik Host rule) - so CustosHome can suggest the matching packages and find the address that answers. Leaves out environment variables and other labels.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

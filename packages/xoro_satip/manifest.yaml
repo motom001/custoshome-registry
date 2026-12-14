@@ -6,7 +6,7 @@ description: Reads the tuners of a Xoro SAT>IP Server 8100 in the home network (
 de:
   name: Xoro SAT>IP-Server
   description: Liest die Tuner eines Xoro SAT>IP Server 8100 im Heimnetz (aktiv, Lock, Transponder, Signalpegel und -qualität, Client) und seinen Zustand, über seine eigene Weboberfläche, nie über eine Cloud. Ändert nichts.
-version: 0.2.0
+version: 0.2.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -50,7 +50,9 @@ code:
   tools:
     - name: tuners.list
       title: Show tuners
-      de: { title: Tuner anzeigen }
+      de:
+        title: Tuner anzeigen
+        description: "Zeigt die Tuner des Xoro, die in Gebrauch sind, mit Client, Transponder, Standard, Signalpegel in dBm, Qualität und PIDs; mit all true auch die freien."
       description: Shows the tuners of the Xoro that are in use, with client, transponder, standard, signal level in dBm, quality and PIDs; with all true also the idle ones.
       kind: read
       input:
@@ -60,7 +62,9 @@ code:
         additionalProperties: false
     - name: system.info
       title: Xoro overview
-      de: { title: Xoro-Überblick }
+      de:
+        title: Xoro-Überblick
+        description: "Zeigt Name, Firmware und Hardware des Xoro, wie viele Tuner in Gebrauch sind, wie viele Clients verbunden sind, Arbeitsspeicher und Laufzeit."
       description: Shows name, firmware and hardware of the Xoro, how many tuners are in use, how many clients are connected, memory and uptime.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

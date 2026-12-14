@@ -10,7 +10,7 @@ description: Reads and, where you allow it, changes Home Assistant in the home n
 de:
   name: Home Assistant
   description: Liest und ändert, wo du es erlaubst, Home Assistant im Heimnetz mit wenigen Werkzeugen (Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf, Statistiken) und legt Automationen, Skripte und Szenen an und bearbeitet sie, jede Änderung mit Vorschau und deiner Bestätigung.
-version: 0.4.0
+version: 0.4.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -45,13 +45,17 @@ code:
   tools:
     - name: rooms.list
       title: List rooms
-      de: { title: Räume auflisten }
+      de:
+        title: Räume auflisten
+        description: "Listet die Bereiche von Home Assistant, das Stockwerk, in dem jeder liegt, und wie viele Geräte er hat."
       description: Lists the areas of Home Assistant, the floor each lies on and how many devices it holds.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: devices.list
       title: List devices
-      de: { title: Geräte auflisten }
+      de:
+        title: Geräte auflisten
+        description: "Listet Lampen, Schalter, Thermostate, Rollläden, Schlösser, Sensoren und mehr mit Raum, Art und dem Wert, der am meisten über sie sagt. Filter nach Raum, Art oder einem Teil des Namens."
       description: Lists lights, switches, thermostats, covers, locks, sensors and more with room, kind and the value that says most about them. Filter by room, kind or part of the name.
       kind: read
       input:
@@ -89,7 +93,9 @@ code:
         additionalProperties: false
     - name: devices.get
       title: Show a device
-      de: { title: Gerät anzeigen }
+      de:
+        title: Gerät anzeigen
+        description: "Zeigt alle Standardwerte eines Geräts mit Einheit, wann es sich zuletzt geändert hat und ob es erreichbar ist."
       description: Shows all standard values of one device with unit, when it last changed and whether it is reachable.
       kind: read
       input:
@@ -107,19 +113,25 @@ code:
         additionalProperties: false
     - name: automations.list
       title: List automations
-      de: { title: Automationen auflisten }
+      de:
+        title: Automationen auflisten
+        description: "Listet die Automationen von Home Assistant, ob jede an ist und wann sie zuletzt lief."
       description: Lists the automations of Home Assistant, whether each is on and when it last ran.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: scenes.list
       title: List scenes
-      de: { title: Szenen auflisten }
+      de:
+        title: Szenen auflisten
+        description: "Listet die Szenen von Home Assistant und ihre Bereiche."
       description: Lists the scenes of Home Assistant and their areas.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: history.get
       title: Read the history of a value
-      de: { title: Verlauf eines Werts lesen }
+      de:
+        title: Verlauf eines Werts lesen
+        description: "Liefert, wie sich ein Wert eines Geräts über die letzte Stunde, den letzten Tag, die letzte Woche oder den letzten Monat entwickelt hat, mit niedrigstem, höchstem, mittlerem und letztem Wert. Ohne value der Hauptwert des Geräts."
       description: Returns how one value of a device developed over the last hour, day, week or month, with lowest, highest, average and last value. Without value, the device's main value.
       kind: read
       input:
@@ -149,13 +161,17 @@ code:
         additionalProperties: false
     - name: system.info
       title: Home Assistant overview
-      de: { title: Home-Assistant-Überblick }
+      de:
+        title: Home-Assistant-Überblick
+        description: "Zeigt die Version von Home Assistant und wie viele Geräte nicht erreichbar sind."
       description: Shows the version of Home Assistant and how many devices are not reachable.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: config.read
       title: Read the configuration
-      de: { title: Konfiguration lesen }
+      de:
+        title: Konfiguration lesen
+        description: "Liest einen Bereich der Konfiguration von Home Assistant: entities (das Entitätsregister mit Name, Bereich, Labels, Plattform, deaktiviert und versteckt; id liefert eine Entität mit jedem Feld), devices (Hersteller, Modell, Bereich, Labels, Firmware; id liefert ein Gerät mit seinen Entitäten), areas (Stockwerke, Bereiche und Labels), integrations (Konfigurationseinträge mit Zustand und warum einer nicht geladen ist), repairs (offene Probleme und wartende Updates), system_log (Fehler und Warnungen; level und query grenzen ein), addons (Version, Zustand, Updates; nur Home Assistant OS), energy (Energie-Einstellungen), core (Standort, Einheiten, Version). query grenzt Listen ein, limit begrenzt sie. Geheimnisse werden nie gezeigt."
       description: "Reads one area of the configuration of Home Assistant: entities (the entity registry with name, area, labels, platform, disabled and hidden; id gives one entity with every field), devices (manufacturer, model, area, labels, firmware; id gives one device with its entities), areas (floors, areas and labels), integrations (config entries with state and why one is not loaded), repairs (open issues and waiting updates), system_log (errors and warnings; level and query narrow), addons (version, state, updates; Home Assistant OS only), energy (energy settings), core (location, units, version). query narrows lists, limit caps them. Secrets are never shown."
       kind: read
       input:
@@ -186,7 +202,9 @@ code:
         additionalProperties: false
     - name: automations.read
       title: Read automations, scripts and scenes
-      de: { title: Automationen, Skripte und Szenen lesen }
+      de:
+        title: Automationen, Skripte und Szenen lesen
+        description: "Listet die Automationen (oder mit kind die Skripte oder Szenen) mit Entitäts-ID, ID, Zustand, Modus und letztem Lauf. Mit id (Entitäts-ID, ID oder Name) die ganze Konfiguration als JSON, ob automations.change sie bearbeiten kann, und die letzten Läufe. Mit id und run die Schritte dieses Laufs (Trace) mit Ergebnissen und Fehlern."
       description: "Lists the automations (or with kind the scripts or scenes) with entity id, id, state, mode and last run. With id (entity id, id or name): the whole configuration as JSON, whether automations.change can edit it, and the last runs. With id and run: the steps of that run (trace) with results and errors."
       kind: read
       input:
@@ -216,7 +234,9 @@ code:
         additionalProperties: false
     - name: data.read
       title: Read states, history and statistics
-      de: { title: Zustände, Verlauf und Statistiken lesen }
+      de:
+        title: Zustände, Verlauf und Statistiken lesen
+        description: "Liest Daten jeder Entität, nicht nur von Geräten: states (jede Entität mit ihrem Zustand; mit entity eine mit jedem Attribut), history (Änderungen einer Entität), statistics (Langzeitstatistik: ohne statistic ihre Liste, mit statistic eine oder mehrere durch Kommas getrennte IDs mit Mittel, Minimum, Maximum, Summe und Änderung je Zeitraum), logbook (was passiert ist und wer es tat; entity und query grenzen ein), template (wertet ein Template von Home Assistant aus, ändert nichts), actions (die vorhandenen Aktionen; mit query domain.action ihre Felder). span oder start und end setzen die Zeit, ein Tag, wenn nichts angegeben ist."
       description: "Reads data of any entity, not only devices: states (every entity with its state; with entity one with every attribute), history (changes of one entity), statistics (long-term statistics: without statistic the list of them, with statistic one or several ids separated by commas with mean, min, max, sum and change per period), logbook (what happened and who did it; entity and query narrow), template (renders a template of Home Assistant, changes nothing), actions (the actions there are; with query domain.action its fields). span or start and end set the time, a day unless given."
       kind: read
       input:
@@ -266,7 +286,9 @@ code:
         additionalProperties: false
     - name: api.read
       title: Read anything else of Home Assistant
-      de: { title: Alles Weitere von Home Assistant lesen }
+      de:
+        title: Alles Weitere von Home Assistant lesen
+        description: "Erreicht, was die anderen Werkzeuge nicht abdecken: type sendet einen lesenden Befehl der WebSocket-API (get…, list…, info, search, config …; zum Beispiel config/category_registry/list oder search/related mit fields), path liest einen GET-Pfad der REST-API (zum Beispiel /api/calendars). Antworten kommen als kompakter Text, mit json true als JSON. Geheimnisse sind verborgen; Kamerabilder werden nicht gelesen."
       description: "Reaches what the other tools do not: type sends one reading command of the WebSocket API (get…, list…, info, search, config …; for example config/category_registry/list or search/related with fields), path reads one GET path of the REST API (for example /api/calendars). Answers come as compact text, with json true as JSON. Secrets are hidden; camera pictures are not read."
       kind: read
       input:
@@ -289,7 +311,9 @@ code:
         additionalProperties: false
     - name: home.change
       title: Change Home Assistant
-      de: { title: Home Assistant ändern }
+      de:
+        title: Home Assistant ändern
+        description: "Ändert etwas in Home Assistant; du siehst vorher, was passieren würde, mit vorher und nachher. action: call_action (call als domain.action, zum Beispiel light.turn_on, mit target {entity_id, area_id, device_id, label_id} und data; response true für Aktionen, die antworten), entity_update (entity und beliebige von name, area, labels, icon, disabled, hidden, new_entity_id, aliases; ein leerer Name oder Bereich setzt den Standard zurück), device_update (device und beliebige von name, area, labels, disabled), area_create / floor_create / label_create (name; floor und icon für einen Bereich), energy_update (prefs mit ganzen Listen energy_sources, device_consumption oder device_consumption_water), integration_reload (integration: Eintrags-ID, Titel oder Domain). Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
       description: "Changes something in Home Assistant; you see first what would happen, with before and after. action: call_action (call as domain.action, for example light.turn_on, with target {entity_id, area_id, device_id, label_id} and data; response true for actions that answer), entity_update (entity, and any of name, area, labels, icon, disabled, hidden, new_entity_id, aliases; an empty name or area goes back to the default), device_update (device, and any of name, area, labels, disabled), area_create / floor_create / label_create (name; floor and icon for an area), energy_update (prefs with whole lists of energy_sources, device_consumption or device_consumption_water), integration_reload (integration: entry id, title or domain). Secrets read before are shown as (hidden); never send that text back."
       kind: write
       input:
@@ -376,7 +400,9 @@ code:
         additionalProperties: false
     - name: automations.change
       title: Create and edit automations, scripts and scenes
-      de: { title: Automationen, Skripte und Szenen anlegen und bearbeiten }
+      de:
+        title: Automationen, Skripte und Szenen anlegen und bearbeiten
+        description: "Legt eine Automation (oder mit kind ein Skript oder eine Szene) an, ändert oder löscht sie wie der Editor von Home Assistant, schaltet Automationen an oder aus oder führt sie aus; du siehst vorher die Konfiguration vorher und nachher. action: save (config: die ganze Konfiguration, zum Beispiel {alias, description, triggers, conditions, actions, mode}; mit id ersetzt sie diese, ohne id ist sie neu), delete (id), enable / disable (id, Automationen), run (id: führt eine Automation ohne ihre Bedingungen oder ein Skript aus oder aktiviert eine Szene). Home Assistant prüft die Konfiguration beim Speichern. Was in YAML außerhalb des Editors steht, wird nur gelesen. Geheimnisse, die automations.read als (hidden) zeigt, bleiben, wie sie waren, wenn sie unverändert zurückkommen."
       description: "Creates, changes or deletes an automation (or with kind a script or scene) as the editor of Home Assistant does, and switches automations on or off or runs them; you see first the configuration before and after. action: save (config: the whole configuration, for example {alias, description, triggers, conditions, actions, mode}; with id it replaces that one, without id it is new), delete (id), enable / disable (id, automations), run (id: runs an automation without its conditions, a script, or activates a scene). Home Assistant checks the configuration when it saves. Items defined in YAML outside the editor are only read. Secrets shown as (hidden) by automations.read are kept as they were when sent back unchanged."
       kind: write
       input:
@@ -400,7 +426,9 @@ code:
         additionalProperties: false
     - name: api.change
       title: Change through any command
-      de: { title: Über beliebigen Befehl ändern }
+      de:
+        title: Über beliebigen Befehl ändern
+        description: "Sendet eine Änderung, die Home Assistant anbietet, die anderen Werkzeuge aber nicht: type mit fields sendet einen Befehl der WebSocket-API (zum Beispiel config/category_registry/create), oder method POST oder DELETE mit path und body eine Anfrage an die REST-API. Die Vorschau zeigt die Anfrage und, für Pfade unter /api/config/, was jetzt dort steht. Nimm home.change oder automations.change, wo sie passen. Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
       description: "Sends a change Home Assistant offers but the other tools do not: type with fields sends one command of the WebSocket API (for example config/category_registry/create), or method POST or DELETE with path and body one request of the REST API. The preview shows the request and, for paths below /api/config/, what is there now. Use home.change or automations.change where they fit. Secrets read before are shown as (hidden); never send that text back."
       kind: write
       input:

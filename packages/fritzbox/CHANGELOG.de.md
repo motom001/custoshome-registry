@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3
+
+- Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
+
 ## 0.1.2
 
 - Die Funde tragen deutsche Namen (AVM-Netzwerkkarte, FRITZ!Box-Weboberfläche) für die deutsche Katalogseite.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Every tool has a German description too; the German catalogue page shows it instead of the English one.
+
 ## 0.4.0
 
 - All of Home Assistant in seven more tools, through its REST and WebSocket API: `config.read` (entity and device registries, areas, floors, labels, integrations, repairs, system log, add-ons, energy, core), `automations.read` (automations, scripts, scenes with configuration, runs and traces), `data.read` (states, history, long-term statistics, logbook, templates, actions), `api.read` (any reading command or GET).
