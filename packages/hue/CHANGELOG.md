@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.
+
 ## 0.1.4
 
 - Rooms, devices and scenes answer CustosHome's `home.rooms.list`, `home.devices.list` and `home.scenes.list` too, next to the other smart home systems (`contents/home.yaml`).

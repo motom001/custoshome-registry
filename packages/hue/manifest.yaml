@@ -6,7 +6,7 @@ description: Reads rooms, zones, lights, sensors, scenes and automations of a Ph
 de:
   name: Philips Hue
   description: Liest Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge im Heimnetz über ihre lokale API, nie über die Cloud. Ändert nichts.
-version: 0.1.4
+version: 0.1.5
 author:
   name: Thomas Meissner
   github: motom001
@@ -63,7 +63,8 @@ code:
       input:
         type: object
         properties:
-          room: { type: string, maxLength: 80, description: Name of a room or zone, or part of it. }
+          room:
+            { type: string, maxLength: 80, description: "Name of a room or zone, or part of it." }
           kind:
             type: string
             description: Kind of device, after Matter.

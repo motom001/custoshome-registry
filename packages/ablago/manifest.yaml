@@ -6,7 +6,7 @@ description: Reads folders, their fields and documents, open tasks and deadlines
 de:
   name: Ablago
   description: Liest Mappen, ihre Angaben und Dokumente, offene Aufgaben und Fristen und den Text von Dokumenten aus Ablago, der Dokumentenablage des Zuhauses, über seine Schnittstelle mit einem Schlüssel „nur lesen“. Ändert nichts.
-version: 0.2.4
+version: 0.2.5
 author:
   name: Thomas Meissner
   github: motom001
@@ -69,8 +69,7 @@ code:
             {
               type: string,
               maxLength: 80,
-              description: Only folders of this type (name or part of it,
-              e.g. Invoice); types.list shows them.,
+              description: "Only folders of this type (name or part of it, e.g. Invoice); types.list shows them.",
             }
           limit:
             {
@@ -96,8 +95,7 @@ code:
               type: string,
               minLength: 1,
               maxLength: 200,
-              description: Id from folders.search,
-              or words that find the folder.,
+              description: "Id from folders.search, or words that find the folder.",
             }
         required: [folder]
         additionalProperties: false
