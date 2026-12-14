@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes a Homey Pro or Homey Self-Ho
 de:
   name: Homey
   description: Liest und ändert, wo du es erlaubst, einen Homey Pro oder Homey Self-Hosted Server im Heimnetz über seine lokale Web-API, nie über die Cloud (Räume, Geräte, Flows mit ihren Karten, Stimmungen, Variablen, Benutzer, Insights; Gerätewerte setzen, Flows starten und bearbeiten, Geräte umbenennen und verschieben).
-version: 0.3.1
+version: 0.3.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -16,6 +16,7 @@ categories: [smart_home]
 icon: package
 dependencies: {}
 contents:
+  home: contents/home.yaml
   discovery: contents/discovery.yaml
 code:
   module: code/homey.wasm

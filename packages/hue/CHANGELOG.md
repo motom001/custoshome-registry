@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Rooms, devices and scenes answer CustosHome's `home.rooms.list`, `home.devices.list` and `home.scenes.list` too, next to the other smart home systems (`contents/home.yaml`).
+
 ## 0.1.3
 
 - `rooms.list` names `in` for every room and zone (null: Hue has no floors), as the shared language `home` 1 asks.

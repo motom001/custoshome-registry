@@ -1,0 +1,5 @@
+# Which tools answer in the shared language home 1 (ADR 0003 of CustosHome, schema/home/1.json of this registry).
+# CustosHome asks them all at once through home.rooms.list, home.devices.list and home.scenes.list.
+- { key: "home.rooms.list:1", name: Rooms, tool: rooms.list }
+- { key: "home.devices.list:1", name: Devices, tool: devices.list }
+- { key: "home.scenes.list:1", name: Scenes, tool: scenes.list }

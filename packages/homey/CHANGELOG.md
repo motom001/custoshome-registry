@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Rooms, devices and scenes answer CustosHome's `home.rooms.list`, `home.devices.list` and `home.scenes.list` too, next to the other smart home systems (`contents/home.yaml`).
+
 ## 0.3.1
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.4
+
+- Räume, Geräte und Szenen antworten auch auf `home.rooms.list`, `home.devices.list` und `home.scenes.list` von CustosHome, neben den anderen Smart-Home-Systemen (`contents/home.yaml`).
+
 ## 0.1.3
 
 - `rooms.list` nennt `in` für jeden Raum und jede Zone (null: Hue kennt keine Stockwerke), wie es die gemeinsame Sprache `home` 1 verlangt.
