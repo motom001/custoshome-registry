@@ -1,12 +1,12 @@
 # Home Assistant
 
-Lets your assistant use Home Assistant through CustosHome: the smart home standard tools of CustosHome, and the same tools as Home Assistant's own MCP server, but behind the rights matrix, the confirmation of every change and the log of CustosHome. One connection in claude.ai is enough for Home Assistant and every other system of the home.
+Lets your assistant use all of Home Assistant through CustosHome with 14 tools: read devices, rooms, registries, integrations, repairs, logs, energy, add-ons, history and statistics; switch and set things; rename entities and devices and put them into areas; and create and edit automations, scripts and scenes. Every change shows a preview with before and after and waits for your confirmation, behind the rights matrix and the log of CustosHome. One connection in claude.ai is enough for Home Assistant and every other system of the home.
 
 ## Set up
 
-1. In Home Assistant add the integration **Model Context Protocol Server** and choose which tools it offers (Device control, and Home Assistant itself if you like).
-2. Create a long-lived access token (profile, Security), best for an own user with only the rights the assistant needs.
-3. In CustosHome install this package and enter under **Settings** the address (for example `http://192.168.1.20:8123`) and the token. The token is stored sealed and never shown again.
+1. Create a long-lived access token in Home Assistant (profile, Security). Registries, integrations, repairs, logs, energy, add-ons and editing automations need an administrator; a user of its own for CustosHome keeps its changes apart in the logbook.
+2. In CustosHome install this package and enter under **Settings** the address (for example `http://192.168.1.20:8123`) and the token. The token is stored sealed and never shown again.
+3. In the rights matrix of CustosHome, allow the write tools you want (`home_assistant.home.change`, `home_assistant.automations.change`, `home_assistant.api.change`); they are off for a new connection.
 
 ## Standard tools
 
@@ -24,9 +24,24 @@ With the same address and token the package also brings the smart home standard 
 
 Areas are read with a template (`POST /api/template`), which only renders and changes nothing. Sensors count as devices only with a device class the standard knows (temperature, humidity, CO₂, power, energy, battery, door, window, motion …).
 
-## Tools of the MCP server
+## Everything else
 
-The tools come from Home Assistant and depend on what you chose there. They appear as `home_assistant.<group>.<tool>`, for example `home_assistant.homeassistant.get_live_context` or `home_assistant.intent.hass_turn_on`.
+The package reads the REST API and the WebSocket API of Home Assistant (`/api/websocket`), the same ones its own interface uses. Four tools read, three change.
 
-- **Reading** (state of devices, lists, history, traces, logs, templates): open to a new connection.
-- **Everything else** (switching, changing the configuration): a new connection does not see them. Allow them in the rights matrix; then each call still shows a preview ("Would call intent\_\_HassTurnOn with …") and waits for your confirmation.
+| Tool                                | What it does                                                                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `home_assistant.config.read`        | entity and device registries, areas, floors and labels, integrations, repairs and waiting updates, system log, add-ons, energy settings, core       |
+| `home_assistant.automations.read`   | automations, scripts and scenes; one with its whole configuration and its last runs; one run with its steps (trace)                                 |
+| `home_assistant.data.read`          | states and attributes of any entity, history, long-term statistics, logbook, templates, the actions there are with their fields                     |
+| `home_assistant.api.read`           | any other reading command of the WebSocket API, any GET of the REST API                                                                             |
+| `home_assistant.home.change`        | call an action, rename entities and devices and move them to areas, labels, create areas, floors and labels, energy settings, reload an integration |
+| `home_assistant.automations.change` | create, change and delete automations, scripts and scenes; switch automations on and off; run them                                                  |
+| `home_assistant.api.change`         | any other command of the WebSocket API or POST and DELETE of the REST API                                                                           |
+
+- **Previews:** every change first says what would happen, with the value before and after; for automations, scripts and scenes the whole configuration before and after, or "new". Only after your confirmation does the package change anything.
+- **Secrets** (tokens, passwords, codes, webhook ids, picture addresses with a token) are shown as `(hidden)`, also inside automations and traces. When the assistant sends a configuration back with `(hidden)` unchanged, the package puts the old value back.
+- Automations, scripts and scenes are saved like the editor of Home Assistant does (`/api/config/<kind>/config/<id>`), so Home Assistant checks and reloads them at once. Items defined in YAML outside the editor are only read.
+- Camera pictures are never read.
+- The WebSocket API needs a CustosHome whose package runner sends messages after the sign-in (`net_ws` with `send`); an older one says so instead of answering.
+
+Until 0.3 the package also passed the tools of Home Assistant's own MCP server through. They each needed their own permission and are covered by the tools above, so 0.4 leaves them out; the integration "Model Context Protocol Server" in Home Assistant is no longer needed for CustosHome.

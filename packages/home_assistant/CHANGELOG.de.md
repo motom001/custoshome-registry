@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.4.0
+
+- Ganz Home Assistant in sieben weiteren Werkzeugen, über seine REST- und WebSocket-API: `config.read` (Entitäten- und Geräteregister, Bereiche, Etagen, Labels, Integrationen, Reparaturen, Systemlog, Add-ons, Energie, Grundeinstellungen), `automations.read` (Automationen, Skripte, Szenen mit Konfiguration, Läufen und Traces), `data.read` (Zustände, Verlauf, Langzeit-Statistiken, Logbuch, Templates, Aktionen), `api.read` (jeder lesende Befehl oder jedes GET).
+- Änderungen mit Vorschau von vorher und nachher und deiner Bestätigung: `home.change` (Aktion auslösen, Entitäten und Geräte umbenennen und Bereichen zuordnen, Labels, Bereiche, Etagen und Labels anlegen, Energie, Integration neu laden), `automations.change` (Automationen, Skripte und Szenen anlegen, ändern, löschen, schalten und ausführen), `api.change` (jeder weitere Befehl).
+- Geheimnisse erscheinen als (hidden), auch in Automationen und Traces; unverändert zurückgeschickt behalten sie ihren alten Wert.
+- Das Durchreichen des MCP-Servers von Home Assistant entfällt: Die Werkzeuge oben decken es mit viel weniger Erlaubnissen ab.
+- Braucht ein aktuelles CustosHome, dessen Paket-Runner nach der Anmeldung WebSocket-Nachrichten schickt.
+
 ## 0.3.1
 
 - Beschreibung und Änderungen gibt es jetzt auch auf Deutsch (`README.de.md`, `CHANGELOG.de.md`); CustosHome zeigt sie, wenn seine Oberfläche deutsch ist.
