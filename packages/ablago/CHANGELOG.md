@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- The API key links straight to My account, Interfaces, API keys in your Ablago.
+
 ## 0.2.3
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

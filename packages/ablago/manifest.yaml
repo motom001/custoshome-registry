@@ -6,7 +6,7 @@ description: Reads folders, their fields and documents, open tasks and deadlines
 de:
   name: Ablago
   description: Liest Mappen, ihre Angaben und Dokumente, offene Aufgaben und Fristen und den Text von Dokumenten aus Ablago, der Dokumentenablage des Zuhauses, über seine Schnittstelle mit einem Schlüssel „nur lesen“. Ändert nichts.
-version: 0.2.3
+version: 0.2.4
 author:
   name: Thomas Meissner
   github: motom001
@@ -34,6 +34,7 @@ code:
       name: API key
       type: secret
       required: true
+      link: "{address}/profil/schnittstellen/api-schluessel"
       help: Create it in Ablago under My account, Interfaces, API keys, with the right "read only" and without "Read passwords". The assistant then sees what this account may read.
       de:
         name: API-Schlüssel

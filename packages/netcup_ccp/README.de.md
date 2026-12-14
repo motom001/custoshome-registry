@@ -7,6 +7,18 @@ Das Paket spricht nur mit **deinem netcup-ccp-Container im Heimnetz**, mit desse
 ## Einrichten
 
 1. Gib netcup-ccp ein Lese-Token: Setz `READ_TOKEN` (oder `READ_TOKEN_FILE`) auf mindestens 24 zufällige Zeichen, zum Beispiel aus `openssl rand -hex 32`, und starte den Container neu. Das Token darf nur Konten, Domains, Zonen, Server, Websites und den Zustand des Containers lesen; Plesk-Anmeldungen, die SCP-Anmeldung und jede Änderung bleiben bei der eigenen Anmeldung des Panels.
+
+   In einer `docker-compose.yml`:
+
+   ```yaml
+   services:
+     netcup-ccp:
+       environment:
+         READ_TOKEN: "<das Token>"
+   ```
+
+   danach `docker compose up -d netcup-ccp`.
+
 2. Öffne in CustosHome das Paket und trag ein:
 
 | Einstellung        | Was                                                                                       |

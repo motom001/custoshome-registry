@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.3
+
+- Beim Lese-Token steht, dass du es selbst festlegst und wo es hingehört, mit einem Link zur Einrichtung.
+
 ## 0.2.2
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.

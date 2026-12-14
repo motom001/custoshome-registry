@@ -6,7 +6,7 @@ description: Reads customer accounts, domains, DNS records and how far a change 
 de:
   name: netcup CCP
   description: Liest Kundenkonten, Domains, DNS-Einträge und wie weit eine Änderung ist, Mail-Einstellungen, Server und überwachte Websites aus deinem eigenen netcup-ccp-Panel im Heimnetz, mit dessen Lese-Token. Spricht nie direkt mit netcup. Ändert nichts.
-version: 0.2.2
+version: 0.2.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -35,10 +35,11 @@ code:
       type: secret
       required: true
       minLength: 24
-      help: The READ_TOKEN of netcup-ccp (at least 24 characters). It only reads; netcup's own keys stay in the panel.
+      help: "You choose it yourself: set READ_TOKEN of the netcup-ccp container to at least 24 random characters (e.g. from openssl rand -hex 32), restart the container and enter the same value here. It only reads; netcup's own keys stay in the panel."
+      link: https://github.com/motom001/custoshome-registry/blob/main/packages/netcup_ccp/README.md#setting-up
       de:
         name: Lese-Token
-        help: Das READ_TOKEN von netcup-ccp (mindestens 24 Zeichen). Es liest nur; die Schlüssel von netcup bleiben im Panel.
+        help: "Du legst es selbst fest: Setze READ_TOKEN des netcup-ccp-Containers auf mindestens 24 zufällige Zeichen (z. B. aus openssl rand -hex 32), starte den Container neu und trag denselben Wert hier ein. Es liest nur; die Schlüssel von netcup bleiben im Panel."
   tools:
     - name: accounts.list
       title: List customer accounts
