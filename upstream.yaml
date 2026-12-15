@@ -30,6 +30,11 @@ packages:
         compare: minor
         known: "1.0"
 
+  dns_check:
+    docs: https://www.rfc-editor.org/rfc/rfc1035
+    note: DNS (RFC 1035), DNS over TLS (RFC 7858) and DNS over HTTPS (RFC 8484) are fixed standards; CustosHome speaks them, the package only asks it
+    watch: []
+
   docker:
     docs: https://docs.docker.com/reference/api/engine/
     watch:
@@ -155,6 +160,11 @@ packages:
         repo: starkillerOG/reolink_aio
         compare: minor
         known: "0.23"
+
+  tls_check:
+    docs: https://www.rfc-editor.org/rfc/rfc8446
+    note: TLS (RFC 8446) and STARTTLS of SMTP, IMAP, POP3, FTP and LDAP are fixed standards; CustosHome speaks them, the package only asks it
+    watch: []
 
   tvheadend:
     docs: https://github.com/tvheadend/tvheadend
