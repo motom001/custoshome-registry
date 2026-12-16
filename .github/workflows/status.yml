@@ -21,4 +21,4 @@ jobs:
     permissions:
       issues: write
       pull-requests: read
-    uses: motom001/basis-app/.github/workflows/issue-status.yml@main
+    uses: motom001/basis-app/.github/workflows/issue-status.yml@4f5009af86471d5f677a64e3fa0ca5af06a9337f # main, 2026-12-16
