@@ -8,6 +8,8 @@ Bitte **kein öffentliches Issue** für Sicherheitslücken. Melde sie vertraulic
 
 Hilfreich sind: betroffene Version, Schritte zum Nachstellen und was jemand damit erreichen kann. Wir bestätigen eine Meldung innerhalb von **3 Tagen**, beheben sie in einem Patch-Release und nennen sie in den Release-Notes, sobald die Korrektur draußen ist.
 
+**Keine Belohnungen.** Dieses Projekt pflegt eine Person in ihrer Freizeit; es gibt kein Bug-Bounty-Programm. Für Meldungen gibt es kein Geld und keine Sachleistungen. Wer möchte, wird mit Einverständnis in den Release-Notes bzw. im Advisory genannt. Anfragen, die eine Zahlung zur Bedingung machen, beantworten wir nicht.
+
 Hast du versehentlich ein Geheimnis oder personenbezogene Daten eingecheckt, sag es sofort: zuerst das Geheimnis austauschen, das Entfernen aus der Historie kommt danach.
 
 ## Unterstützte Versionen
