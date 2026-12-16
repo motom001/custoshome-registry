@@ -784,7 +784,7 @@ static int32_t documents_text(const JValue *in) {
   const char *name = json_str(doc, "name", "?");
   const char *text = json_str(doc, "text", NULL);
   const char *lang = json_str(doc, "sprache", NULL);
-  /* text carries the content of the document alone: name, language and where to go on are in data. */
+  /* text carries the content of the document alone: name, language, where to go on and why there is no content are in data. */
   Text t = {.max = PIECE + 1000}, d = {0};
   add(&d, "{\"id\":");
   jstr(&d, id);
@@ -794,17 +794,24 @@ static int32_t documents_text(const JValue *in) {
   if (lang && *lang) jstr(&d, lang);
   else put(&d, "null", 4);
   if (!text || !*text) {
+    /* No content: text stays empty, the reason goes into data.note. */
     const char *state = json_str(json_get(doc, "ocr"), "stand", NULL);
-    add(&t, "Ablago has no text of %s yet", name);
-    if (state) add(&t, " (text recognition: %s)", state);
-    add(&t, ".");
-    add(&d, ",\"text\":null}");
+    Text note = {0};
+    add(&note, "Ablago has no text of %s yet", name);
+    if (state) add(&note, " (text recognition: %s)", state);
+    add(&note, ".");
+    add(&d, ",\"text\":null,\"note\":");
+    jstr(&d, note.s);
+    add(&d, "}");
     return answer(&t, &d);
   }
   size_t len = strlen(text);
   if (from >= len) {
-    add(&t, "The text of %s has only %zu characters.", name, len);
-    add(&d, ",\"length\":%zu,\"from\":%zu,\"next\":null}", len, from);
+    Text note = {0};
+    add(&note, "The text of %s has only %zu characters.", name, len);
+    add(&d, ",\"length\":%zu,\"from\":%zu,\"next\":null,\"note\":", len, from);
+    jstr(&d, note.s);
+    add(&d, "}");
     return answer(&t, &d);
   }
   while (from > 0 && ((unsigned char)text[from] & 0xC0) == 0x80) from--;

@@ -436,8 +436,19 @@ describe("ablago package", () => {
     expect(rest.text).toBe(Buffer.from(CONTRACT_TEXT).subarray(20000).toString());
     expect(rest.data).toMatchObject({ from: 20000, next: null });
     const empty = await call("ablago.documents.text", { document: D_EMPTY });
-    expect(empty.data).toMatchObject({ name: "scan.pdf", language: null, text: null });
-    expect(empty.text).toBe("Ablago has no text of scan.pdf yet (text recognition: wartet).");
+    expect(empty.text).toBe("");
+    expect(empty.data).toMatchObject({
+      name: "scan.pdf",
+      language: null,
+      text: null,
+      note: "Ablago has no text of scan.pdf yet (text recognition: wartet).",
+    });
+    const past = await call("ablago.documents.text", { document: D_CONTRACT, from: 999999 });
+    expect(past.text).toBe("");
+    expect(past.data).toMatchObject({
+      next: null,
+      note: `The text of vertrag.pdf has only ${Buffer.byteLength(CONTRACT_TEXT)} characters.`,
+    });
     expect(
       await run("ablago.documents.text", { document: "../../ich/zaehler/xxxxxxxxxxxxxxxxxxx" }),
     ).toBe("That is not the id of a document. folders.get lists the documents of a folder.");
