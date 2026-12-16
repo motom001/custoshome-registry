@@ -1,0 +1,101 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: network_scan
+name: Network scan
+description: Shows which addresses of the home network answer, which ports of a host are open and what its web page calls itself, always inside the ranges you allow. It knocks and reads; it never signs in or changes anything.
+de:
+  name: Netzwerk-Scan
+  description: Zeigt, welche Adressen im Heimnetz antworten, welche Ports eines Hosts offen sind und wie seine Webseite sich nennt, immer innerhalb der Bereiche, die du erlaubst. Es klopft an und liest; es meldet sich nirgends an und ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network, security]
+icon: package
+dependencies: {}
+code:
+  module: code/network_scan.wasm
+  rights: [network.scan]
+  settings:
+    - key: ranges
+      name: Allowed ranges
+      type: text
+      maxLength: 500
+      example: 192.168.1.0/24
+      help: Private address ranges that may be scanned, separated by commas; also what hosts.ping knocks on when no targets are named. Empty means the networks CustosHome itself is in. Public addresses are never allowed.
+      de:
+        name: Erlaubte Bereiche
+        help: Private Adressbereiche, die gescannt werden dürfen, durch Kommas getrennt; auch das, woran hosts.ping anklopft, wenn keine Ziele genannt sind. Leer heißt die Netze, in denen CustosHome selbst ist. Öffentliche Adressen sind nie erlaubt.
+  tools:
+    - name: hosts.ping
+      title: Find hosts that answer
+      description: Knocks on up to 256 addresses (a range like 192.168.1.0/24 or 192.168.1.10-40) over TCP and lists those that answer, with how and how fast. A TCP knock, not ICMP; a host that drops everything stays unseen.
+      de:
+        title: Antwortende Hosts finden
+        description: Klopft über TCP an bis zu 256 Adressen an (ein Bereich wie 192.168.1.0/24 oder 192.168.1.10-40) und listet die, die antworten, mit Art und Zeit. Ein TCP-Anklopfen, kein ICMP; ein Host, der alles verwirft, bleibt unsichtbar.
+      kind: read
+      input:
+        type: object
+        properties:
+          targets:
+            {
+              type: string,
+              minLength: 7,
+              maxLength: 500,
+              description: "Addresses: 192.168.1.0/24, 192.168.1.10-40 or single addresses, separated by commas; the allowed ranges unless given.",
+            }
+          ports:
+            type: array
+            minItems: 1
+            maxItems: 10
+            items: { type: integer, minimum: 1, maximum: 65535 }
+            description: "Ports to knock on; 80, 443, 22, 445 and 8080 unless given."
+        additionalProperties: false
+    - name: ports.check
+      title: Check open ports
+      description: Checks which TCP ports of one host are open, closed or give no answer; 42 common ports of home systems (web, SSH, SMB, printers, MQTT, Home Assistant, Plex …) unless named.
+      de:
+        title: Offene Ports prüfen
+        description: Prüft, welche TCP-Ports eines Hosts offen, geschlossen oder ohne Antwort sind; 42 übliche Ports von Heimsystemen (Web, SSH, SMB, Drucker, MQTT, Home Assistant, Plex …), wenn keine genannt sind.
+      kind: read
+      input:
+        type: object
+        properties:
+          host:
+            &host {
+              type: string,
+              minLength: 1,
+              maxLength: 253,
+              description: "The host: an address like 192.168.1.30 or a name that resolves inside the allowed ranges.",
+            }
+          ports:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { type: integer, minimum: 1, maximum: 65535 }
+            description: The ports to check.
+        required: [host]
+        additionalProperties: false
+    - name: http.identify
+      title: Identify a web page
+      description: Reads what the web page of a host calls itself (title), its server line and where it redirects, over HTTP or HTTPS, also behind a self-signed certificate. Follows no redirect and signs in nowhere.
+      de:
+        title: Webseite erkennen
+        description: Liest, wie sich die Webseite eines Hosts nennt (Titel), ihre Serverzeile und wohin sie weiterleitet, über HTTP oder HTTPS, auch hinter einem selbst signierten Zertifikat. Folgt keiner Weiterleitung und meldet sich nirgends an.
+      kind: read
+      input:
+        type: object
+        properties:
+          host: *host
+          port:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 65535,
+              description: "The port; 80, or 443 with tls.",
+            }
+          tls: { type: boolean, description: "HTTPS instead of HTTP." }
+        required: [host]
+        additionalProperties: false

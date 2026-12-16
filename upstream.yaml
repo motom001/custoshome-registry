@@ -130,6 +130,11 @@ packages:
     note: mDNS (RFC 6762), DNS-SD (RFC 6763) and SSDP (UPnP Device Architecture) are fixed standards; CustosHome speaks them, the package only asks it
     watch: []
 
+  network_scan:
+    docs: https://www.rfc-editor.org/rfc/rfc9293
+    note: TCP (RFC 9293) and HTTP are fixed standards; CustosHome knocks and reads, the package only asks it
+    watch: []
+
   npm:
     docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
     watch:
