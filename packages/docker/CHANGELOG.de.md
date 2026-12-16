@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.6.0
+
+- Neues Werkzeug `projects.compose`: die Compose-Datei eines Stacks, aus seinen Containern nachgebaut (Image, Zustand, Neustart-Regel, depends_on, Netzwerke, Ports, Volumes, Namen der Umgebungsvariablen, nie ihre Werte), mit dem Pfad der Originaldatei auf dem Docker-Host.
+- `projects.list` nennt die Compose-Datei jedes Stacks und das Image jedes Containers.
+- Jedes Werkzeug außer `containers.logs` antwortet auch als strukturiertes JSON (`data`), wie `discovery.findings`.
+
 ## 0.5.1
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.

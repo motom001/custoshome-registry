@@ -110,14 +110,6 @@ static JValue *get_json(const char *path, int32_t *status) {
   return json_parse(body, body_len);
 }
 
-/* Explains a failed call to the assistant in plain words. */
-static int32_t explain(Text *t, int32_t status, const char *what) {
-  if (status == 404) add(t, "No %s with that name.", what);
-  else if (status == 403) add(t, "The socket proxy does not allow this (403).");
-  else if (status < 0) add(t, "The socket proxy cannot be reached.");
-  else add(t, "Docker answered %d.", (int)status);
-  return finish(t);
-}
 
 /* A container name or id as Docker allows it; nothing else ever goes into a path. */
 static int valid_name(const char *s) {
@@ -158,29 +150,136 @@ static void date_text(Text *t, double seconds) {
   add(t, "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
 }
 
+/* A JSON string of s: quotes, backslashes and control characters escaped. */
+static void add_json(Text *t, const char *s) {
+  add(t, "\"");
+  for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+    if (*p == '"' || *p == '\\') add(t, "\\%c", *p);
+    else if (*p < 0x20) add(t, "\\u%04x", *p);
+    else add(t, "%c", *p);
+  }
+  add(t, "\"");
+}
+
+/* Seconds since 1970 as an ISO 8601 string. */
+static void iso_time(Text *t, double seconds) {
+  time_t s = (time_t)seconds;
+  struct tm tm;
+  gmtime_r(&s, &tm);
+  add(t, "\"%04d-%02d-%02dT%02d:%02d:%02dZ\"", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min,
+      tm.tm_sec);
+}
+
+/* ---- Data: every tool also answers as JSON (ABI.md, "MCP tools": {"text": …, "data": {…}}) ---- */
+
+/* A comma before the next member or element, unless it is the first one. */
+static void sep(Text *d) {
+  if (!d->len) return;
+  char last = d->s[d->len - 1];
+  if (last != '{' && last != '[' && last != ':') add(d, ",");
+}
+static void jkey(Text *d, const char *k) {
+  sep(d);
+  add(d, "\"%s\":", k);
+}
+/* A string member; null when s is NULL. */
+static void jks(Text *d, const char *k, const char *s) {
+  jkey(d, k);
+  if (s) add_json(d, s);
+  else add(d, "null");
+}
+static void jkn(Text *d, const char *k, double n) {
+  jkey(d, k);
+  add(d, "%.0f", n);
+}
+static void jkb(Text *d, const char *k, int b) {
+  jkey(d, k);
+  add(d, b ? "true" : "false");
+}
+/* Opens an object or array, as a member (k) or as an element (k NULL). */
+static void jopen(Text *d, const char *k, const char *bracket) {
+  if (k) jkey(d, k);
+  else sep(d);
+  add(d, "%s", bracket);
+}
+static void jel(Text *d, const char *s) {
+  sep(d);
+  add_json(d, s);
+}
+
+/* The text with its data; plain text alone when both do not fit into one answer. */
+static int32_t finish_data(Text *t, Text *d) {
+  if (t->cut || d->cut || !d->s) return finish(t);
+  Text o = {0};
+  add(&o, "{\"text\":");
+  add_json(&o, t->s ? t->s : "");
+  add(&o, ",\"data\":");
+  if (!o.cut && o.len + d->len + 1 <= RESULT_MAX) add(&o, "%s}", d->s);
+  else o.cut = 1;
+  if (o.cut) return finish(t);
+  basis_result(o.s, (int32_t)o.len);
+  return 0;
+}
+
+/* Docker's time ("2026-12-12T08:00:00.123Z"); NULL for the zero time Docker uses for "never". */
+static const char *when(const char *s) { return s && *s && strncmp(s, "0001-", 5) ? s : NULL; }
+
+/* Explains a failed call in plain words, with the same as data: {"error": {"status": …, "message": …}}. */
+static int32_t explain(Text *t, int32_t status, const char *what) {
+  if (status == 404) add(t, "No %s with that name.", what);
+  else if (status == 403) add(t, "The socket proxy does not allow this (403).");
+  else if (status < 0) add(t, "The socket proxy cannot be reached.");
+  else add(t, "Docker answered %d.", (int)status);
+  Text d = {0};
+  add(&d, "{");
+  jopen(&d, "error", "{");
+  if (status > 0) jkn(&d, "status", status);
+  else jks(&d, "status", NULL);
+  jks(&d, "message", t->s ? t->s : "");
+  add(&d, "}}");
+  return finish_data(t, &d);
+}
+
+/* The compose project of a container, or NULL. */
+static const char *project_of(const JValue *c) {
+  return json_str(json_get(c, "Labels"), "com.docker.compose.project", NULL);
+}
+
 /* ---- Tools ---- */
 
 static int32_t containers_list(const JValue *input) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   int32_t status;
   int all = json_true(input, "all");
   JValue *list = get_json(all ? "/containers/json?all=1" : "/containers/json", &status);
   if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
   int count = 0;
   for (JValue *c = list->child; c; c = c->next) count++;
-  if (!count) {
-    add(&t, all ? "No containers." : "No running containers.");
-    return finish(&t);
-  }
-  add(&t, "%d %s%s:\n", count, count == 1 ? "container" : "containers", all ? "" : " running");
-  for (JValue *c = list->child; c; c = c->next)
+  add(&d, "{");
+  jopen(&d, "containers", "[");
+  if (!count) add(&t, all ? "No containers." : "No running containers.");
+  else add(&t, "%d %s%s:\n", count, count == 1 ? "container" : "containers", all ? "" : " running");
+  for (JValue *c = list->child; c; c = c->next) {
     add(&t, "- %s: %s, %s (image %s)\n", first_name(c), json_str(c, "State", "?"),
         json_str(c, "Status", "?"), json_str(c, "Image", "?"));
-  return finish(&t);
+    char id[13];
+    snprintf(id, sizeof id, "%s", json_str(c, "Id", ""));
+    jopen(&d, NULL, "{");
+    jks(&d, "name", first_name(c));
+    jks(&d, "id", *id ? id : NULL);
+    jks(&d, "image", json_str(c, "Image", NULL));
+    jks(&d, "state", json_str(c, "State", NULL));
+    jks(&d, "status", json_str(c, "Status", NULL));
+    jks(&d, "project", project_of(c));
+    jks(&d, "service", json_str(json_get(c, "Labels"), "com.docker.compose.service", NULL));
+    add(&d, "}");
+  }
+  add(&d, "]}");
+  return finish_data(&t, &d);
 }
 
 static int32_t containers_inspect(const JValue *input) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   const char *name = json_str(input, "container", NULL);
   if (!valid_name(name)) {
     add(&t, "Give the name or id of a container.");
@@ -194,47 +293,84 @@ static int32_t containers_inspect(const JValue *input) {
   JValue *state = json_get(c, "State");
   JValue *config = json_get(c, "Config");
   JValue *host = json_get(c, "HostConfig");
+  JValue *health = json_get(state, "Health");
   const char *n = json_str(c, "Name", "?");
-  add(&t, "Container %s\n", n[0] == '/' ? n + 1 : n);
+  if (n[0] == '/') n++;
+  const char *finished = when(json_str(state, "FinishedAt", NULL));
+  const char *error = json_str(state, "Error", "");
+  add(&t, "Container %s\n", n);
   add(&t, "Image: %s\n", json_str(config, "Image", "?"));
   add(&t, "State: %s", json_str(state, "Status", "?"));
   if (json_true(state, "Restarting")) add(&t, " (restarting)");
   add(&t, "\n");
-  JValue *health = json_get(state, "Health");
   if (health) add(&t, "Health: %s\n", json_str(health, "Status", "?"));
   add(&t, "Started: %s\n", json_str(state, "StartedAt", "?"));
-  const char *finished = json_str(state, "FinishedAt", "");
-  if (strncmp(finished, "0001-", 5) != 0 && *finished) add(&t, "Finished: %s\n", finished);
+  if (finished) add(&t, "Finished: %s\n", finished);
   add(&t, "Exit code: %.0f\n", json_num(state, "ExitCode", 0));
-  const char *error = json_str(state, "Error", "");
   if (*error) add(&t, "Error: %s\n", error);
   add(&t, "Restarts: %.0f\n", json_num(c, "RestartCount", 0));
   add(&t, "Restart policy: %s\n", json_str(json_get(host, "RestartPolicy"), "Name", "?"));
   add(&t, "Network mode: %s\n", json_str(host, "NetworkMode", "?"));
+  add(&d, "{");
+  jopen(&d, "container", "{");
+  jks(&d, "name", n);
+  jks(&d, "image", json_str(config, "Image", NULL));
+  jks(&d, "state", json_str(state, "Status", NULL));
+  jkb(&d, "restarting", json_true(state, "Restarting"));
+  jks(&d, "health", health ? json_str(health, "Status", NULL) : NULL);
+  jks(&d, "started", when(json_str(state, "StartedAt", NULL)));
+  jks(&d, "finished", finished);
+  jkn(&d, "exit_code", json_num(state, "ExitCode", 0));
+  jks(&d, "error", *error ? error : NULL);
+  jkn(&d, "restarts", json_num(c, "RestartCount", 0));
+  jks(&d, "restart_policy", json_str(json_get(host, "RestartPolicy"), "Name", NULL));
+  jks(&d, "network_mode", json_str(host, "NetworkMode", NULL));
+  JValue *labels = json_get(config, "Labels");
+  jks(&d, "project", json_str(labels, "com.docker.compose.project", NULL));
+  jks(&d, "service", json_str(labels, "com.docker.compose.service", NULL));
+  jopen(&d, "networks", "[");
   JValue *nets = json_get(json_get(c, "NetworkSettings"), "Networks");
   for (JValue *x = nets && nets->type == J_OBJECT ? nets->child : NULL; x; x = x->next) {
     const char *ip = json_str(x, "IPAddress", ""), *ip6 = json_str(x, "GlobalIPv6Address", "");
     add(&t, "Network %s: %s%s%s\n", x->key ? x->key : "?", *ip ? ip : "no IPv4 address", *ip6 ? ", " : "", ip6);
+    jopen(&d, NULL, "{");
+    jks(&d, "name", x->key ? x->key : "");
+    jks(&d, "ip", *ip ? ip : NULL);
+    jks(&d, "ip6", *ip6 ? ip6 : NULL);
+    add(&d, "}");
   }
+  add(&d, "]");
   /* "8043/tcp": [{"HostIp":"0.0.0.0","HostPort":"8043"}], or null when the port is not published. */
+  jopen(&d, "ports", "[");
   JValue *pm = json_get(json_get(c, "NetworkSettings"), "Ports");
   for (JValue *x = pm && pm->type == J_OBJECT ? pm->child : NULL; x; x = x->next) {
-    add(&t, "Port %s: ", x->key ? x->key : "?");
-    if (x->type != J_ARRAY || !x->child) {
-      add(&t, "not published\n");
-      continue;
+    const char *key = x->key ? x->key : "?";
+    const char *slash = strchr(key, '/');
+    add(&t, "Port %s: ", key);
+    jopen(&d, NULL, "{");
+    jkn(&d, "port", atof(key));
+    jks(&d, "protocol", slash ? slash + 1 : "tcp");
+    jopen(&d, "published", "[");
+    if (x->type != J_ARRAY || !x->child) add(&t, "not published\n");
+    else {
+      int any = 0;
+      for (JValue *b = x->child; b; b = b->next) {
+        const char *hip = json_str(b, "HostIp", "");
+        add(&t, "%s%s%s%s:%s", any ? ", " : "published on ", strchr(hip, ':') ? "[" : "", *hip ? hip : "0.0.0.0",
+            strchr(hip, ':') ? "]" : "", json_str(b, "HostPort", "?"));
+        any = 1;
+        jopen(&d, NULL, "{");
+        jks(&d, "host", *hip ? hip : "0.0.0.0");
+        jkn(&d, "port", atof(json_str(b, "HostPort", "0")));
+        add(&d, "}");
+      }
+      add(&t, "\n");
     }
-    int any = 0;
-    for (JValue *b = x->child; b; b = b->next) {
-      const char *hip = json_str(b, "HostIp", "");
-      add(&t, "%s%s%s%s:%s", any ? ", " : "published on ", strchr(hip, ':') ? "[" : "", *hip ? hip : "0.0.0.0",
-          strchr(hip, ':') ? "]" : "", json_str(b, "HostPort", "?"));
-      any = 1;
-    }
-    add(&t, "\n");
+    add(&d, "]}");
   }
+  add(&d, "]}}");
   /* Environment variables and labels are left out on purpose: they often hold secrets. */
-  return finish(&t);
+  return finish_data(&t, &d);
 }
 
 static int32_t containers_logs(const JValue *input) {
@@ -276,7 +412,7 @@ static int32_t containers_logs(const JValue *input) {
 }
 
 static int32_t images_list(void) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   int32_t status;
   JValue *list = get_json("/images/json", &status);
   if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
@@ -289,6 +425,9 @@ static int32_t images_list(void) {
   add(&t, "%d %s, ", count, count == 1 ? "image" : "images");
   size_text(&t, total);
   add(&t, " together:\n");
+  add(&d, "{");
+  jkn(&d, "size_bytes", total);
+  jopen(&d, "images", "[");
   for (JValue *i = list->child; i; i = i->next) {
     JValue *tags = json_get(i, "RepoTags");
     const char *tag = tags && tags->child && tags->child->type == J_STRING ? tags->child->string
@@ -298,12 +437,26 @@ static int32_t images_list(void) {
     add(&t, ", created ");
     date_text(&t, json_num(i, "Created", 0));
     add(&t, "\n");
+    char id[20];
+    const char *full = json_str(i, "Id", "");
+    snprintf(id, sizeof id, "%s", strncmp(full, "sha256:", 7) ? full : full + 7);
+    jopen(&d, NULL, "{");
+    jks(&d, "id", *id ? id : NULL);
+    jopen(&d, "tags", "[");
+    for (JValue *x = tags && tags->type == J_ARRAY ? tags->child : NULL; x; x = x->next)
+      if (x->type == J_STRING) jel(&d, x->string);
+    add(&d, "]");
+    jkn(&d, "size_bytes", json_num(i, "Size", 0));
+    jkey(&d, "created");
+    iso_time(&d, json_num(i, "Created", 0));
+    add(&d, "}");
   }
-  return finish(&t);
+  add(&d, "]}");
+  return finish_data(&t, &d);
 }
 
 static int32_t system_info(void) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   int32_t status;
   JValue *info = get_json("/info", &status);
   if (!info) return explain(&t, status, "answer");
@@ -316,12 +469,21 @@ static int32_t system_info(void) {
   add(&t, "CPUs: %.0f, memory: ", json_num(info, "NCPU", 0));
   size_text(&t, json_num(info, "MemTotal", 0));
   add(&t, "\n");
-  return finish(&t);
-}
-
-/* The compose project of a container, or NULL. */
-static const char *project_of(const JValue *c) {
-  return json_str(json_get(c, "Labels"), "com.docker.compose.project", NULL);
+  add(&d, "{");
+  jks(&d, "version", json_str(info, "ServerVersion", NULL));
+  jks(&d, "os", json_str(info, "OperatingSystem", NULL));
+  jks(&d, "architecture", json_str(info, "Architecture", NULL));
+  jopen(&d, "containers", "{");
+  jkn(&d, "total", json_num(info, "Containers", 0));
+  jkn(&d, "running", json_num(info, "ContainersRunning", 0));
+  jkn(&d, "paused", json_num(info, "ContainersPaused", 0));
+  jkn(&d, "stopped", json_num(info, "ContainersStopped", 0));
+  add(&d, "}");
+  jkn(&d, "images", json_num(info, "Images", 0));
+  jkn(&d, "cpus", json_num(info, "NCPU", 0));
+  jkn(&d, "memory_bytes", json_num(info, "MemTotal", 0));
+  add(&d, "}");
+  return finish_data(&t, &d);
 }
 
 /* Memory in use as `docker stats` counts it: without the page cache. */
@@ -332,7 +494,7 @@ static double memory_used(const JValue *mem) {
   return used > cache ? used - cache : used;
 }
 
-static int32_t container_stats(Text *t, const char *name, int with_cpu) {
+static int32_t container_stats(Text *t, Text *d, const char *name, int with_cpu) {
   char path[220];
   snprintf(path, sizeof path, "/containers/%s/stats?stream=false%s", name, with_cpu ? "" : "&one-shot=true");
   int32_t status;
@@ -343,13 +505,24 @@ static int32_t container_stats(Text *t, const char *name, int with_cpu) {
   add(t, "- %s: memory ", name);
   size_text(t, used);
   if (limit > 0) add(t, " (%.1f%% of the limit)", used * 100 / limit);
+  jopen(d, NULL, "{");
+  jks(d, "name", name);
+  jopen(d, "memory", "{");
+  jkn(d, "used_bytes", used);
+  if (limit > 0) jkn(d, "limit_bytes", limit);
+  else jks(d, "limit_bytes", NULL);
+  add(d, "}");
   if (with_cpu) {
     JValue *cpu = json_get(s, "cpu_stats"), *pre = json_get(s, "precpu_stats");
-    double d = json_num(json_get(cpu, "cpu_usage"), "total_usage", 0) -
-               json_num(json_get(pre, "cpu_usage"), "total_usage", 0);
+    double dt = json_num(json_get(cpu, "cpu_usage"), "total_usage", 0) -
+                json_num(json_get(pre, "cpu_usage"), "total_usage", 0);
     double sys = json_num(cpu, "system_cpu_usage", 0) - json_num(pre, "system_cpu_usage", 0);
     double cpus = json_num(cpu, "online_cpus", 1);
-    if (sys > 0 && d >= 0) add(t, ", CPU %.1f%%", d / sys * cpus * 100);
+    jkey(d, "cpu_percent");
+    if (sys > 0 && dt >= 0) {
+      add(t, ", CPU %.1f%%", dt / sys * cpus * 100);
+      add(d, "%.1f", dt / sys * cpus * 100);
+    } else add(d, "null");
     double rx = 0, tx = 0;
     JValue *nets = json_get(s, "networks");
     for (JValue *n = nets ? nets->child : NULL; n; n = n->next) {
@@ -361,7 +534,13 @@ static int32_t container_stats(Text *t, const char *name, int with_cpu) {
     add(t, " out ");
     size_text(t, tx);
     add(t, ", processes %.0f", json_num(json_get(s, "pids_stats"), "current", 0));
+    jopen(d, "network", "{");
+    jkn(d, "in_bytes", rx);
+    jkn(d, "out_bytes", tx);
+    add(d, "}");
+    jkn(d, "processes", json_num(json_get(s, "pids_stats"), "current", 0));
   }
+  add(d, "}");
   add(t, "\n");
   return 200;
 }
@@ -370,39 +549,73 @@ static int32_t container_stats(Text *t, const char *name, int with_cpu) {
 #define STATS_MAX 30
 
 static int32_t containers_stats(const JValue *input) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   const char *name = json_str(input, "container", NULL);
+  add(&d, "{");
+  jopen(&d, "containers", "[");
   if (name) {
     if (!valid_name(name)) {
       add(&t, "Give the name or id of a container.");
       return finish(&t);
     }
-    int32_t status = container_stats(&t, name, 1);
+    int32_t status = container_stats(&t, &d, name, 1);
     if (status != 200) return explain(&t, status, "container");
-    return finish(&t);
+    add(&d, "]}");
+    return finish_data(&t, &d);
   }
   int32_t status;
   JValue *list = get_json("/containers/json", &status);
   if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
   int count = 0;
   for (JValue *c = list->child; c; c = c->next) count++;
-  if (!count) {
-    add(&t, "No running containers.");
-    return finish(&t);
-  }
-  add(&t, "Memory of %d running %s (CPU only for one container at a time):\n", count,
-      count == 1 ? "container" : "containers");
+  if (!count) add(&t, "No running containers.");
+  else
+    add(&t, "Memory of %d running %s (CPU only for one container at a time):\n", count,
+        count == 1 ? "container" : "containers");
   int done = 0;
   for (JValue *c = list->child; c && done < STATS_MAX; c = c->next, done++) {
     const char *n = first_name(c);
-    if (!valid_name(n) || container_stats(&t, n, 0) != 200) add(&t, "- %s: no figures\n", n);
+    if (!valid_name(n) || container_stats(&t, &d, n, 0) != 200) {
+      add(&t, "- %s: no figures\n", n);
+      jopen(&d, NULL, "{");
+      jks(&d, "name", n);
+      jks(&d, "memory", NULL);
+      add(&d, "}");
+    }
   }
   if (count > STATS_MAX) add(&t, "… and %d more; ask for one container by name.\n", count - STATS_MAX);
-  return finish(&t);
+  add(&d, "]");
+  jkn(&d, "total", count);
+  jkb(&d, "truncated", count > STATS_MAX);
+  add(&d, "}");
+  return finish_data(&t, &d);
+}
+
+/* The compose files of a stack as compose names them in the label (paths on the Docker host, joined by commas). */
+static void config_files(Text *t, Text *d, const JValue *labels) {
+  const char *files = json_str(labels, "com.docker.compose.project.config_files", "");
+  const char *dir = json_str(labels, "com.docker.compose.project.working_dir", "");
+  if (t) {
+    if (*files) add(t, "  compose file: %s\n", files);
+    else add(t, "  compose file: unknown (no label com.docker.compose.project.config_files)\n");
+  }
+  jopen(d, "compose_files", "[");
+  for (const char *p = files; *p;) {
+    const char *comma = strchr(p, ',');
+    size_t n = comma ? (size_t)(comma - p) : strlen(p);
+    char *one = malloc(n + 1);
+    if (!one) break;
+    memcpy(one, p, n);
+    one[n] = 0;
+    if (n) jel(d, one);
+    p += n + (comma ? 1 : 0);
+  }
+  add(d, "]");
+  jks(d, "working_dir", *dir ? dir : NULL);
 }
 
 static int32_t projects_list(void) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   int32_t status;
   JValue *list = get_json("/containers/json?all=1", &status);
   if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
@@ -416,35 +629,276 @@ static int32_t projects_list(void) {
     for (int i = 0; i < projects; i++) known |= !strcmp(names[i], p);
     if (!known && projects < 64) names[projects++] = p;
   }
-  if (!projects) {
-    add(&t, "No compose stacks: no container carries the label com.docker.compose.project.");
-    return finish(&t);
-  }
-  add(&t, "%d compose %s:\n", projects, projects == 1 ? "stack" : "stacks");
+  add(&d, "{");
+  jopen(&d, "projects", "[");
+  if (!projects) add(&t, "No compose stacks: no container carries the label com.docker.compose.project.");
+  else add(&t, "%d compose %s:\n", projects, projects == 1 ? "stack" : "stacks");
   for (int i = 0; i < projects; i++) {
     int total = 0, running = 0;
+    const JValue *labels = NULL;
     for (JValue *c = list->child; c; c = c->next) {
       const char *p = project_of(c);
       if (!p || strcmp(p, names[i])) continue;
+      if (!labels) labels = json_get(c, "Labels");
       total++;
       running += !strcmp(json_str(c, "State", ""), "running");
     }
     add(&t, "- %s: %d of %d running%s\n", names[i], running, total, running < total ? ", not complete" : "");
+    jopen(&d, NULL, "{");
+    jks(&d, "name", names[i]);
+    jkn(&d, "running", running);
+    jkn(&d, "total", total);
+    jkb(&d, "complete", running == total);
+    config_files(&t, &d, labels);
+    jopen(&d, "containers", "[");
     for (JValue *c = list->child; c; c = c->next) {
       const char *p = project_of(c);
       if (!p || strcmp(p, names[i])) continue;
-      add(&t, "  - %s (%s): %s, %s\n", json_str(json_get(c, "Labels"), "com.docker.compose.service", "?"),
-          first_name(c), json_str(c, "State", "?"), json_str(c, "Status", "?"));
+      const char *service = json_str(json_get(c, "Labels"), "com.docker.compose.service", NULL);
+      add(&t, "  - %s (%s): %s, %s\n", service ? service : "?", first_name(c), json_str(c, "State", "?"),
+          json_str(c, "Status", "?"));
+      jopen(&d, NULL, "{");
+      jks(&d, "service", service);
+      jks(&d, "name", first_name(c));
+      jks(&d, "image", json_str(c, "Image", NULL));
+      jks(&d, "state", json_str(c, "State", NULL));
+      jks(&d, "status", json_str(c, "Status", NULL));
+      jkb(&d, "running", !strcmp(json_str(c, "State", ""), "running"));
+      add(&d, "}");
     }
+    add(&d, "]}");
   }
+  add(&d, "]");
   int alone = 0;
   for (JValue *c = list->child; c; c = c->next) alone += !project_of(c);
   if (alone) add(&t, "%d %s without a stack.\n", alone, alone == 1 ? "container" : "containers");
-  return finish(&t);
+  jkn(&d, "without_project", alone);
+  add(&d, "}");
+  return finish_data(&t, &d);
+}
+
+/* A compose project name as compose allows it; nothing else is compared. */
+static int valid_project(const char *s) {
+  size_t n = s ? strlen(s) : 0;
+  if (n == 0 || n > 128) return 0;
+  for (size_t i = 0; i < n; i++) {
+    char c = s[i];
+    int ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (i > 0 && (c == '_' || c == '-'));
+    if (!ok) return 0;
+  }
+  return 1;
+}
+
+/* A YAML scalar in double quotes. */
+static void add_yaml(Text *t, const char *s) { add_json(t, s); }
+
+/* At most this many containers of one stack are inspected. */
+#define COMPOSE_MAX 30
+
+/* Variables nearly every image sets itself; CustosHome's reading list has no image inspect to tell them apart. */
+static int own_env(const char *entry) {
+  static const char *const base[] = {"PATH", "HOME", "HOSTNAME", "LANG", "LANGUAGE", "LC_ALL", "TERM", "container"};
+  size_t n = strcspn(entry, "=");
+  for (size_t i = 0; i < sizeof base / sizeof *base; i++)
+    if (strlen(base[i]) == n && !strncmp(base[i], entry, n)) return 0;
+  return 1;
+}
+
+/* The service of one container in compose form; values of environment variables never. */
+static void compose_service(Text *t, Text *d, const JValue *summary, const JValue *c) {
+  JValue *config = json_get(c, "Config"), *host = json_get(c, "HostConfig");
+  JValue *labels = json_get(summary, "Labels");
+  const char *service = json_str(labels, "com.docker.compose.service", first_name(summary));
+  const char *name = first_name(summary);
+  const char *image = json_str(config, "Image", json_str(summary, "Image", "?"));
+  const char *restart = json_str(json_get(host, "RestartPolicy"), "Name", "");
+  const char *mode = json_str(host, "NetworkMode", "");
+  int own_mode = !strcmp(mode, "host") || !strcmp(mode, "none") || !strncmp(mode, "container:", 10) ||
+                 !strncmp(mode, "service:", 8);
+  add(t, "  %s:\n", service);
+  add(t, "    # %s: %s\n", json_str(summary, "State", "?"), json_str(summary, "Status", "?"));
+  add(t, "    image: ");
+  add_yaml(t, image);
+  add(t, "\n    container_name: ");
+  add_yaml(t, name);
+  add(t, "\n");
+  if (*restart && strcmp(restart, "no")) add(t, "    restart: %s\n", restart);
+  jopen(d, NULL, "{");
+  jks(d, "service", service);
+  jks(d, "name", name);
+  jks(d, "image", image);
+  jks(d, "state", json_str(summary, "State", NULL));
+  jks(d, "status", json_str(summary, "Status", NULL));
+  jkb(d, "running", !strcmp(json_str(summary, "State", ""), "running"));
+  jks(d, "restart", *restart ? restart : NULL);
+  /* "db:service_started:false,cache:service_healthy:true" */
+  const char *deps = json_str(labels, "com.docker.compose.depends_on", "");
+  jopen(d, "depends_on", "[");
+  if (*deps) add(t, "    depends_on:\n");
+  for (const char *p = deps; *p;) {
+    const char *comma = strchr(p, ',');
+    size_t n = comma ? (size_t)(comma - p) : strlen(p);
+    const char *colon = memchr(p, ':', n);
+    size_t k = colon ? (size_t)(colon - p) : n;
+    char *dep = malloc(k + 1);
+    if (!dep) break;
+    memcpy(dep, p, k);
+    dep[k] = 0;
+    if (k) {
+      add(t, "      - ");
+      add_yaml(t, dep);
+      add(t, "\n");
+      jel(d, dep);
+    }
+    p += n + (comma ? 1 : 0);
+  }
+  add(d, "]");
+  jks(d, "network_mode", own_mode ? mode : NULL);
+  jopen(d, "networks", "[");
+  if (own_mode) add(t, "    network_mode: \"%s\"\n", mode);
+  else {
+    JValue *nets = json_get(json_get(c, "NetworkSettings"), "Networks");
+    int any = 0;
+    for (JValue *x = nets && nets->type == J_OBJECT ? nets->child : NULL; x; x = x->next) {
+      if (!x->key) continue;
+      add(t, any ? "      - " : "    networks:\n      - ");
+      add_yaml(t, x->key);
+      add(t, "\n");
+      jel(d, x->key);
+      any = 1;
+    }
+  }
+  add(d, "]");
+  /* "5432/tcp": [{"HostIp":"","HostPort":"15432"}]: what compose asked for, also for a stopped container. */
+  jopen(d, "ports", "[");
+  JValue *pb = json_get(host, "PortBindings");
+  int any = 0;
+  for (JValue *x = pb && pb->type == J_OBJECT ? pb->child : NULL; x; x = x->next) {
+    const char *key = x->key ? x->key : "";
+    const char *slash = strchr(key, '/');
+    const char *proto = slash ? slash + 1 : "tcp";
+    for (JValue *b = x->type == J_ARRAY ? x->child : NULL; b; b = b->next) {
+      const char *hip = json_str(b, "HostIp", ""), *hport = json_str(b, "HostPort", "");
+      add(t, any ? "      - \"" : "    ports:\n      - \"");
+      if (*hip) add(t, strchr(hip, ':') ? "[%s]:" : "%s:", hip);
+      if (*hport) add(t, "%s:", hport);
+      add(t, "%.0f%s%s\"\n", atof(key), strcmp(proto, "tcp") ? "/" : "", strcmp(proto, "tcp") ? proto : "");
+      any = 1;
+      jopen(d, NULL, "{");
+      jks(d, "host", *hip ? hip : NULL);
+      if (*hport) jkn(d, "published", atof(hport));
+      else jks(d, "published", NULL);
+      jkn(d, "target", atof(key));
+      jks(d, "protocol", proto);
+      add(d, "}");
+    }
+  }
+  add(d, "]");
+  jopen(d, "volumes", "[");
+  JValue *mounts = json_get(c, "Mounts");
+  any = 0;
+  for (JValue *m = mounts && mounts->type == J_ARRAY ? mounts->child : NULL; m; m = m->next) {
+    const char *type = json_str(m, "Type", "");
+    const char *source = !strcmp(type, "volume") ? json_str(m, "Name", "") : json_str(m, "Source", "");
+    const char *target = json_str(m, "Destination", "");
+    int ro = json_get(m, "RW") && !json_true(m, "RW");
+    add(t, any ? "      - \"" : "    volumes:\n      - \"");
+    if (!strcmp(type, "tmpfs") || !*source) add(t, "%s", target);
+    else add(t, "%s:%s%s", source, target, ro ? ":ro" : "");
+    add(t, "\"\n");
+    any = 1;
+    jopen(d, NULL, "{");
+    jks(d, "type", type);
+    jks(d, "source", *source ? source : NULL);
+    jks(d, "target", target);
+    jkb(d, "read_only", ro);
+    add(d, "}");
+  }
+  add(d, "]");
+  /* Only the names of the variables, never their values; PATH and the like are left out. */
+  jopen(d, "environment", "[");
+  JValue *env = json_get(config, "Env");
+  any = 0;
+  for (JValue *e = env && env->type == J_ARRAY ? env->child : NULL; e; e = e->next) {
+    if (e->type != J_STRING || !own_env(e->string)) continue;
+    const char *eq = strchr(e->string, '=');
+    size_t n = eq ? (size_t)(eq - e->string) : strlen(e->string);
+    char *key = malloc(n + 1);
+    if (!key) break;
+    memcpy(key, e->string, n);
+    key[n] = 0;
+    add(t, any ? "      " : "    environment:\n      ");
+    add_yaml(t, key);
+    add(t, ": \"…\"\n");
+    jel(d, key);
+    any = 1;
+  }
+  add(d, "]}");
+}
+
+static int32_t projects_compose(const JValue *input) {
+  Text t = {0}, d = {0};
+  const char *project = json_str(input, "project", NULL);
+  if (!valid_project(project)) {
+    add(&t, "Give the name of a compose stack, as docker.projects.list names it.");
+    return finish(&t);
+  }
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
+  const JValue *labels = NULL;
+  int total = 0, running = 0;
+  for (JValue *c = list->child; c; c = c->next) {
+    const char *p = project_of(c);
+    if (!p || strcmp(p, project)) continue;
+    if (!labels) labels = json_get(c, "Labels");
+    total++;
+    running += !strcmp(json_str(c, "State", ""), "running");
+  }
+  if (!total) {
+    add(&t, "No compose stack named %s.", project);
+    return finish(&t);
+  }
+  const char *files = json_str(labels, "com.docker.compose.project.config_files", "");
+  add(&t, "# Compose stack %s, rebuilt from its %d %s (%d running).\n", project, total,
+      total == 1 ? "container" : "containers", running);
+  if (*files) add(&t, "# The file itself lies on the Docker host: %s\n", files);
+  add(&t, "# Values of environment variables, labels and commands are left out; names of volumes and\n"
+          "# networks are the ones Docker uses (with the stack's prefix).\n");
+  add(&t, "name: %s\nservices:\n", project);
+  add(&d, "{");
+  jks(&d, "project", project);
+  jkn(&d, "running", running);
+  jkn(&d, "total", total);
+  jkb(&d, "complete", running == total);
+  config_files(NULL, &d, labels);
+  jopen(&d, "services", "[");
+  int done = 0;
+  for (JValue *c = list->child; c && done < COMPOSE_MAX; c = c->next) {
+    const char *p = project_of(c);
+    if (!p || strcmp(p, project)) continue;
+    done++;
+    const char *id = json_str(c, "Id", "");
+    const char *n = valid_name(id) ? id : first_name(c);
+    if (!valid_name(n)) continue;
+    char path[220];
+    snprintf(path, sizeof path, "/containers/%s/json", n);
+    JValue *full = get_json(path, &status);
+    if (!full) {
+      add(&t, "  # %s: Docker answered %d\n", first_name(c), (int)status);
+      continue;
+    }
+    compose_service(&t, &d, c, full);
+  }
+  add(&d, "]");
+  if (total > COMPOSE_MAX) add(&t, "# … and %d more containers.\n", total - COMPOSE_MAX);
+  jkb(&d, "truncated", total > COMPOSE_MAX);
+  add(&d, "}");
+  return finish_data(&t, &d);
 }
 
 static int32_t volumes_list(void) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   int32_t status;
   JValue *answer = get_json("/volumes", &status);
   JValue *volumes = json_get(answer, "Volumes");
@@ -452,32 +906,39 @@ static int32_t volumes_list(void) {
   JValue *containers = get_json("/containers/json?all=1", &status);
   int count = 0;
   for (JValue *v = volumes ? volumes->child : NULL; v; v = v->next) count++;
-  if (!count) {
-    add(&t, "No volumes.");
-    return finish(&t);
-  }
-  add(&t, "%d %s:\n", count, count == 1 ? "volume" : "volumes");
-  for (JValue *v = volumes->child; v; v = v->next) {
+  if (!count) add(&t, "No volumes.");
+  else add(&t, "%d %s:\n", count, count == 1 ? "volume" : "volumes");
+  add(&d, "{");
+  jopen(&d, "volumes", "[");
+  for (JValue *v = volumes ? volumes->child : NULL; v; v = v->next) {
     const char *name = json_str(v, "Name", "?");
     add(&t, "- %s (%s): ", name, json_str(v, "Driver", "?"));
+    jopen(&d, NULL, "{");
+    jks(&d, "name", name);
+    jks(&d, "driver", json_str(v, "Driver", NULL));
+    jks(&d, "project", json_str(json_get(v, "Labels"), "com.docker.compose.project", NULL));
+    jopen(&d, "used_by", "[");
     int users = 0;
     for (JValue *c = containers ? containers->child : NULL; c; c = c->next) {
       JValue *mounts = json_get(c, "Mounts");
       for (JValue *m = mounts ? mounts->child : NULL; m; m = m->next)
         if (!strcmp(json_str(m, "Type", ""), "volume") && !strcmp(json_str(m, "Name", ""), name)) {
           add(&t, users ? ", %s" : "used by %s", first_name(c));
+          jel(&d, first_name(c));
           users++;
           break;
         }
     }
     if (!users) add(&t, "used by no container");
     add(&t, "\n");
+    add(&d, "]}");
   }
-  return finish(&t);
+  add(&d, "]}");
+  return finish_data(&t, &d);
 }
 
 static int32_t networks_list(void) {
-  Text t = {0};
+  Text t = {0}, d = {0};
   int32_t status;
   JValue *list = get_json("/networks", &status);
   if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
@@ -485,34 +946,41 @@ static int32_t networks_list(void) {
   int count = 0;
   for (JValue *n = list->child; n; n = n->next) count++;
   add(&t, "%d %s:\n", count, count == 1 ? "network" : "networks");
+  add(&d, "{");
+  jopen(&d, "networks", "[");
   for (JValue *n = list->child; n; n = n->next) {
     const char *name = json_str(n, "Name", "?");
     add(&t, "- %s (%s%s)", name, json_str(n, "Driver", "?"), json_true(n, "Internal") ? ", internal" : "");
+    jopen(&d, NULL, "{");
+    jks(&d, "name", name);
+    jks(&d, "driver", json_str(n, "Driver", NULL));
+    jkb(&d, "internal", json_true(n, "Internal"));
+    jks(&d, "project", json_str(json_get(n, "Labels"), "com.docker.compose.project", NULL));
     JValue *ipam = json_get(json_get(n, "IPAM"), "Config");
     if (ipam && ipam->child) add(&t, ", %s", json_str(ipam->child, "Subnet", "?"));
+    jopen(&d, "subnets", "[");
+    for (JValue *x = ipam && ipam->type == J_ARRAY ? ipam->child : NULL; x; x = x->next) {
+      const char *subnet = json_str(x, "Subnet", NULL);
+      if (subnet) jel(&d, subnet);
+    }
+    add(&d, "]");
+    jopen(&d, "containers", "[");
     int users = 0;
     for (JValue *c = containers ? containers->child : NULL; c; c = c->next)
       if (json_get(json_get(json_get(c, "NetworkSettings"), "Networks"), name)) {
         add(&t, users ? ", %s" : ": %s", first_name(c));
+        jel(&d, first_name(c));
         users++;
       }
     add(&t, "\n");
+    add(&d, "]}");
   }
-  return finish(&t);
+  add(&d, "]}");
+  return finish_data(&t, &d);
 }
 
 /* ---- Findings for CustosHome's page "Found" (ADR 0002 of CustosHome) ---- */
 
-/* A JSON string of s: quotes, backslashes and control characters escaped. */
-static void add_json(Text *t, const char *s) {
-  add(t, "\"");
-  for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
-    if (*p == '"' || *p == '\\') add(t, "\\%c", *p);
-    else if (*p < 0x20) add(t, "\\u%04x", *p);
-    else add(t, "%c", *p);
-  }
-  add(t, "\"");
-}
 
 /* Every running container as a finding: its image, and the first published TCP port with the address it is bound
  * to ("" when it listens on all addresses of the host). Names nothing but image, name and ports. */
@@ -713,6 +1181,7 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "containers.logs")) return containers_logs(in);
   if (!strcmp(tool, "containers.stats")) return containers_stats(in);
   if (!strcmp(tool, "projects.list")) return projects_list();
+  if (!strcmp(tool, "projects.compose")) return projects_compose(in);
   if (!strcmp(tool, "volumes.list")) return volumes_list();
   if (!strcmp(tool, "networks.list")) return networks_list();
   if (!strcmp(tool, "images.list")) return images_list();
