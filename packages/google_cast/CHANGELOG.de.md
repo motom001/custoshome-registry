@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3
+
+- Chromecasts und Fernseher mit Cast werden an ihrer mDNS-Ankündigung (`_googlecast._tcp`) auf der Seite „Gefunden“ von CustosHome erkannt.
+
 ## 0.1.2
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.

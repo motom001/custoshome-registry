@@ -3,3 +3,8 @@
 - key: "docker.image:ghcr.io/athombv/homey-shs"
   name: Homey Self-Hosted Server container
   values: { address: "http://{host}:{port}" }
+# Found by the package network_discovery (mDNS, SSDP).
+- key: "mdns:_homey._tcp"
+  name: Homey Pro
+  de: { name: Homey Pro }
+  values: { address: "http://{host}" }

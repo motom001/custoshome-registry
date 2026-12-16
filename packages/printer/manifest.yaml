@@ -6,7 +6,7 @@ description: Reads state, ink and toner levels and the queue of printers in the 
 de:
   name: Drucker
   description: Liest Zustand, Tinten- und Tonerstände und die Warteschlange von Druckern im Heimnetz über IPP (IPP Everywhere, AirPrint, CUPS), nie über eine Cloud des Herstellers. Ändert nichts.
-version: 0.1.2
+version: 0.1.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -15,6 +15,8 @@ app: ">=0.0.0"
 categories: [infrastructure]
 icon: package
 dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
 code:
   module: code/printer.wasm
   instances: many

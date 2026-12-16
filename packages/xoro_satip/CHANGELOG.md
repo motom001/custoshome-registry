@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- A SAT>IP server is recognised by its SSDP answer (`urn:ses-com:device:SatIPServer:1`) on the page "Found" of CustosHome. Other SAT>IP servers answer the same; the package reads only the Xoro.
+
 ## 0.2.1
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

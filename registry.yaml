@@ -20,6 +20,7 @@ code:
   rights:
     network.tls: Check certificates of services in the home network
     network.dns: Ask DNS servers in the home network
+    network.listen: Ask which devices of the home network announce themselves
 website:
   title: CustosHome packages
   app: CustosHome
@@ -46,6 +47,7 @@ website:
     influxdb: database
     jellyfin: film
     netcup_ccp: server
+    network_discovery: wifi
     npm: globe
     omada: network
     printer: printer

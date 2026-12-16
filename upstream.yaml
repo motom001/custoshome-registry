@@ -125,6 +125,11 @@ packages:
         path: src/server
         known: "e18857f648f9"
 
+  network_discovery:
+    docs: https://www.rfc-editor.org/rfc/rfc6762
+    note: mDNS (RFC 6762), DNS-SD (RFC 6763) and SSDP (UPnP Device Architecture) are fixed standards; CustosHome speaks them, the package only asks it
+    watch: []
+
   npm:
     docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
     watch:

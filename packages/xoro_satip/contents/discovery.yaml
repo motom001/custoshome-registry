@@ -1,0 +1,7 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; name in English, de: { name } in German; values: patterns for settings, filled from the finding ({host}, {port}).
+# Found by the package network_discovery (mDNS, SSDP).
+- key: "ssdp:urn:ses-com:device:SatIPServer:1"
+  name: SAT>IP server
+  de: { name: SAT>IP-Server }
+  values: { address: "http://{host}" }

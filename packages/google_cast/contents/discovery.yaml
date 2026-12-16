@@ -1,0 +1,7 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; name in English, de: { name } in German; values: patterns for settings, filled from the finding ({host}, {port}).
+# Found by the package network_discovery (mDNS, SSDP).
+- key: "mdns:_googlecast._tcp"
+  name: Chromecast or Cast device
+  de: { name: Chromecast oder Cast-Gerät }
+  values: { address: "https://{host}:8009" }

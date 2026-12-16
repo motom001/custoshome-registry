@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.4
+
+- Der Homey Pro wird an seiner mDNS-Ankündigung (`_homey._tcp`) auf der Seite „Gefunden“ von CustosHome erkannt.
+
 ## 0.3.3
 
 - Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte das Eingabeschema ungültig gemacht (bei `homey.home.read` bekam der KI-Assistent das Werkzeug gar nicht).
