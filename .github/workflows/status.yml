@@ -1,0 +1,24 @@
+name: Status
+
+# Moves the status labels of this repository's issues along their lifecycle, through the reusable
+# workflow of basis-app (docs/guides/issue-lifecycle.md there). pull_request_target checks out no
+# code, so pull requests from forks move the status of their issues too.
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, converted_to_draft, closed]
+  issues:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  status:
+    name: Issue status
+    permissions:
+      issues: write
+      pull-requests: read
+    uses: motom001/basis-app/.github/workflows/issue-status.yml@main
