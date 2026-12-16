@@ -166,7 +166,18 @@ static int32_t explain(int32_t status, const JValue *a) {
     for (const JValue *x = r ? r->child : NULL; x; x = x->next)
       if (x->type == J_STRING) add(&t, "%s %s", any++ ? "," : "", x->string);
     if (!any) add(&t, " none found");
-    add(&t, ". An admin can allow more private ranges in the settings of the package (\"Allowed ranges\").");
+    const char *from = json_str(a, "from", "");
+    add(&t, "%s.", !strcmp(from, "shared") ? " (named by another network package)"
+                   : !strcmp(from, "own")  ? " (the networks CustosHome is in)"
+                                           : "");
+    const JValue *refused = json_get(a, "refused");
+    for (const JValue *x = refused ? refused->child : NULL; x; x = x->next) {
+      add(&t, " Not taken: %s, %s", json_str(x, "range", "?"), json_str(x, "problem", "?"));
+      const char *meant = json_str(x, "meant", NULL);
+      if (meant) add(&t, " (did you mean %s?)", meant);
+      add(&t, ".");
+    }
+    add(&t, " An admin can allow more private ranges in the settings of the package (\"Allowed ranges\").");
   } else if (status == 403)
     add(&t, "The package may not scan: %s. An admin confirms the right \"network.scan\" when installing or "
             "updating the package.",

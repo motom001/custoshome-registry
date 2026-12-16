@@ -6,7 +6,7 @@ description: Shows which addresses of the home network answer, which ports of a 
 de:
   name: Netzwerk-Scan
   description: Zeigt, welche Adressen im Heimnetz antworten, welche Ports eines Hosts offen sind und wie seine Webseite sich nennt, immer innerhalb der Bereiche, die du erlaubst. Es klopft an und liest; es meldet sich nirgends an und ändert nichts.
-version: 0.1.0
+version: 0.1.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -24,10 +24,10 @@ code:
       type: text
       maxLength: 500
       example: 192.168.1.0/24
-      help: Private address ranges that may be scanned, separated by commas; also what hosts.ping knocks on when no targets are named. Empty means the networks CustosHome itself is in. Public addresses are never allowed.
+      help: Private address ranges that may be scanned, separated by commas; also what hosts.ping knocks on when no targets are named. Empty means the ranges another network package of CustosHome names, else the networks CustosHome itself is in. Each range must lie in one private block (192.168.0.0/16, not 192.168.0.0/8). Public addresses are never allowed.
       de:
         name: Erlaubte Bereiche
-        help: Private Adressbereiche, die gescannt werden dürfen, durch Kommas getrennt; auch das, woran hosts.ping anklopft, wenn keine Ziele genannt sind. Leer heißt die Netze, in denen CustosHome selbst ist. Öffentliche Adressen sind nie erlaubt.
+        help: Private Adressbereiche, die gescannt werden dürfen, durch Kommas getrennt; auch das, woran hosts.ping anklopft, wenn keine Ziele genannt sind. Leer heißt die Bereiche, die ein anderes Netzwerkpaket von CustosHome nennt, sonst die Netze, in denen CustosHome selbst ist. Jeder Bereich muss in einem privaten Block liegen (192.168.0.0/16, nicht 192.168.0.0/8). Öffentliche Adressen sind nie erlaubt.
   tools:
     - name: hosts.ping
       title: Find hosts that answer

@@ -6,11 +6,11 @@ Das Paket öffnet selbst keine Verbindung. Es fragt **CustosHome**, das das Zert
 
 ## Einrichten
 
-| Einstellung              | Was                                                                                                                         |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Hosts                    | die Dienste, die zusammen geprüft werden, einer je Zeile, z. B. `nas.home.example:5001` oder `smtp://mail.home.example:587` |
-| Erlaubte Bereiche        | private Bereiche, deren Dienste geprüft werden dürfen; leer: die Netze von CustosHome                                       |
-| Warnen Tage vor dem Ende | ein Zertifikat, das in so vielen Tagen endet, braucht Aufmerksamkeit (21)                                                   |
+| Einstellung              | Was                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hosts                    | die Dienste, die zusammen geprüft werden, einer je Zeile, z. B. `nas.home.example:5001` oder `smtp://mail.home.example:587`; hinter einem Reverse Proxy `app.home.example@192.168.1.2` (zur Adresse verbinden, den Namen als SNI senden); `*.home.example` nennt alle Hosts darunter |
+| Erlaubte Bereiche        | private Bereiche, deren Dienste geprüft werden dürfen; leer: die Netze von CustosHome                                                                                                                                                                                                |
+| Warnen Tage vor dem Ende | ein Zertifikat, das in so vielen Tagen endet, braucht Aufmerksamkeit (21)                                                                                                                                                                                                            |
 
 ## Werkzeuge
 

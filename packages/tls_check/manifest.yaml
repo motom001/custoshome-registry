@@ -6,7 +6,7 @@ description: Reads the TLS certificates of services in the home network (NAS, ro
 de:
   name: Zertifikatsprüfung
   description: Liest die TLS-Zertifikate von Diensten im Heimnetz (NAS, Router, Reverse Proxy, Mailserver) und sagt, ob sie vertrauenswürdig sind, zum Namen passen und wie lange sie noch gelten. HTTPS, reines TLS oder STARTTLS für SMTP, IMAP, POP3, FTP und LDAP. Ändert nichts.
-version: 0.1.0
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -22,20 +22,20 @@ code:
     - key: hosts
       name: Hosts
       type: multiline
-      example: "nas.home.example:5001\nproxy.home.example\nsmtp://mail.home.example:587"
-      help: The services to check together, one per line, with port and protocol if they are not HTTPS on 443 (smtp, submission, imap, imaps, pop3, ftp, ldap, ldaps, tls). A host named here may also be outside the private ranges, a public mail server for example.
+      example: "nas.home.example:5001\napp.home.example@192.168.1.2\nsmtp://mail.home.example:587"
+      help: The services to check together, one per line, with port and protocol if they are not HTTPS on 443 (smtp, submission, imap, imaps, pop3, ftp, ldap, ldaps, tls). A host named here may also be outside the private ranges, a public mail server for example; *.home.example names every host below home.example. A service behind a reverse proxy is written name@address (app.home.example@192.168.1.2) — the address is where to connect, the name is sent as SNI and checked against the certificate.
       de:
         name: Hosts
-        help: Die Dienste, die zusammen geprüft werden, einer je Zeile, mit Port und Protokoll, wenn es nicht HTTPS auf 443 ist (smtp, submission, imap, imaps, pop3, ftp, ldap, ldaps, tls). Ein hier genannter Host darf auch außerhalb der privaten Bereiche liegen, etwa ein öffentlicher Mailserver.
+        help: Die Dienste, die zusammen geprüft werden, einer je Zeile, mit Port und Protokoll, wenn es nicht HTTPS auf 443 ist (smtp, submission, imap, imaps, pop3, ftp, ldap, ldaps, tls). Ein hier genannter Host darf auch außerhalb der privaten Bereiche liegen, etwa ein öffentlicher Mailserver; *.home.example nennt alle Hosts unter home.example. Einen Dienst hinter einem Reverse Proxy schreibst du name@adresse (app.home.example@192.168.1.2) — an die Adresse wird verbunden, der Name als SNI gesendet und mit dem Zertifikat verglichen.
     - key: ranges
       name: Allowed ranges
       type: text
       maxLength: 500
       example: 192.168.1.0/24, fd00::/8
-      help: Private address ranges whose services may be checked, separated by commas. Empty means the networks CustosHome itself is in. Public addresses are never allowed here; name such a host under "Hosts" instead.
+      help: Private address ranges whose services may be checked, separated by commas. Empty means the ranges another network package of CustosHome names, else the networks CustosHome itself is in. Public addresses are never allowed here, nor a range wider than its private block (192.168.0.0/16, not /8); name such a host under "Hosts" instead.
       de:
         name: Erlaubte Bereiche
-        help: Private Adressbereiche, deren Dienste geprüft werden dürfen, durch Kommas getrennt. Leer heißt die Netze, in denen CustosHome selbst ist. Öffentliche Adressen sind hier nie erlaubt; einen solchen Host stattdessen unter „Hosts“ nennen.
+        help: Private Adressbereiche, deren Dienste geprüft werden dürfen, durch Kommas getrennt. Leer heißt die Bereiche, die ein anderes Netzwerkpaket von CustosHome nennt, sonst die Netze, in denen CustosHome selbst ist. Öffentliche Adressen sind hier nie erlaubt, auch kein Bereich, der weiter ist als sein privater Block (192.168.0.0/16, nicht /8); einen solchen Host stattdessen unter „Hosts“ nennen.
     - key: warn_days
       name: Warn days before the end
       type: number
@@ -64,6 +64,13 @@ code:
               minLength: 1,
               maxLength: 300,
               description: "The host, e.g. nas.home.example, 192.168.1.5:5001 or smtp://mail.home.example:587.",
+            }
+          address:
+            {
+              type: string,
+              minLength: 2,
+              maxLength: 100,
+              description: "Where to connect, if not the host's own address: a reverse proxy in the home network, e.g. 192.168.1.2. The host is then sent as SNI and checked against the certificate, even when it resolves to a public address.",
             }
           protocol:
             type: string

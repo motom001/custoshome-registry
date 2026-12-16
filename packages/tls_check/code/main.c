@@ -162,8 +162,23 @@ static void explain_line(Text *t, int32_t status, const JValue *a, const char *h
     for (const JValue *x = r ? r->child : NULL; x; x = x->next)
       if (x->type == J_STRING) add(t, "%s %s", any++ ? "," : "", x->string);
     if (!any) add(t, " none found");
-    add(t, ". An admin can allow more ranges or name the host in the settings of the package "
-           "(\"Allowed ranges\", \"Hosts\").");
+    const char *from = json_str(a, "from", "");
+    add(t, "%s.", !strcmp(from, "shared") ? " (named by another network package)"
+                  : !strcmp(from, "own")  ? " (the networks CustosHome is in)"
+                                          : "");
+    const JValue *refused = json_get(a, "refused");
+    for (const JValue *x = refused ? refused->child : NULL; x; x = x->next) {
+      add(t, " Not taken: %s, %s", json_str(x, "range", "?"), json_str(x, "problem", "?"));
+      const char *meant = json_str(x, "meant", NULL);
+      if (meant) add(t, " (did you mean %s?)", meant);
+      add(t, ".");
+    }
+    if (!json_get(a, "address") && strcmp(json_str(a, "reason", ""), "unknown"))
+      add(t, " Behind a reverse proxy in the home network, name its address apart (address, or \"%s@<address>\" "
+             "in the settings): the host is then sent as SNI.",
+          host);
+    add(t, " An admin can allow more ranges or name the host in the settings of the package "
+           "(\"Allowed ranges\", \"Hosts\"; *.home.example names every host below it).");
   } else if (status == 403)
     add(t, "The package may not check certificates: %s. An admin confirms the right \"network.tls\" when "
            "installing or updating the package.",
@@ -182,6 +197,7 @@ static void explain_line(Text *t, int32_t status, const JValue *a, const char *h
 
 typedef struct {
   const char *host;
+  const char *address;  /* NULL: the host's own address; else where to connect (a reverse proxy), host is the SNI */
   const char *protocol; /* NULL: the default of CustosHome (https) */
   int port;             /* 0: the usual port of the protocol */
 } Target;
@@ -197,11 +213,19 @@ static char *copy(const char *s, size_t n) {
   return c;
 }
 
-/* An entry like "smtp://mail.home.example:587", "nas.home.example:5001" or "[fd00::1]:443". */
+/* An entry like "smtp://mail.home.example:587", "nas.home.example:5001" or "[fd00::1]:443"; "name@address" connects
+ * to the address and sends the name as SNI ("nas.home.example@192.168.1.2", a service behind a reverse proxy). */
 static int parse_entry(const char *entry, size_t len, Target *out) {
   const char *p = entry, *end = entry + len;
   out->protocol = NULL;
+  out->address = NULL;
   out->port = 0;
+  for (const char *q = end; q > p; q--)
+    if (q[-1] == '@') {
+      if (q < end) out->address = copy(q, (size_t)(end - q));
+      end = q - 1;
+      break;
+    }
   const char *scheme = NULL;
   for (const char *q = p; q + 2 < end; q++)
     if (q[0] == ':' && q[1] == '/' && q[2] == '/') {
@@ -259,6 +283,8 @@ static int target_of(const JValue *in, Target *out) {
   if (!parse_entry(host, strlen(host), out)) return 0;
   const char *protocol = json_str(in, "protocol", NULL);
   if (protocol) out->protocol = protocol;
+  const char *address = json_str(in, "address", NULL);
+  if (address && *address) out->address = address;
   int port = (int)json_num(in, "port", 0);
   if (port > 0) out->port = port;
   return 1;
@@ -271,6 +297,10 @@ static int32_t check(const Target *x, JValue **a) {
   Text body = {0};
   add(&body, "{\"host\":");
   jstr(&body, x->host);
+  if (x->address) {
+    add(&body, ",\"address\":");
+    jstr(&body, x->address);
+  }
   if (x->protocol) {
     add(&body, ",\"protocol\":");
     jstr(&body, x->protocol);
@@ -310,10 +340,12 @@ static const char *trust_reason(const char *code) {
 }
 
 /* One line: "nas.home.example:443 (https): fine, valid for 80 more days, until 2027-03-05." */
-static void summary_line(Text *t, const JValue *a, const char *host) {
+static void summary_line(Text *t, const JValue *a, const char *host, const char *via) {
   int days = (int)json_num(a, "daysLeft", 0);
   const char *protocol = json_str(a, "protocol", "https");
-  add(t, "%s:%.0f (%s): ", host, json_num(a, "port", 0), protocol);
+  add(t, "%s:%.0f (%s", host, json_num(a, "port", 0), protocol);
+  if (via) add(t, " via %s", via);
+  add(t, "): ");
   int v = verdict(a);
   add(t, v == 2 ? "PROBLEM" : v == 1 ? "attention" : "fine");
   add(t, ", ");
@@ -337,7 +369,7 @@ static int32_t certificate_check(const JValue *in) {
     explain_line(&t, status, a, x.host);
     return answer(&t, last_body && *last_body == '{' ? last_body : NULL);
   }
-  summary_line(&t, a, x.host);
+  summary_line(&t, a, x.host, x.address);
   add(&t, "\n");
   const JValue *names = json_get(a, "names");
   if (names && names->child) {
@@ -395,7 +427,7 @@ static int32_t certificates_check(const JValue *in) {
     int v = verdict(a);
     counts[v]++;
     add(&lines[v], "  ");
-    summary_line(&lines[v], a, targets[i].host);
+    summary_line(&lines[v], a, targets[i].host, targets[i].address);
     add(&lines[v], "\n");
   }
   add(&data, "]}");

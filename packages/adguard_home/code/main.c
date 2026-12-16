@@ -711,9 +711,16 @@ static int32_t discovery_findings(void) {
       clients += n > before;
     }
   }
+  int dhcp_on = dhcp && on(dhcp, "enabled");
   Text t = {0};
-  add(&t, "{\"text\":\"%d MAC %s: %d from DHCP leases, %d from clients set up.\",\"data\":{\"findings\":[%s]}}",
-      n, n == 1 ? "address" : "addresses", leases, clients, f.cut || !f.s ? "" : f.s);
+  add(&t, "{\"text\":\"%d MAC %s: %d from DHCP leases, %d from clients set up.", n,
+      n == 1 ? "address" : "addresses", leases, clients);
+  // Without its own DHCP server AdGuard Home sees only IP addresses, and MAC addresses only of clients set up with one.
+  if (!n)
+    add(&t, " AdGuard Home knows MAC addresses only %s and from clients set up with a MAC address; "
+            "the router (Omada, FRITZ!Box) gives them for every device.",
+        dhcp_on ? "from its DHCP leases" : "when it serves DHCP itself, which it does not here,");
+  add(&t, "\",\"data\":{\"findings\":[%s]}}", f.cut || !f.s ? "" : f.s);
   basis_result(t.s, (int32_t)t.len);
   return 0;
 }

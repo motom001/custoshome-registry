@@ -141,6 +141,33 @@ describe("dns_check package", () => {
     );
   });
 
+  it("chooses the transport by the scheme and says how CustosHome understood a web page address", async () => {
+    reply = () => ({
+      status: 200,
+      body: {
+        server: "192.168.1.2",
+        transport: "udp",
+        note: "http://192.168.1.2:8085 is the address of a web page; asked 192.168.1.2 on the DNS port instead",
+        name: "nas.home.example",
+        rcode: "NOERROR",
+        answers: [record("nas.home.example", "A", "192.168.1.10")],
+        ms: 3,
+      },
+    });
+    settings = { ...settings, servers: "http://192.168.1.2:8085" };
+    const a = await run("dns_check.dns.query", { name: "nas.home.example" });
+    expect((asked[0]!.body as { transport: string }).transport).toBe("udp");
+    expect(a.text.split("\n")[0]).toBe(
+      "Note: http://192.168.1.2:8085 is the address of a web page; asked 192.168.1.2 on the DNS port instead.",
+    );
+    asked.length = 0;
+    await run("dns_check.dns.query", {
+      name: "nas.home.example",
+      server: "tls://dns.home.example",
+    });
+    expect((asked[0]!.body as { transport: string }).transport).toBe("dot");
+  });
+
   it("asks for a server when none is given or set", async () => {
     settings = {};
     reply = () => ({ status: 500, body: {} });

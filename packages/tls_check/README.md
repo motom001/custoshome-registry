@@ -6,11 +6,11 @@ The package opens no connection itself. It asks **CustosHome**, which reads the 
 
 ## Setting up
 
-| Setting                  | What                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Hosts                    | the services to check together, one per line, e.g. `nas.home.example:5001` or `smtp://mail.home.example:587` |
-| Allowed ranges           | private ranges whose services may be checked; empty: the networks CustosHome is in                           |
-| Warn days before the end | a certificate ending within so many days needs attention (21)                                                |
+| Setting                  | What                                                                                                                                                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosts                    | the services to check together, one per line, e.g. `nas.home.example:5001` or `smtp://mail.home.example:587`; behind a reverse proxy `app.home.example@192.168.1.2` (connect to the address, send the name as SNI); `*.home.example` names every host below it |
+| Allowed ranges           | private ranges whose services may be checked; empty: the networks CustosHome is in                                                                                                                                                                             |
+| Warn days before the end | a certificate ending within so many days needs attention (21)                                                                                                                                                                                                  |
 
 ## Tools
 

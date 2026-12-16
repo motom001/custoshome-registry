@@ -192,16 +192,67 @@ describe("tls_check package", () => {
     });
     let a = await run("tls_check.certificate.check", { host: "www.example.org" });
     expect(a.text).toBe(
-      "www.example.org is outside the allowed ranges. Allowed are private ranges: 192.168.1.0/24. An admin can " +
-        'allow more ranges or name the host in the settings of the package ("Allowed ranges", "Hosts").',
+      "www.example.org is outside the allowed ranges. Allowed are private ranges: 192.168.1.0/24. Behind a " +
+        'reverse proxy in the home network, name its address apart (address, or "www.example.org@<address>" in ' +
+        "the settings): the host is then sent as SNI. An admin can allow more ranges or name the host in the " +
+        'settings of the package ("Allowed ranges", "Hosts"; *.home.example names every host below it).',
     );
+    // A range of the setting that was not taken, and where the ranges came from.
+    reply = () => ({
+      status: 403,
+      body: {
+        error: "outside the allowed ranges",
+        reason: "outside",
+        address: "192.168.2.2",
+        ranges: ["192.168.1.0/24"],
+        from: "own",
+        refused: [
+          {
+            range: "192.168.0.0/8",
+            problem: "wider than the private block 192.168.0.0/16",
+            meant: "192.168.0.0/16",
+          },
+        ],
+      },
+    });
+    a = await run("tls_check.certificate.check", {
+      host: "nas.home.example",
+      address: "192.168.2.2",
+    });
+    expect(a.text).toContain(
+      "Allowed are private ranges: 192.168.1.0/24 (the networks CustosHome is in). Not taken: 192.168.0.0/8, " +
+        "wider than the private block 192.168.0.0/16 (did you mean 192.168.0.0/16?).",
+    );
+    expect(a.text).not.toContain("Behind a reverse proxy");
     reply = () => ({ status: 403, body: { error: "right network.tls missing" } });
     a = await run("tls_check.certificate.check", { host: "nas.home.example" });
     expect(a.text).toContain('confirms the right "network.tls"');
     reply = () => ({ status: 404, body: {} });
     a = await run("tls_check.certificates.check", { hosts: ["a.home.example", "b.home.example"] });
-    expect(asked).toHaveLength(3);
+    expect(asked).toHaveLength(4);
     expect(a.text).toContain("does not offer certificate checks yet");
+  });
+
+  it("connects to an address apart from the name, from the input and from name@address in the settings", async () => {
+    reply = (r) => ({
+      status: 200,
+      body: cert((r.body as { host: string }).host, { address: "192.168.1.2" }),
+    });
+    const a = await run("tls_check.certificate.check", {
+      host: "nas.home.example",
+      address: "192.168.1.2",
+    });
+    expect(asked[0]!.body).toEqual({ host: "nas.home.example", address: "192.168.1.2" });
+    expect(a.text.split("\n")[0]).toBe(
+      "nas.home.example:443 (https via 192.168.1.2): fine, valid for 76 more days (until 2027-03-01).",
+    );
+    asked.length = 0;
+    settings = { hosts: "nas.home.example@192.168.1.2\nsmtp://mail.home.example:587@192.168.1.3" };
+    await run("tls_check.certificates.check");
+    expect(asked.map((r) => r.body)).toEqual([
+      { host: "nas.home.example", address: "192.168.1.2" },
+      { host: "mail.home.example", address: "192.168.1.3", protocol: "smtp", port: 587 },
+    ]);
   });
 
   it("asks for hosts when none are given or set", async () => {

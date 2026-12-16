@@ -166,7 +166,18 @@ static int32_t explain(int32_t status, const JValue *a) {
     for (const JValue *x = r ? r->child : NULL; x; x = x->next)
       if (x->type == J_STRING) add(&t, "%s %s", any++ ? "," : "", x->string);
     if (!any) add(&t, " none found");
-    add(&t, ". An admin can allow more ranges or name the server in the settings of the package "
+    const char *from = json_str(a, "from", "");
+    add(&t, "%s.", !strcmp(from, "shared") ? " (named by another network package)"
+                   : !strcmp(from, "own")  ? " (the networks CustosHome is in)"
+                                           : "");
+    const JValue *refused = json_get(a, "refused");
+    for (const JValue *x = refused ? refused->child : NULL; x; x = x->next) {
+      add(&t, " Not taken: %s, %s", json_str(x, "range", "?"), json_str(x, "problem", "?"));
+      const char *meant = json_str(x, "meant", NULL);
+      if (meant) add(&t, " (did you mean %s?)", meant);
+      add(&t, ".");
+    }
+    add(&t, " An admin can allow more ranges or name the server in the settings of the package "
             "(\"Allowed ranges\", \"DNS servers\").");
   } else if (status == 403)
     add(&t, "The package may not ask DNS servers: %s. An admin confirms the right \"network.dns\" when "
@@ -191,9 +202,14 @@ typedef struct {
 
 static const char *settings_servers;
 
-/* The transport a server name suggests: DoH for https:// URLs, else UDP. */
+/* The transport a server name suggests: DoH for https:// URLs, DNS over TLS for tls://, TCP for tcp://, else UDP.
+ * An http:// address (the web page of AdGuard Home or Pi-hole) is asked over UDP on port 53: CustosHome takes its
+ * host and says so in the answer ("note"). */
 static const char *guess_transport(const char *server) {
-  return strncmp(server, "https://", 8) ? "udp" : "doh";
+  if (!strncmp(server, "https://", 8)) return "doh";
+  if (!strncmp(server, "tls://", 6)) return "dot";
+  if (!strncmp(server, "tcp://", 6)) return "tcp";
+  return "udp";
 }
 
 /* The servers of the setting "servers", at most max. */
@@ -301,6 +317,8 @@ static int32_t dns_query(const JValue *in) {
   if (status != 200 || !a) return explain(status, a);
   Text t = {0};
   const char *error = json_str(a, "error", NULL);
+  const char *note = json_str(a, "note", NULL);
+  if (note) add(&t, "Note: %s.\n", note);
   add(&t, "%s %s at %s (%s): ", name, type, s.server, transport_name(s.transport));
   if (error) {
     add(&t, "no answer, %s.", error);

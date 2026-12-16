@@ -6,7 +6,7 @@ description: Asks DNS servers of the home network (Pi-hole, AdGuard Home, the ro
 de:
   name: DNS-Prüfung
   description: Fragt DNS-Server im Heimnetz (Pi-hole, AdGuard Home, den Router, Unbound), was sie für einen Namen antworten, vergleicht mehrere Server und prüft, ob die Werbeblockade wirkt. Über UDP, TCP, DNS over TLS oder DNS over HTTPS. Ändert nichts.
-version: 0.1.0
+version: 0.1.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -23,19 +23,19 @@ code:
       name: DNS servers
       type: multiline
       example: "192.168.1.2\n192.168.1.1\nhttps://dns.home.example/dns-query"
-      help: The DNS servers of the home network, one per line, the most used first. A server named here may also be outside the private ranges (a DNS over HTTPS address, for example). The first one is asked when a question names no server.
+      help: The DNS servers of the home network, one per line, the most used first, as an address (192.168.1.2, 192.168.1.2:5353), tls://… for DNS over TLS or https://… for DNS over HTTPS — not the address of the web page of AdGuard Home or Pi-hole (http://192.168.1.2:8085 is asked as 192.168.1.2 on port 53). A server named here may also be outside the private ranges (a DNS over HTTPS address, for example). The first one is asked when a question names no server.
       de:
         name: DNS-Server
-        help: Die DNS-Server im Heimnetz, einer je Zeile, der meistgenutzte zuerst. Ein hier genannter Server darf auch außerhalb der privaten Bereiche liegen (etwa eine Adresse für DNS over HTTPS). Der erste wird gefragt, wenn eine Frage keinen Server nennt.
+        help: Die DNS-Server im Heimnetz, einer je Zeile, der meistgenutzte zuerst, als Adresse (192.168.1.2, 192.168.1.2:5353), tls://… für DNS over TLS oder https://… für DNS over HTTPS — nicht die Adresse der Weboberfläche von AdGuard Home oder Pi-hole (http://192.168.1.2:8085 wird als 192.168.1.2 auf Port 53 gefragt). Ein hier genannter Server darf auch außerhalb der privaten Bereiche liegen (etwa eine Adresse für DNS over HTTPS). Der erste wird gefragt, wenn eine Frage keinen Server nennt.
     - key: ranges
       name: Allowed ranges
       type: text
       maxLength: 500
       example: 192.168.1.0/24, fd00::/8
-      help: Private address ranges whose servers may be asked, separated by commas. Empty means the networks CustosHome itself is in. Public addresses are never allowed here; name such a server under "DNS servers" instead.
+      help: Private address ranges whose servers may be asked, separated by commas. Empty means the ranges another network package of CustosHome names, else the networks CustosHome itself is in. Each range must lie in one private block (192.168.0.0/16, not 192.168.0.0/8). Public addresses are never allowed here; name such a server under "DNS servers" instead.
       de:
         name: Erlaubte Bereiche
-        help: Private Adressbereiche, deren Server gefragt werden dürfen, durch Kommas getrennt. Leer heißt die Netze, in denen CustosHome selbst ist. Öffentliche Adressen sind hier nie erlaubt; einen solchen Server stattdessen unter „DNS-Server“ nennen.
+        help: Private Adressbereiche, deren Server gefragt werden dürfen, durch Kommas getrennt. Leer heißt die Bereiche, die ein anderes Netzwerkpaket von CustosHome nennt, sonst die Netze, in denen CustosHome selbst ist. Jeder Bereich muss in einem privaten Block liegen (192.168.0.0/16, nicht 192.168.0.0/8). Öffentliche Adressen sind hier nie erlaubt; einen solchen Server stattdessen unter „DNS-Server“ nennen.
   tools:
     - name: dns.query
       title: Look up a name
