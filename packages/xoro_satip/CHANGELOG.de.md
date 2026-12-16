@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.2
+
+- Ein SAT>IP-Server wird an seiner SSDP-Antwort (`urn:ses-com:device:SatIPServer:1`) auf der Seite „Gefunden“ von CustosHome erkannt. Andere SAT>IP-Server antworten genauso; das Paket liest nur den Xoro.
+
 ## 0.2.1
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.

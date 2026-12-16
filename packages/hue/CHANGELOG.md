@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+- The Hue Bridge is recognised by its mDNS announcement (`_hue._tcp`) on the page "Found" of CustosHome.
+
 ## 0.1.5
 
 - Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.

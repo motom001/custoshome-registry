@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3
+
+- Drucker werden an ihrer mDNS-Ankündigung (`_ipp._tcp`, `_ipps._tcp`) auf der Seite „Gefunden“ von CustosHome erkannt, mit eingetragener IPP-Adresse.
+
 ## 0.1.2
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.

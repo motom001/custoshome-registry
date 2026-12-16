@@ -1,0 +1,94 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: network_discovery
+name: Network discovery
+description: Shows which devices of the home network announce themselves over mDNS (Bonjour) and SSDP (UPnP), with address, port and model, and tells CustosHome's page "Found" which packages fit them. Needs CustosHome in the host's network. Changes nothing.
+de:
+  name: Netzwerksuche
+  description: Zeigt, welche Geräte im Heimnetz sich über mDNS (Bonjour) und SSDP (UPnP) melden, mit Adresse, Port und Modell, und sagt der Seite „Gefunden“ von CustosHome, welche Pakete zu ihnen passen. Braucht CustosHome im Netz des Hosts. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network]
+icon: package
+dependencies: {}
+code:
+  module: code/network_discovery.wasm
+  rights: [network.listen]
+  settings:
+    - key: seconds
+      name: Seconds to listen
+      type: number
+      min: 1
+      max: 10
+      step: 1
+      default: 3
+      help: How long a search waits for answers. Slow devices answer later; the page "Found" asks mDNS and SSDP one after the other.
+      de:
+        name: Sekunden zuhören
+        help: Wie lange eine Suche auf Antworten wartet. Langsame Geräte antworten später; die Seite „Gefunden“ fragt mDNS und SSDP nacheinander.
+    - key: ranges
+      name: Allowed ranges
+      type: text
+      maxLength: 500
+      example: 192.168.1.0/24, fd00::/8
+      help: Private address ranges whose answers are kept, separated by commas. Empty means the networks CustosHome itself is in.
+      de:
+        name: Erlaubte Bereiche
+        help: Private Adressbereiche, deren Antworten behalten werden, durch Kommas getrennt. Leer heißt die Netze, in denen CustosHome selbst ist.
+  tools:
+    - name: mdns.list
+      title: List mDNS services
+      description: Lists the services devices of the home network announce over mDNS (Bonjour, Avahi), grouped by type (_hue._tcp, _ipp._tcp, _googlecast._tcp …), each with its name, address, port, host name and TXT entries.
+      de:
+        title: mDNS-Dienste auflisten
+        description: Listet die Dienste, die Geräte im Heimnetz über mDNS (Bonjour, Avahi) ankündigen, nach Typ geordnet (_hue._tcp, _ipp._tcp, _googlecast._tcp …), jeweils mit Name, Adresse, Port, Hostname und TXT-Einträgen.
+      kind: read
+      input:
+        type: object
+        properties:
+          type:
+            {
+              type: string,
+              pattern: "^_[a-z0-9-]{1,40}\\._(tcp|udp)$",
+              description: "Only this service type, e.g. _ipp._tcp.",
+            }
+          seconds:
+            &seconds {
+              type: integer,
+              minimum: 1,
+              maximum: 10,
+              description: "How long to listen; the setting unless given.",
+            }
+        additionalProperties: false
+    - name: ssdp.list
+      title: List SSDP devices
+      description: Sends an SSDP search (UPnP) and lists who answers, by address, with what they are (search target), their name, maker and model from their UPnP description, and their server line.
+      de:
+        title: SSDP-Geräte auflisten
+        description: Schickt eine SSDP-Suche (UPnP) und listet, wer antwortet, nach Adresse, mit dem, was sie sind (Suchziel), Name, Hersteller und Modell aus ihrer UPnP-Beschreibung und ihrer Serverzeile.
+      kind: read
+      input:
+        type: object
+        properties:
+          target:
+            {
+              type: string,
+              minLength: 3,
+              maxLength: 200,
+              pattern: "^[^\\r\\n]+$",
+              description: "What to search for: ssdp:all (default), upnp:rootdevice or a type like urn:schemas-upnp-org:device:MediaRenderer:1.",
+            }
+          seconds: *seconds
+        additionalProperties: false
+    - name: discovery.findings
+      title: What the network search found
+      description: Asks mDNS and SSDP and gives what was found in the shape of CustosHome's page "Found" (type, value, address, port), so that it can suggest the packages that fit.
+      de:
+        title: Was die Netzwerksuche gefunden hat
+        description: Fragt mDNS und SSDP und gibt das Gefundene in der Form der Seite „Gefunden“ von CustosHome (Typ, Wert, Adresse, Port), damit sie die passenden Pakete vorschlagen kann.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

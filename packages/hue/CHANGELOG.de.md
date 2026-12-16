@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.6
+
+- Die Hue Bridge wird an ihrer mDNS-Ankündigung (`_hue._tcp`) auf der Seite „Gefunden“ von CustosHome erkannt.
+
 ## 0.1.5
 
 - Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte dem Eingabeschema unbekannte Schlüssel hinzugefügt.

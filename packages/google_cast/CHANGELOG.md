@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Chromecasts and TVs with Cast are recognised by their mDNS announcement (`_googlecast._tcp`) on the page "Found" of CustosHome.
+
 ## 0.1.2
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

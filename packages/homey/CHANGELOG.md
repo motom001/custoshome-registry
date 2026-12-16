@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- The Homey Pro is recognised by its mDNS announcement (`_homey._tcp`) on the page "Found" of CustosHome.
+
 ## 0.3.3
 
 - Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had made the input schema invalid (for `homey.home.read` the AI assistant did not get the tool at all).

@@ -1,0 +1,11 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; name in English, de: { name } in German; values: patterns for settings, filled from the finding ({host}, {port}).
+# Found by the package network_discovery (mDNS, SSDP).
+- key: "mdns:_ipp._tcp"
+  name: Printer (IPP)
+  de: { name: Drucker (IPP) }
+  values: { address: "http://{host}:{port}/ipp/print" }
+- key: "mdns:_ipps._tcp"
+  name: Printer (IPP over TLS)
+  de: { name: Drucker (IPP über TLS) }
+  values: { address: "https://{host}:{port}/ipp/print" }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Printers are recognised by their mDNS announcement (`_ipp._tcp`, `_ipps._tcp`) on the page "Found" of CustosHome, with the IPP address filled in.
+
 ## 0.1.2
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.
