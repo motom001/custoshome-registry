@@ -783,11 +783,16 @@ static int32_t documents_text(const JValue *in) {
   }
   const char *name = json_str(doc, "name", "?");
   const char *text = json_str(doc, "text", NULL);
+  const char *lang = json_str(doc, "sprache", NULL);
+  /* text carries the content of the document alone: name, language and where to go on are in data. */
   Text t = {.max = PIECE + 1000}, d = {0};
   add(&d, "{\"id\":");
   jstr(&d, id);
   add(&d, ",\"name\":");
   jstr(&d, name);
+  add(&d, ",\"language\":");
+  if (lang && *lang) jstr(&d, lang);
+  else put(&d, "null", 4);
   if (!text || !*text) {
     const char *state = json_str(json_get(doc, "ocr"), "stand", NULL);
     add(&t, "Ablago has no text of %s yet", name);
@@ -805,13 +810,7 @@ static int32_t documents_text(const JValue *in) {
   while (from > 0 && ((unsigned char)text[from] & 0xC0) == 0x80) from--;
   size_t take = utf8_cut(text + from, PIECE);
   size_t next = from + take;
-  const char *lang = json_str(doc, "sprache", NULL);
-  add(&t, "%s", name);
-  if (lang) add(&t, " (language %s)", lang);
-  if (from || next < len) add(&t, ", characters %zu to %zu of %zu", from, next, len);
-  add(&t, ":\n\n");
   put(&t, text + from, take);
-  if (next < len) add(&t, "\n\n… continues: call documents.text again with from %zu.", next);
   add(&d, ",\"length\":%zu,\"from\":%zu,\"next\":", len, from);
   if (next < len) add(&d, "%zu}", next);
   else add(&d, "null}");

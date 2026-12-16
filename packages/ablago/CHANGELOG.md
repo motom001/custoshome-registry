@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- `documents.text` returns only the content of the document as text, without a header of name and language and without the hint where to go on; the language is a field of its own (`data.language`, `null` when Ablago knows none), where to go on stays in `data.next`.
+
 ## 0.2.5
 
 - Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.
