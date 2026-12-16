@@ -21,6 +21,7 @@ code:
     network.tls: Check certificates of services in the home network
     network.dns: Ask DNS servers in the home network
     network.listen: Ask which devices of the home network announce themselves
+    network.scan: Knock on addresses and ports of the home network
 website:
   title: CustosHome packages
   app: CustosHome
@@ -48,6 +49,7 @@ website:
     jellyfin: film
     netcup_ccp: server
     network_discovery: wifi
+    network_scan: scan-text
     npm: globe
     omada: network
     printer: printer
