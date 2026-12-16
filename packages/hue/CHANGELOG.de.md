@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.7
+
+- Die Netzwerkkarte einer Hue Bridge (Hersteller Philips Lighting, `00:17:88`) ist ein Hinweis auf der Seite „Gefunden“ von CustosHome, wenn Omada oder AdGuard Home sie sieht.
+
 ## 0.1.6
 
 - Die Hue Bridge wird an ihrer mDNS-Ankündigung (`_hue._tcp`) auf der Seite „Gefunden“ von CustosHome erkannt.

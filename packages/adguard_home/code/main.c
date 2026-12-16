@@ -639,6 +639,85 @@ static int32_t clients_list(void) {
   return finish(&t);
 }
 
+/* "aa:bb:cc:dd:ee:ff" or with dashes. */
+static int is_mac(const char *s) {
+  if (!s || strlen(s) != 17) return 0;
+  for (int i = 0; i < 17; i++) {
+    char c = s[i];
+    if (i % 3 == 2) {
+      if (c != ':' && c != '-') return 0;
+    } else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+      return 0;
+  }
+  return 1;
+}
+
+/* An IPv4 address among the ids of a persistent client, or NULL. */
+static const char *ipv4_of(const JValue *ids) {
+  for (const JValue *id = ids && ids->type == J_ARRAY ? ids->child : NULL; id; id = id->next) {
+    const char *v = id->type == J_STRING ? id->string : "";
+    int dots = 0, ok = *v != 0;
+    for (const char *c = v; *c && ok; c++) {
+      if (*c == '.') dots++;
+      else if (*c < '0' || *c > '9') ok = 0;
+    }
+    if (ok && dots == 3) return v;
+  }
+  return NULL;
+}
+
+static void mac_finding(Text *f, int *n, const char *mac, const char *ip, const char *source) {
+  if (!is_mac(mac) || *n >= 300) return;
+  add(f, "%s{\"type\":\"mac\",\"value\":", (*n)++ ? "," : "");
+  jstr(f, mac);
+  if (ip && *ip) {
+    add(f, ",\"host\":");
+    jstr(f, ip);
+  }
+  add(f, ",\"source\":");
+  jstr(f, source);
+  add(f, "}");
+}
+
+/* MAC and IP addresses AdGuard Home knows, as findings for CustosHome's page "Found" (ADR 0002): the leases of its
+ * DHCP server, if it serves one, and persistent clients set up with a MAC address. Only hints. */
+static int32_t discovery_findings(void) {
+  int32_t status;
+  Text f = {0};
+  int n = 0, leases = 0, clients = 0;
+  JValue *dhcp = get("/dhcp/status", &status);
+  const char *lists[] = {"leases", "static_leases"};
+  for (int l = 0; dhcp && l < 2; l++) {
+    JValue *list = json_get(dhcp, lists[l]);
+    for (JValue *x = list && list->type == J_ARRAY ? list->child : NULL; x; x = x->next) {
+      char source[200];
+      snprintf(source, sizeof source, "AdGuard Home DHCP %s", json_str(x, "hostname", json_str(x, "ip", "")));
+      int before = n;
+      mac_finding(&f, &n, json_str(x, "mac", NULL), json_str(x, "ip", NULL), source);
+      leases += n > before;
+    }
+  }
+  JValue *c = get("/clients", &status);
+  if (!c && !dhcp) return explain(status);
+  JValue *persistent = c ? json_get(c, "clients") : NULL;
+  for (JValue *p = persistent && persistent->type == J_ARRAY ? persistent->child : NULL; p; p = p->next) {
+    JValue *ids = json_get(p, "ids");
+    const char *ip = ipv4_of(ids);
+    char source[200];
+    snprintf(source, sizeof source, "AdGuard Home client %s", json_str(p, "name", "?"));
+    for (JValue *id = ids && ids->type == J_ARRAY ? ids->child : NULL; id; id = id->next) {
+      int before = n;
+      mac_finding(&f, &n, id->type == J_STRING ? id->string : NULL, ip, source);
+      clients += n > before;
+    }
+  }
+  Text t = {0};
+  add(&t, "{\"text\":\"%d MAC %s: %d from DHCP leases, %d from clients set up.\",\"data\":{\"findings\":[%s]}}",
+      n, n == 1 ? "address" : "addresses", leases, clients, f.cut || !f.s ? "" : f.s);
+  basis_result(t.s, (int32_t)t.len);
+  return 0;
+}
+
 static int32_t rewrites_list(void) {
   int32_t status;
   JValue *list = get("/rewrite/list", &status);
@@ -688,5 +767,6 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "filters.list")) return filters_list();
   if (!strcmp(tool, "clients.list")) return clients_list();
   if (!strcmp(tool, "rewrites.list")) return rewrites_list();
+  if (!strcmp(tool, "discovery.findings")) return discovery_findings();
   return fail("Unknown tool.");
 }

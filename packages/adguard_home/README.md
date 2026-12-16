@@ -19,14 +19,15 @@ With `https` and a self-signed certificate, check and trust its fingerprint in t
 
 ## Tools
 
-| Tool                         | What it answers                                                                                           |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `adguard_home.system.info`   | version, protection on, off or paused, where DNS listens, since when it runs, lists and rules on          |
-| `adguard_home.stats.get`     | queries and blocked queries, average answer time, most asked and blocked domains, most active clients     |
-| `adguard_home.querylog.list` | the newest queries with client, domain, what happened and the rule; filter by `search` and `status`       |
-| `adguard_home.domains.check` | whether a domain is blocked, allowed or rewritten, and by which rule of which list; optionally per client |
-| `adguard_home.filters.list`  | blocklists and allowlists with rules and last update, own rules, blocked services                         |
-| `adguard_home.clients.list`  | clients set up with addresses, tags and own settings; clients AdGuard Home only saw                       |
-| `adguard_home.rewrites.list` | DNS rewrites, domain and answer, on or off                                                                |
+| Tool                              | What it answers                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `adguard_home.system.info`        | version, protection on, off or paused, where DNS listens, since when it runs, lists and rules on          |
+| `adguard_home.stats.get`          | queries and blocked queries, average answer time, most asked and blocked domains, most active clients     |
+| `adguard_home.querylog.list`      | the newest queries with client, domain, what happened and the rule; filter by `search` and `status`       |
+| `adguard_home.domains.check`      | whether a domain is blocked, allowed or rewritten, and by which rule of which list; optionally per client |
+| `adguard_home.filters.list`       | blocklists and allowlists with rules and last update, own rules, blocked services                         |
+| `adguard_home.clients.list`       | clients set up with addresses, tags and own settings; clients AdGuard Home only saw                       |
+| `adguard_home.discovery.findings` | MAC and IP addresses of DHCP leases and clients set up, for the page "Found" of CustosHome                |
+| `adguard_home.rewrites.list`      | DNS rewrites, domain and answer, on or off                                                                |
 
 Pausing protection, unblocking a domain or refreshing the lists follow later, each with a preview and a confirmation.

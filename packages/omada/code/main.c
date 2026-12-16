@@ -560,6 +560,47 @@ static int32_t clients_list(const JValue *input) {
   return finish(&head);
 }
 
+/* Every connected client as a finding for CustosHome's page "Found" (ADR 0002): its MAC address, whose first three
+ * bytes name the maker of its network card, and its IP address. Only a hint: a maker sells many kinds of devices. */
+static int32_t discovery_findings(void) {
+  if (!load_sites() || !count_sites(NULL)) return say(problem);
+  Text f = {.max = 45000};
+  int count = 0;
+  EACH_SITE(s, NULL) {
+    char path[300];
+    snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/clients", omada_id, json_str(s, "siteId", ""));
+    JValue *clients = get_all(path);
+    if (!clients) continue;
+    for (JValue *c = clients->child; c && count < 300; c = c->next) {
+      const char *mac = json_str(c, "mac", NULL);
+      if (!mac || !*mac) continue;
+      const char *ip = json_str(c, "ip", "");
+      char source[200];
+      snprintf(source, sizeof source, "Omada client %s",
+               json_str(c, "name", json_str(c, "hostName", mac)));
+      add(&f, "%s{\"type\":\"mac\",\"value\":", count++ ? "," : "");
+      jstr(&f, mac);
+      if (*ip) {
+        add(&f, ",\"host\":");
+        jstr(&f, ip);
+      }
+      add(&f, ",\"source\":");
+      jstr(&f, source);
+      add(&f, "}");
+    }
+  }
+  Text t = {0};
+  add(&t, "{\"text\":\"%d connected %s with MAC address.\",\"data\":{\"findings\":[%s]}}", count,
+      count == 1 ? "client" : "clients", f.cut || !f.s ? "" : f.s);
+  basis_result(t.s, (int32_t)t.len);
+  return 0;
+}
+
+static int32_t discovery_findings_tool(const JValue *input) {
+  (void)input;
+  return discovery_findings();
+}
+
 static int32_t logs_list(const JValue *input) {
   const char *wanted = json_str(input, "site", NULL);
   int events = !strcmp(json_str(input, "kind", "alerts"), "events");
@@ -2110,6 +2151,7 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
       {"clients.list", clients_tool},         {"logs.list", logs_list},
       {"network.read", network_read},         {"api.read", api_read},
       {"network.change", network_change},     {"api.change", api_change},
+      {"discovery.findings", discovery_findings_tool},
   };
   for (size_t i = 0; i < sizeof TOOLS / sizeof *TOOLS; i++)
     if (!strcmp(tool, TOOLS[i].name)) return TOOLS[i].run(in);

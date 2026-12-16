@@ -144,6 +144,14 @@ beforeAll(async () => {
     if (p === "/control/safesearch/status") return json({ enabled: false });
     if (p === "/control/stats") return json(STATS);
     if (p === "/control/clients") return json(CLIENTS);
+    if (p === "/control/dhcp/status")
+      return json({
+        enabled: true,
+        leases: [
+          { mac: "00:17:88:00:00:01", ip: "192.0.2.50", hostname: "hue-bridge", expires: "" },
+        ],
+        static_leases: [{ mac: "not-a-mac", ip: "192.0.2.51", hostname: "odd" }],
+      });
     if (p === "/control/blocked_services/get") return json({ ids: ["tiktok"], schedule: {} });
     if (p === "/control/rewrite/list")
       return json([
@@ -220,9 +228,10 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 
 describe("adguard_home package", () => {
-  it("offers seven tools, all read-only", () => {
+  it("offers eight tools, all read-only", () => {
     expect([...tools.keys()].sort()).toEqual([
       "adguard_home.clients.list",
+      "adguard_home.discovery.findings",
       "adguard_home.domains.check",
       "adguard_home.filters.list",
       "adguard_home.querylog.list",
@@ -231,6 +240,28 @@ describe("adguard_home package", () => {
       "adguard_home.system.info",
     ]);
     expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+  });
+
+  it("gives MAC addresses of DHCP leases and clients set up as findings for the page Found", async () => {
+    const r = (await tools.get("adguard_home.discovery.findings")!.run({})) as {
+      text: string;
+      data: { findings: unknown[] };
+    };
+    expect(r.text).toBe("2 MAC addresses: 1 from DHCP leases, 1 from clients set up.");
+    expect(r.data.findings).toEqual([
+      {
+        type: "mac",
+        value: "00:17:88:00:00:01",
+        host: "192.0.2.50",
+        source: "AdGuard Home DHCP hue-bridge",
+      },
+      {
+        type: "mac",
+        value: "aa:bb:cc:00:11:22",
+        host: "192.0.2.20",
+        source: "AdGuard Home client Laptop",
+      },
+    ]);
   });
 
   it("gives an overview", async () => {

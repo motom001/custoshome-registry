@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.3
+
+- Neues Lesewerkzeug `adguard_home.discovery.findings`: MAC- und IP-Adressen der DHCP-Leases und der mit MAC-Adresse eingerichteten Clients, damit die Seite „Gefunden“ von CustosHome am Hersteller der Netzwerkkarte erkennen kann, welches Paket zu einem Gerät passen könnte.
+
 ## 0.2.2
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
