@@ -5,8 +5,9 @@ Lässt deinen Assistenten DomusVox über CustosHome nutzen: dieselben Werkzeuge 
 ## Einrichten
 
 1. Öffne in DomusVox **Werkbank → KI-Assistenten** und leg unter **Einer KI Zugang geben** einen Zugang an, zum Beispiel `CustosHome`. Wähle **Lesen** oder **Vorschlagen**, wenn der Assistent auch Änderungen vorschlagen darf. Hake **Sicherungskasten und Stromkreise** nur an, wenn er die Elektrik sehen soll.
-2. Kopiere den Schlüssel (`dvxai_…`); DomusVox zeigt ihn nur einmal.
-3. Installiere dieses Paket in CustosHome und trag unter **Einstellungen** die Adresse (zum Beispiel `http://192.168.1.40:4173`, ohne `/mcp`) und den Schlüssel ein. Der Schlüssel wird versiegelt gespeichert und nie wieder gezeigt.
+2. Kopiere den ganzen Block unter **Zugang für CustosHome** (oder nur den Schlüssel `dvxai_…`); DomusVox zeigt ihn nur einmal.
+3. Installiere dieses Paket in CustosHome und füg den Block unter **Einstellungen** in **KI-Schlüssel** ein. CustosHome nimmt daraus den Schlüssel, und auch die Adresse, wenn **Adresse von DomusVox** leer bleibt. Trag die Adresse (zum Beispiel `http://192.168.1.40:4173`, ohne `/mcp`) ein, wenn CustosHome DomusVox unter einer anderen Adresse erreicht als der im Block. Der Schlüssel wird versiegelt gespeichert und nie wieder gezeigt.
+4. **Verbindung testen** zeigt, ob CustosHome DomusVox mit dem Schlüssel erreicht.
 
 ## Werkzeuge
 
