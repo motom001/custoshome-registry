@@ -14,10 +14,12 @@ categories:
   - { key: media, en: Media, de: Medien }
   - { key: security, en: Security, de: Sicherheit }
 anchors: anchors.yaml
-# CustosHome offers package code no events and no rights of its own API yet: packages bring MCP tools.
+# CustosHome offers package code no events; its rights are the network checks of the gateway (POST /network/…).
 code:
   events: {}
-  rights: {}
+  rights:
+    network.tls: Check certificates of services in the home network
+    network.dns: Ask DNS servers in the home network
 website:
   title: CustosHome packages
   app: CustosHome
@@ -33,6 +35,7 @@ website:
   icons:
     ablago: archive
     adguard_home: shield
+    dns_check: waypoints
     docker: container
     domusvox: box
     fritzbox: router
@@ -47,6 +50,7 @@ website:
     omada: network
     printer: printer
     reolink: cctv
+    tls_check: shield-check
     tvheadend: tv
     ugreen: hard-drive
     xoro_satip: satellite-dish

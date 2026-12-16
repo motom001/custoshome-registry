@@ -1,0 +1,127 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: dns_check
+name: DNS check
+description: Asks DNS servers of the home network (Pi-hole, AdGuard Home, the router, Unbound) what they answer for a name, compares several servers and tests whether ad blocking works. Over UDP, TCP, DNS over TLS or DNS over HTTPS. Changes nothing.
+de:
+  name: DNS-Prüfung
+  description: Fragt DNS-Server im Heimnetz (Pi-hole, AdGuard Home, den Router, Unbound), was sie für einen Namen antworten, vergleicht mehrere Server und prüft, ob die Werbeblockade wirkt. Über UDP, TCP, DNS over TLS oder DNS over HTTPS. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network]
+icon: package
+dependencies: {}
+code:
+  module: code/dns_check.wasm
+  rights: [network.dns]
+  settings:
+    - key: servers
+      name: DNS servers
+      type: multiline
+      example: "192.168.1.2\n192.168.1.1\nhttps://dns.home.example/dns-query"
+      help: The DNS servers of the home network, one per line, the most used first. A server named here may also be outside the private ranges (a DNS over HTTPS address, for example). The first one is asked when a question names no server.
+      de:
+        name: DNS-Server
+        help: Die DNS-Server im Heimnetz, einer je Zeile, der meistgenutzte zuerst. Ein hier genannter Server darf auch außerhalb der privaten Bereiche liegen (etwa eine Adresse für DNS over HTTPS). Der erste wird gefragt, wenn eine Frage keinen Server nennt.
+    - key: ranges
+      name: Allowed ranges
+      type: text
+      maxLength: 500
+      example: 192.168.1.0/24, fd00::/8
+      help: Private address ranges whose servers may be asked, separated by commas. Empty means the networks CustosHome itself is in. Public addresses are never allowed here; name such a server under "DNS servers" instead.
+      de:
+        name: Erlaubte Bereiche
+        help: Private Adressbereiche, deren Server gefragt werden dürfen, durch Kommas getrennt. Leer heißt die Netze, in denen CustosHome selbst ist. Öffentliche Adressen sind hier nie erlaubt; einen solchen Server stattdessen unter „DNS-Server“ nennen.
+  tools:
+    - name: dns.query
+      title: Look up a name
+      description: Asks one DNS server what it answers for a name (A, AAAA, CNAME, MX, TXT, SRV, NS, PTR, SOA, CAA), with the answer code, the records with their TTL, the time and whether the server checked DNSSEC. Without server the first DNS server of the settings is asked.
+      de:
+        title: Namen nachschlagen
+        description: Fragt einen DNS-Server, was er für einen Namen antwortet (A, AAAA, CNAME, MX, TXT, SRV, NS, PTR, SOA, CAA), mit Antwortcode, den Einträgen samt TTL, der Zeit und ob der Server DNSSEC geprüft hat. Ohne server wird der erste DNS-Server der Einstellungen gefragt.
+      kind: read
+      input:
+        type: object
+        properties:
+          name:
+            &name {
+              type: string,
+              minLength: 1,
+              maxLength: 253,
+              description: "The name to look up, e.g. nas.home.example; for PTR the reversed address, e.g. 10.1.168.192.in-addr.arpa.",
+            }
+          type:
+            &type {
+              type: string,
+              enum: [A, AAAA, CNAME, MX, TXT, SRV, NS, PTR, SOA, CAA],
+              description: The record type; A unless given.,
+            }
+          server:
+            &server {
+              type: string,
+              minLength: 2,
+              maxLength: 300,
+              description: "The DNS server: an address like 192.168.1.2, or an https:// address for DNS over HTTPS.",
+            }
+          transport:
+            &transport {
+              type: string,
+              enum: [udp, tcp, dot, doh],
+              description: "How to ask: udp (default), tcp, dot (DNS over TLS) or doh (DNS over HTTPS, the default for https:// addresses).",
+            }
+          port:
+            &port {
+              type: integer,
+              minimum: 1,
+              maximum: 65535,
+              description: "The port, if not the usual one.",
+            }
+        required: [name]
+        additionalProperties: false
+    - name: dns.compare
+      title: Compare DNS servers
+      description: Asks up to ten DNS servers the same question and says whether they agree, with each server's answer and time. Shows, for example, whether Pi-hole and the router resolve a local name the same way. Without servers all DNS servers of the settings are asked.
+      de:
+        title: DNS-Server vergleichen
+        description: Stellt bis zu zehn DNS-Servern dieselbe Frage und sagt, ob sie übereinstimmen, mit Antwort und Zeit je Server. Zeigt zum Beispiel, ob Pi-hole und der Router einen lokalen Namen gleich auflösen. Ohne servers werden alle DNS-Server der Einstellungen gefragt.
+      kind: read
+      input:
+        type: object
+        properties:
+          name: *name
+          type: *type
+          servers:
+            type: array
+            minItems: 2
+            maxItems: 10
+            items:
+              type: object
+              properties: { server: *server, transport: *transport, port: *port }
+              required: [server]
+              additionalProperties: false
+            description: The servers to compare.
+        required: [name]
+        additionalProperties: false
+    - name: adblock.test
+      title: Test ad blocking
+      description: Asks a DNS server for well-known ad and tracking domains and says which it blocks (no such name, refused, 0.0.0.0 or an empty answer) and which it lets through. Shows whether Pi-hole or AdGuard Home really filters. Without server the first DNS server of the settings is asked.
+      de:
+        title: Werbeblockade prüfen
+        description: Fragt einen DNS-Server nach bekannten Werbe- und Tracking-Domains und sagt, welche er blockiert (kein solcher Name, abgelehnt, 0.0.0.0 oder leere Antwort) und welche er durchlässt. Zeigt, ob Pi-hole oder AdGuard Home wirklich filtert. Ohne server wird der erste DNS-Server der Einstellungen gefragt.
+      kind: read
+      input:
+        type: object
+        properties:
+          server: *server
+          transport: *transport
+          port: *port
+          domains:
+            type: array
+            maxItems: 50
+            items: { type: string, minLength: 1, maxLength: 253 }
+            description: Domains to test instead of the built-in list of twelve.
+        additionalProperties: false

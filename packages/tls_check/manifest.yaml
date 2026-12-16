@@ -1,0 +1,97 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: tls_check
+name: Certificate check
+description: Reads the TLS certificates of services in the home network (NAS, router, reverse proxy, mail server) and says whether they are trusted, fit the name and how long they last. HTTPS, plain TLS, or STARTTLS for SMTP, IMAP, POP3, FTP and LDAP. Changes nothing.
+de:
+  name: Zertifikatsprüfung
+  description: Liest die TLS-Zertifikate von Diensten im Heimnetz (NAS, Router, Reverse Proxy, Mailserver) und sagt, ob sie vertrauenswürdig sind, zum Namen passen und wie lange sie noch gelten. HTTPS, reines TLS oder STARTTLS für SMTP, IMAP, POP3, FTP und LDAP. Ändert nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [security, network]
+icon: package
+dependencies: {}
+code:
+  module: code/tls_check.wasm
+  rights: [network.tls]
+  settings:
+    - key: hosts
+      name: Hosts
+      type: multiline
+      example: "nas.home.example:5001\nproxy.home.example\nsmtp://mail.home.example:587"
+      help: The services to check together, one per line, with port and protocol if they are not HTTPS on 443 (smtp, submission, imap, imaps, pop3, ftp, ldap, ldaps, tls). A host named here may also be outside the private ranges, a public mail server for example.
+      de:
+        name: Hosts
+        help: Die Dienste, die zusammen geprüft werden, einer je Zeile, mit Port und Protokoll, wenn es nicht HTTPS auf 443 ist (smtp, submission, imap, imaps, pop3, ftp, ldap, ldaps, tls). Ein hier genannter Host darf auch außerhalb der privaten Bereiche liegen, etwa ein öffentlicher Mailserver.
+    - key: ranges
+      name: Allowed ranges
+      type: text
+      maxLength: 500
+      example: 192.168.1.0/24, fd00::/8
+      help: Private address ranges whose services may be checked, separated by commas. Empty means the networks CustosHome itself is in. Public addresses are never allowed here; name such a host under "Hosts" instead.
+      de:
+        name: Erlaubte Bereiche
+        help: Private Adressbereiche, deren Dienste geprüft werden dürfen, durch Kommas getrennt. Leer heißt die Netze, in denen CustosHome selbst ist. Öffentliche Adressen sind hier nie erlaubt; einen solchen Host stattdessen unter „Hosts“ nennen.
+    - key: warn_days
+      name: Warn days before the end
+      type: number
+      min: 1
+      max: 365
+      step: 1
+      default: 21
+      help: A certificate that ends within so many days needs attention.
+      de:
+        name: Warnen Tage vor dem Ende
+        help: Ein Zertifikat, das in so vielen Tagen endet, braucht Aufmerksamkeit.
+  tools:
+    - name: certificate.check
+      title: Check a certificate
+      description: Reads the certificate of one service and says whether it is trusted (and why not, e.g. self-signed), fits the name, how many days it lasts, its names, the TLS version and cipher, and the chain.
+      de:
+        title: Zertifikat prüfen
+        description: Liest das Zertifikat eines Dienstes und sagt, ob es vertrauenswürdig ist (und warum nicht, etwa selbst signiert), zum Namen passt, wie viele Tage es noch gilt, seine Namen, die TLS-Version und Verschlüsselung sowie die Kette.
+      kind: read
+      input:
+        type: object
+        properties:
+          host:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 300,
+              description: "The host, e.g. nas.home.example, 192.168.1.5:5001 or smtp://mail.home.example:587.",
+            }
+          protocol:
+            type: string
+            enum: [https, tls, smtp, smtps, submission, imap, imaps, pop3, pop3s, ftp, ldap, ldaps]
+            description: How the service speaks TLS; https unless given or named in host. smtp, submission, imap, pop3, ftp and ldap use STARTTLS.
+          port:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 65535,
+              description: "The port, if not the usual one.",
+            }
+        required: [host]
+        additionalProperties: false
+    - name: certificates.check
+      title: Check all certificates
+      description: Checks up to ten services at once, the hosts of the settings unless named, and sorts them into problem (ended, wrong name), attention (not trusted, or ending soon) and fine.
+      de:
+        title: Alle Zertifikate prüfen
+        description: Prüft bis zu zehn Dienste auf einmal, die Hosts der Einstellungen, wenn keine genannt sind, und ordnet sie in Problem (abgelaufen, falscher Name), Aufmerksamkeit (nicht vertrauenswürdig oder bald endend) und in Ordnung.
+      kind: read
+      input:
+        type: object
+        properties:
+          hosts:
+            type: array
+            minItems: 1
+            maxItems: 10
+            items: { type: string, minLength: 1, maxLength: 300 }
+            description: "The hosts to check, as in host of certificate.check (smtp://mail.home.example:587 …)."
+        additionalProperties: false
