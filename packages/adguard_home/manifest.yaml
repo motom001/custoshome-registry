@@ -6,7 +6,7 @@ description: Reads state, statistics, query log, filter lists, clients and DNS r
 de:
   name: AdGuard Home
   description: Liest Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients und DNS-Umschreibungen von AdGuard Home im Heimnetz über seine lokale API, nie über eine Cloud. Ändert nichts.
-version: 0.2.2
+version: 0.2.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -126,6 +126,14 @@ code:
         title: Clients auflisten
         description: "Listet die in AdGuard Home eingerichteten Clients mit Adressen, Tags und eigenen Einstellungen sowie die Clients, die AdGuard Home nur gesehen hat."
       description: Lists the clients set up in AdGuard Home with their addresses, tags and own settings, and the clients AdGuard Home only saw.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: discovery.findings
+      title: Findings for "Found"
+      de:
+        title: Funde für „Gefunden“
+        description: "Listet MAC- und IP-Adressen, die AdGuard Home kennt (Leases seines DHCP-Servers, eingerichtete Clients mit MAC-Adresse), als Funde für die Seite „Gefunden“ von CustosHome. Die ersten drei Bytes der MAC-Adresse nennen den Hersteller der Netzwerkkarte; das ist nur ein Hinweis, welches Paket passen könnte."
+      description: Lists the MAC and IP addresses AdGuard Home knows (leases of its DHCP server, clients set up with a MAC address) as findings for CustosHome's page "Found". The first three bytes of a MAC address name the maker of the network card; that is only a hint which package might fit.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: rewrites.list

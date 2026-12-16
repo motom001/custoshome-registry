@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- New read tool `omada.discovery.findings`: the MAC and IP address of every connected client, so that CustosHome's page "Found" can hint which package fits a device by the maker of its network card.
+
 ## 0.3.3
 
 - Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.

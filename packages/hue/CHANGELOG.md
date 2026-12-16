@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+- The network card of a Hue Bridge (maker Philips Lighting, `00:17:88`) is a hint on the page "Found" of CustosHome, when Omada or AdGuard Home sees it.
+
 ## 0.1.6
 
 - The Hue Bridge is recognised by its mDNS announcement (`_hue._tcp`) on the page "Found" of CustosHome.

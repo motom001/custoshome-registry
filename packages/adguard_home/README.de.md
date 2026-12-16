@@ -19,14 +19,15 @@ Bei `https` mit selbst signiertem Zertifikat prüfst du dessen Fingerabdruck im 
 
 ## Werkzeuge
 
-| Werkzeug                     | Was es beantwortet                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `adguard_home.system.info`   | Version, Schutz an, aus oder pausiert, wo DNS lauscht, seit wann es läuft, Listen und Regeln an                     |
-| `adguard_home.stats.get`     | Anfragen und geblockte Anfragen, mittlere Antwortzeit, meistgefragte und geblockte Domains, aktivste Clients        |
-| `adguard_home.querylog.list` | die neuesten Anfragen mit Client, Domain, was passiert ist und der Regel; Filter `search` und `status`              |
-| `adguard_home.domains.check` | ob eine Domain geblockt, erlaubt oder umgeschrieben ist, und durch welche Regel welcher Liste; auf Wunsch je Client |
-| `adguard_home.filters.list`  | Block- und Erlaubnislisten mit Regeln und letzter Aktualisierung, eigene Regeln, blockierte Dienste                 |
-| `adguard_home.clients.list`  | eingerichtete Clients mit Adressen, Tags und eigenen Einstellungen; Clients, die AdGuard Home nur gesehen hat       |
-| `adguard_home.rewrites.list` | DNS-Umschreibungen, Domain und Antwort, an oder aus                                                                 |
+| Werkzeug                          | Was es beantwortet                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `adguard_home.system.info`        | Version, Schutz an, aus oder pausiert, wo DNS lauscht, seit wann es läuft, Listen und Regeln an                     |
+| `adguard_home.stats.get`          | Anfragen und geblockte Anfragen, mittlere Antwortzeit, meistgefragte und geblockte Domains, aktivste Clients        |
+| `adguard_home.querylog.list`      | die neuesten Anfragen mit Client, Domain, was passiert ist und der Regel; Filter `search` und `status`              |
+| `adguard_home.domains.check`      | ob eine Domain geblockt, erlaubt oder umgeschrieben ist, und durch welche Regel welcher Liste; auf Wunsch je Client |
+| `adguard_home.filters.list`       | Block- und Erlaubnislisten mit Regeln und letzter Aktualisierung, eigene Regeln, blockierte Dienste                 |
+| `adguard_home.clients.list`       | eingerichtete Clients mit Adressen, Tags und eigenen Einstellungen; Clients, die AdGuard Home nur gesehen hat       |
+| `adguard_home.discovery.findings` | MAC- und IP-Adressen der DHCP-Leases und eingerichteten Clients, für die Seite „Gefunden“ von CustosHome            |
+| `adguard_home.rewrites.list`      | DNS-Umschreibungen, Domain und Antwort, an oder aus                                                                 |
 
 Schutz pausieren, eine Domain freigeben oder die Listen aktualisieren folgen später, jeweils mit Vorschau und Bestätigung.

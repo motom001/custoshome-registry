@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- New read tool `adguard_home.discovery.findings`: the MAC and IP addresses of DHCP leases and of clients set up with a MAC address, so that CustosHome's page "Found" can hint which package fits a device by the maker of its network card.
+
 ## 0.2.2
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

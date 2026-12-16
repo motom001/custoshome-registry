@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes the network of a TP-Link Oma
 de:
   name: Omada
   description: Liest und ändert, wo du es erlaubst, das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, Clients, WLANs, VLANs, Switch-Ports, Firewall, Firmware und jeder weitere Endpunkt der Open API).
-version: 0.3.3
+version: 0.3.4
 author:
   name: Thomas Meissner
   github: motom001
@@ -124,6 +124,14 @@ code:
             maximum: 8760
             description: "With known: only clients seen in the last hours."
         additionalProperties: false
+    - name: discovery.findings
+      title: Findings for "Found"
+      de:
+        title: Funde für „Gefunden“
+        description: "Listet die MAC- und IP-Adresse jedes verbundenen Clients als Funde für die Seite „Gefunden“ von CustosHome. Die ersten drei Bytes der MAC-Adresse nennen den Hersteller der Netzwerkkarte; das ist nur ein Hinweis, welches Paket passen könnte."
+      description: Lists the MAC and IP address of every connected client as findings for CustosHome's page "Found". The first three bytes of a MAC address name the maker of the network card; that is only a hint which package might fit.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
     - name: logs.list
       title: Read alerts and events
       de:

@@ -5,3 +5,11 @@
   name: Hue Bridge
   de: { name: Hue Bridge }
   values: { address: "https://{host}" }
+# Network cards of Philips Lighting / Signify (IEEE OUI list), seen by omada and adguard_home: only a hint.
+- {
+    key: "mac:00:17:88",
+    name: Philips Lighting network card,
+    de: { name: Netzwerkkarte von Philips Lighting },
+    values: { address: "https://{host}" },
+    hint: true,
+  }

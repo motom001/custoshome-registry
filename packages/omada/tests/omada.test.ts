@@ -397,12 +397,13 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 
 describe("omada package", () => {
-  it("offers few tools: six read, two write with a preview", () => {
+  it("offers few tools: seven read, two write with a preview", () => {
     expect([...tools.keys()].sort()).toEqual([
       "omada.api.change",
       "omada.api.read",
       "omada.clients.list",
       "omada.devices.list",
+      "omada.discovery.findings",
       "omada.logs.list",
       "omada.network.change",
       "omada.network.overview",
@@ -450,6 +451,22 @@ describe("omada package", () => {
     expect(await run("omada.clients.list", { wireless: false })).toBe(
       "1 connected client:\n- printer: 192.168.0.60, wired at Switch office port 4, connected 1d 1h\n",
     );
+  });
+
+  it("gives every client's MAC and IP address as a finding for the page Found", async () => {
+    const r = (await tools.get("omada.discovery.findings")!.run({})) as {
+      text: string;
+      data: { findings: Record<string, unknown>[] };
+    };
+    expect(r.text).toBe("102 connected clients with MAC address.");
+    expect(r.data.findings).toHaveLength(102);
+    expect(r.data.findings[0]).toEqual({
+      type: "mac",
+      value: "BB-00-00-00-00-01",
+      host: "192.168.0.50",
+      source: "Omada client Laptop",
+    });
+    expect(r.data.findings[1]).toMatchObject({ source: "Omada client printer" });
   });
 
   it("reads alerts and events", async () => {

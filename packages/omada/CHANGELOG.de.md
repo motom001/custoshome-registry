@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.4
+
+- Neues Lesewerkzeug `omada.discovery.findings`: MAC- und IP-Adresse jedes verbundenen Clients, damit die Seite „Gefunden“ von CustosHome am Hersteller der Netzwerkkarte erkennen kann, welches Paket zu einem Gerät passen könnte.
+
 ## 0.3.3
 
 - Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte dem Eingabeschema unbekannte Schlüssel hinzugefügt.
