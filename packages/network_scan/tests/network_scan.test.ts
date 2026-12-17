@@ -25,6 +25,7 @@ let reply: (r: ApiRequest) => Answer;
 const asked: ApiRequest[] = [];
 let settings: Record<string, string> = {};
 let tools: Map<string, PackageToolHandle>;
+let runner: PackageRunner;
 let rights: readonly string[] = [];
 
 beforeAll(async () => {
@@ -39,7 +40,7 @@ beforeAll(async () => {
       "Build the module first: WASI_SDK=… bash code/build.sh in packages/network_scan",
     );
   }
-  const runner = new PackageRunner({
+  runner = new PackageRunner({
     app,
     accounts: {
       ensure: async (p, r) => {
@@ -79,6 +80,24 @@ beforeEach(() => {
 
 const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await tools.get(name)!.run(input)) as { text: string; data?: unknown };
+/**
+ * The answer as the package wrote it, with "failed" (#69). Read through the runner's own call, because a runner
+ * older than @basis-app/packages with motom001/basis-app#399 drops "failed" from the tool answer.
+ */
+const raw = async (tool: string, input: Record<string, unknown> = {}) => {
+  const own = runner as unknown as {
+    callTool(
+      id: string,
+      tool: string,
+      input: Record<string, unknown>,
+      preview: boolean,
+    ): Promise<string>;
+  };
+  return JSON.parse(await own.callTool("network_scan", tool, input, false)) as {
+    text: string;
+    failed?: boolean;
+  };
+};
 
 describe("network_scan package", () => {
   it("offers three tools, all read-only, and needs only the right network.scan", () => {
@@ -107,7 +126,7 @@ describe("network_scan package", () => {
     });
     const a = await run("network_scan.hosts.ping");
     expect(asked).toEqual([
-      { method: "POST", path: "/network/ping", body: { targets: "192.168.1.0/24" } },
+      { method: "POST", path: "/network/ping", body: { targets: "192.168.1.1-192.168.1.254" } },
     ]);
     expect(a.text).toBe(
       "2 of 254 addresses answered (4120 ms).\n" +
@@ -117,6 +136,36 @@ describe("network_scan package", () => {
     );
     await run("network_scan.hosts.ping", { targets: "192.168.1.10-20", ports: [22, 80] });
     expect(asked.at(-1)!.body).toEqual({ targets: "192.168.1.10-20", ports: [22, 80] });
+  });
+
+  it("knocks on the first 256 addresses of ranges that hold more, and says so (#69)", async () => {
+    reply = () => ({ status: 200, body: { checked: 255, up: [], ms: 900 } });
+    settings = { ranges: "192.168.0.0/16" };
+    const a = await raw("hosts.ping");
+    expect(asked.at(-1)!.body).toEqual({ targets: "192.168.0.1-192.168.0.255" });
+    expect(a.failed).toBeUndefined();
+    expect(a.text).toBe(
+      "The allowed ranges hold 65534 addresses, more than the 256 one knock may reach, so only 255 were " +
+        "knocked on (of the larger ranges: 192.168.0.1-192.168.0.255). Name targets, e.g. 192.168.178.0/24, " +
+        "to knock on others.\n" +
+        "0 of 255 addresses answered (900 ms).\n" +
+        "This is a TCP knock, not ICMP: a host that drops every connection stays unseen.\n",
+    );
+    // Ranges that fit come whole, the rest of the 256 goes to the start of the larger one; IPv6 is left out.
+    settings = { ranges: "192.168.0.0/16, 10.0.0.0/30, fd00::/8" };
+    const b = await raw("hosts.ping");
+    expect(asked.at(-1)!.body).toEqual({ targets: "10.0.0.1-10.0.0.2,192.168.0.1-192.168.0.254" });
+    expect(b.text).toContain(
+      "so only 256 were knocked on (of the larger ranges: 192.168.0.1-192.168.0.254)",
+    );
+    expect(b.text).toContain("1 entry of the allowed ranges is no IPv4 range and was left out.");
+    // Only IPv6: nothing to knock on, said as a failure.
+    asked.length = 0;
+    settings = { ranges: "fd00::/8" };
+    const c = await raw("hosts.ping");
+    expect(asked).toEqual([]);
+    expect(c).toMatchObject({ failed: true });
+    expect(c.text).toContain("name no IPv4 range to knock on");
   });
 
   it("sorts the ports of a host into open, closed and silent", async () => {
@@ -193,8 +242,14 @@ describe("network_scan package", () => {
       "does not offer the network scan yet",
     );
     reply = () => ({ status: 400, body: { error: "targets not valid" } });
-    expect((await run("network_scan.hosts.ping", { targets: "10.0.0.0/8" })).text).toBe(
-      "Not a valid question: targets not valid.",
-    );
+    expect(await raw("hosts.ping", { targets: "10.0.0.0/8" })).toMatchObject({
+      text: "Not a valid question: targets not valid.",
+      failed: true,
+    });
+    // A refusal or a missing input is marked as failed, so the connection test shows it red (#69).
+    settings = {};
+    expect(await raw("hosts.ping")).toMatchObject({ failed: true });
+    reply = () => ({ status: 200, body: { checked: 1, up: [], ms: 1 } });
+    expect(await raw("hosts.ping", { targets: "192.168.1.1" })).not.toHaveProperty("failed");
   });
 });

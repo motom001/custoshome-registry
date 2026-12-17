@@ -92,8 +92,9 @@ static void jstr(Text *t, const char *s) {
   put(t, "\"", 1);
 }
 
-/* Sends {"text": text, "data": data}; data is JSON text or NULL. */
-static int32_t answer(Text *text, const char *data) {
+/* Sends {"text": text, "data": data}; data is JSON text or NULL. failed: the tool could not do its job, the text
+ * says why ("failed": true, ABI of @basis-app/packages; the connection test then shows it red). */
+static int32_t send_answer(Text *text, const char *data, int failed) {
   if (text->cut) {
     static const char more[] = "\n… (shortened)";
     text->cut = 0;
@@ -104,18 +105,22 @@ static int32_t answer(Text *text, const char *data) {
   jstr(&escaped, text->s ? text->s : "");
   if (escaped.cut || !escaped.s) return 1;
   if (data && strlen(data) > PART_MAX) data = NULL;
-  size_t need = escaped.len + (data ? strlen(data) : 4) + 32;
+  size_t need = escaped.len + (data ? strlen(data) : 4) + 48;
   char *s = malloc(need);
   if (!s) return 1;
-  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s}", escaped.s, data ? data : "null");
+  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s%s}", escaped.s, data ? data : "null",
+                   failed ? ",\"failed\":true" : "");
   basis_result(s, n);
   return 0;
 }
 
+static int32_t answer(Text *text, const char *data) { return send_answer(text, data, 0); }
+
+/* An input the tool needs is missing: said plainly, marked as failed. */
 static int32_t say(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
-  return answer(&t, NULL);
+  return send_answer(&t, NULL, 1);
 }
 
 static int32_t fail(const char *message) {
@@ -190,7 +195,7 @@ static int32_t explain(int32_t status, const JValue *a) {
     add(&t, "Not now: %s.", error ? error : "limit reached");
   else
     add(&t, "The scan failed (%d): %s.", (int)status, error ? error : "no answer");
-  return answer(&t, last_body && *last_body == '{' ? last_body : NULL);
+  return send_answer(&t, last_body && *last_body == '{' ? last_body : NULL, 1);
 }
 
 static const char *settings_ranges;
@@ -204,9 +209,113 @@ static void ports_json(Text *body, const JValue *ports, int max) {
   add(body, "]");
 }
 
+/* ---- What hosts.ping knocks on without targets ---- */
+
+/* CustosHome knocks on at most this many addresses a call (SCAN_HOSTS_MAX of the gateway). */
+#define KNOCK_MAX 256
+#define RANGES_MAX 32
+
+typedef struct {
+  uint32_t from, to; /* the hosts, as the gateway counts them: without network and broadcast up to /30 */
+  int taken;
+} Range;
+
+static void ip_text(char *to, size_t n, uint32_t ip) {
+  snprintf(to, n, "%u.%u.%u.%u", ip >> 24, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255);
+}
+
+/* One IPv4 range like 192.168.1.0/24; 0 if the entry is something else (an IPv6 range, a typo). */
+static int read_range(const char *entry, Range *r) {
+  unsigned a, b, c, d, bits;
+  char end;
+  if (sscanf(entry, "%u.%u.%u.%u/%u%c", &a, &b, &c, &d, &bits, &end) != 5) return 0;
+  if (a > 255 || b > 255 || c > 255 || d > 255 || bits > 32) return 0;
+  uint32_t ip = (a << 24) | (b << 16) | (c << 8) | d;
+  uint64_t size = (uint64_t)1 << (32 - bits);
+  uint64_t from = ip & ~(uint32_t)(size - 1), to = from + size - 1;
+  if (bits <= 30) {
+    from++;
+    to--;
+  }
+  r->from = (uint32_t)from;
+  r->to = (uint32_t)to;
+  r->taken = 0;
+  return 1;
+}
+
+/*
+ * The targets for a knock without targets: the allowed ranges, at most KNOCK_MAX addresses. Ranges that fit come
+ * whole, in their order; what is left goes to the start of each larger range (its first /24 at most), as
+ * "from-to". A note says what was left out, so that the person or the assistant names targets for the rest.
+ */
+static void default_targets(const char *ranges, Text *targets, Text *note) {
+  Range r[RANGES_MAX];
+  char entry[64];
+  int n = 0, skipped = 0;
+  uint64_t all = 0, budget = KNOCK_MAX;
+  for (const char *p = ranges; *p && n < RANGES_MAX;) {
+    while (*p == ',' || *p == ';' || *p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    size_t len = strcspn(p, ",; \t\r\n");
+    if (!len) break;
+    snprintf(entry, sizeof entry, "%.*s", (int)(len < sizeof entry - 1 ? len : sizeof entry - 1), p);
+    p += len;
+    if (read_range(entry, &r[n])) {
+      all += (uint64_t)r[n].to - r[n].from + 1;
+      n++;
+    } else skipped++;
+  }
+  char from[16], to[16];
+  for (int i = 0; i < n; i++) {
+    uint64_t size = (uint64_t)r[i].to - r[i].from + 1;
+    if (size > budget) continue;
+    ip_text(from, sizeof from, r[i].from);
+    ip_text(to, sizeof to, r[i].to);
+    add(targets, "%s%s-%s", targets->len ? "," : "", from, to);
+    budget -= size;
+    r[i].taken = 1;
+  }
+  int sampled = 0;
+  for (int i = 0; i < n && budget; i++) {
+    if (r[i].taken) continue;
+    uint32_t end = r[i].from | 255;
+    if (end > r[i].to) end = r[i].to;
+    if ((uint64_t)end - r[i].from + 1 > budget) end = r[i].from + (uint32_t)budget - 1;
+    ip_text(from, sizeof from, r[i].from);
+    ip_text(to, sizeof to, end);
+    add(targets, "%s%s-%s", targets->len ? "," : "", from, to);
+    add(note, "%s%s-%s", sampled++ ? ", " : "", from, to);
+    budget -= (uint64_t)end - r[i].from + 1;
+  }
+  uint64_t knocked = KNOCK_MAX - budget;
+  if (knocked < all) {
+    Text head = {0};
+    add(&head, "The allowed ranges hold %llu addresses, more than the %d one knock may reach, so only %llu were "
+               "knocked on",
+        (unsigned long long)all, KNOCK_MAX, (unsigned long long)knocked);
+    if (sampled) add(&head, " (of the larger ranges: %s)", note->s);
+    add(&head, ". Name targets, e.g. 192.168.178.0/24, to knock on others.\n");
+    *note = head;
+  } else {
+    note->len = 0;
+    if (note->s) note->s[0] = 0;
+  }
+  if (skipped) add(note, "%d %s of the allowed ranges %s no IPv4 range and %s left out.\n", skipped,
+                   skipped == 1 ? "entry" : "entries", skipped == 1 ? "is" : "are", skipped == 1 ? "was" : "were");
+}
+
 static int32_t hosts_ping(const JValue *in) {
   const char *targets = json_str(in, "targets", NULL);
-  if ((!targets || !*targets) && settings_ranges && *settings_ranges) targets = settings_ranges;
+  Text chosen = {0}, note = {0};
+  if ((!targets || !*targets) && settings_ranges && *settings_ranges) {
+    default_targets(settings_ranges, &chosen, &note);
+    if (!chosen.len) {
+      Text t = {0};
+      add(&t, "%sThe allowed ranges name no IPv4 range to knock on. Name targets, e.g. 192.168.1.0/24.",
+          note.s ? note.s : "");
+      return send_answer(&t, NULL, 1);
+    }
+    targets = chosen.s;
+  }
   if (!targets || !*targets)
     return say("Which addresses should be knocked on? Name them (targets), e.g. 192.168.1.0/24 or "
                "192.168.1.10-40.");
@@ -222,6 +331,7 @@ static int32_t hosts_ping(const JValue *in) {
   int n = 0;
   for (const JValue *h = up ? up->child : NULL; h; h = h->next) n++;
   Text t = {0};
+  if (note.len) add(&t, "%s", note.s);
   add(&t, "%d of %.0f %s answered (%.0f ms).\n", n, json_num(a, "checked", 0),
       json_num(a, "checked", 0) == 1 ? "address" : "addresses", json_num(a, "ms", 0));
   for (const JValue *h = up ? up->child : NULL; h; h = h->next)
