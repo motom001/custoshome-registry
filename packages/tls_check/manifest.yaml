@@ -6,7 +6,7 @@ description: Reads the TLS certificates of services in the home network (NAS, ro
 de:
   name: Zertifikatsprüfung
   description: Liest die TLS-Zertifikate von Diensten im Heimnetz (NAS, Router, Reverse Proxy, Mailserver) und sagt, ob sie vertrauenswürdig sind, zum Namen passen und wie lange sie noch gelten. HTTPS, reines TLS oder STARTTLS für SMTP, IMAP, POP3, FTP und LDAP. Ändert nichts.
-version: 0.2.0
+version: 0.2.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -29,7 +29,7 @@ code:
         help: Die Dienste, die zusammen geprüft werden, einer je Zeile, mit Port und Protokoll, wenn es nicht HTTPS auf 443 ist (smtp, submission, imap, imaps, pop3, ftp, ldap, ldaps, tls). Ein hier genannter Host darf auch außerhalb der privaten Bereiche liegen, etwa ein öffentlicher Mailserver; *.home.example nennt alle Hosts unter home.example. Einen Dienst hinter einem Reverse Proxy schreibst du name@adresse (app.home.example@192.168.1.2) — an die Adresse wird verbunden, der Name als SNI gesendet und mit dem Zertifikat verglichen.
     - key: ranges
       name: Allowed ranges
-      type: text
+      type: ranges
       maxLength: 500
       example: 192.168.1.0/24, fd00::/8
       help: Private address ranges whose services may be checked, separated by commas. Empty means the ranges another network package of CustosHome names, else the networks CustosHome itself is in. Public addresses are never allowed here, nor a range wider than its private block (192.168.0.0/16, not /8); name such a host under "Hosts" instead.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- "Allowed ranges" shows under each entry what it covers: the host range from–to, the number of addresses and the normalized range, and says right away when an entry is public or wider than its private block. Needs a CustosHome with @basis-app/packages 0.12 (next image of 17 December 2026 or later).
+
 ## 0.1.1
 
 - "Allowed ranges" says what an empty setting means now: the ranges another network package names, else CustosHome's own networks.

@@ -6,7 +6,7 @@ description: Shows which devices of the home network announce themselves over mD
 de:
   name: Netzwerksuche
   description: Zeigt, welche Geräte im Heimnetz sich über mDNS (Bonjour) und SSDP (UPnP) melden, mit Adresse, Port und Modell, und sagt der Seite „Gefunden“ von CustosHome, welche Pakete zu ihnen passen. Braucht CustosHome im Netz des Hosts. Ändert nichts.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -32,7 +32,7 @@ code:
         help: Wie lange eine Suche auf Antworten wartet. Langsame Geräte antworten später; die Seite „Gefunden“ fragt mDNS und SSDP nacheinander.
     - key: ranges
       name: Allowed ranges
-      type: text
+      type: ranges
       maxLength: 500
       example: 192.168.1.0/24, fd00::/8
       help: Private address ranges whose answers are kept, separated by commas. Empty means the ranges another network package of CustosHome names, else the networks CustosHome itself is in. Each range must lie in one private block (192.168.0.0/16, not 192.168.0.0/8).

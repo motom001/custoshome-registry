@@ -6,7 +6,7 @@ description: Asks DNS servers of the home network (Pi-hole, AdGuard Home, the ro
 de:
   name: DNS-Prüfung
   description: Fragt DNS-Server im Heimnetz (Pi-hole, AdGuard Home, den Router, Unbound), was sie für einen Namen antworten, vergleicht mehrere Server und prüft, ob die Werbeblockade wirkt. Über UDP, TCP, DNS over TLS oder DNS over HTTPS. Ändert nichts.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -29,7 +29,7 @@ code:
         help: Die DNS-Server im Heimnetz, einer je Zeile, der meistgenutzte zuerst, als Adresse (192.168.1.2, 192.168.1.2:5353), tls://… für DNS over TLS oder https://… für DNS over HTTPS — nicht die Adresse der Weboberfläche von AdGuard Home oder Pi-hole (http://192.168.1.2:8085 wird als 192.168.1.2 auf Port 53 gefragt). Ein hier genannter Server darf auch außerhalb der privaten Bereiche liegen (etwa eine Adresse für DNS over HTTPS). Der erste wird gefragt, wenn eine Frage keinen Server nennt.
     - key: ranges
       name: Allowed ranges
-      type: text
+      type: ranges
       maxLength: 500
       example: 192.168.1.0/24, fd00::/8
       help: Private address ranges whose servers may be asked, separated by commas. Empty means the ranges another network package of CustosHome names, else the networks CustosHome itself is in. Each range must lie in one private block (192.168.0.0/16, not 192.168.0.0/8). Public addresses are never allowed here; name such a server under "DNS servers" instead.
