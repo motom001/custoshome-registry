@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- New tool `projects.compose`: the compose file of a stack, rebuilt from its containers (image, state, restart policy, depends_on, networks, ports, volumes, names of environment variables; never their values), with the path of the original file on the Docker host.
+- `projects.list` names the compose file of every stack and the image of each container.
+- Every tool but `containers.logs` also answers as structured JSON (`data`), like `discovery.findings`.
+
 ## 0.5.1
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.
