@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Every tool answers with structured data beside its text (MCP `structuredContent`), taken field by field from the API of AdGuard Home: counts as numbers, times in ISO 8601, durations in milliseconds, each query with client, question, what happened (`action`), the deciding rules with their list, answer, upstream, cache and DNSSEC. A list that does not fit into one answer is cut by whole entries and says so with `truncated` and `total`; a refusal comes as `error` with `code`, `status` and `message`.
+- Clients set up by a subnet (such as `192.168.20.0/24`) get their name in the statistics too.
+- The overview counts only real own rules, without comments and empty lines.
+
 ## 0.2.3
 
 - New read tool `adguard_home.discovery.findings`: the MAC and IP addresses of DHCP leases and of clients set up with a MAC address, so that CustosHome's page "Found" can hint which package fits a device by the maker of its network card.

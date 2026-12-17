@@ -30,4 +30,6 @@ Bei `https` mit selbst signiertem Zertifikat prüfst du dessen Fingerabdruck im 
 | `adguard_home.discovery.findings` | MAC- und IP-Adressen der DHCP-Leases und eingerichteten Clients, für die Seite „Gefunden“ von CustosHome            |
 | `adguard_home.rewrites.list`      | DNS-Umschreibungen, Domain und Antwort, an oder aus                                                                 |
 
+Jedes Werkzeug antwortet mit einem kurzen Text und mit strukturierten Daten (`structuredContent` in MCP), die dasselbe und mehr als Felder enthalten: Zahlen, Zeiten in ISO 8601, Dauern in Millisekunden (`_ms`) und zu jeder Anfrage den Client, die Frage, was AdGuard Home tat (`action`: `answered`, `allowed`, `blocked`, `safe_search`, `rewritten`, `error`), die Regeln mit ihrer Liste, die Antwort und den Upstream. Eine Liste, die nicht in eine Antwort passt, wird nach ganzen Einträgen gekürzt, mit `truncated` und `total`. Adressen von Filterlisten kommen ohne Benutzer, Passwort und Query, eigene Upstreams eines Clients nur als Anzahl, denn sie können einen Schlüssel tragen.
+
 Schutz pausieren, eine Domain freigeben oder die Listen aktualisieren folgen später, jeweils mit Vorschau und Bestätigung.

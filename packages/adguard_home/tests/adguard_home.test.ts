@@ -67,7 +67,7 @@ const STATS = {
   dns_queries: Array(24).fill(1),
   top_queried_domains: [{ "cloud.example.com": 2000 }, { "time.example.org": 900 }],
   top_blocked_domains: [{ "ads.example.net": 700 }],
-  top_clients: [{ "192.0.2.20": 5000 }, { "192.0.2.31": 10 }],
+  top_clients: [{ "192.0.2.20": 5000 }, { "192.0.2.31": 10 }, { "198.51.100.7": 3 }],
   top_upstreams_responses: [{ "tls://dns.example": 9000 }],
   top_upstreams_avg_time: [{ "tls://dns.example": 0.021 }],
 };
@@ -93,8 +93,16 @@ const CLIENTS = {
       blocked_services: ["tiktok", "youtube"],
       upstreams: [],
     },
+    {
+      name: "Guest network",
+      ids: ["198.51.100.0/24"],
+      use_global_settings: true,
+      use_global_blocked_services: true,
+      blocked_services: [],
+      upstreams: ["https://dns.example/dns-query/secret-client-id"],
+    },
   ],
-  auto_clients: [{ ip: "192.0.2.31", name: "printer.lan", source: "rdns" }],
+  auto_clients: [{ ip: "192.0.2.31", name: "printer.lan", source: "rdns", whois_info: {} }],
 };
 const QUERYLOG = {
   oldest: "2026-12-13T09:00:00+01:00",
@@ -106,6 +114,10 @@ const QUERYLOG = {
       question: { name: "ads.example.net", type: "A", class: "IN" },
       reason: "FilteredBlackList",
       rules: [{ text: "||ads.example.net^", filter_list_id: 0 }],
+      status: "NOERROR",
+      answer: [{ type: "A", value: "0.0.0.0", ttl: 10 }],
+      upstream: "",
+      client_proto: "",
       elapsedMs: "0.4",
     },
     {
@@ -113,7 +125,13 @@ const QUERYLOG = {
       client: "192.0.2.31",
       question: { name: "time.example.org", type: "AAAA", class: "IN" },
       reason: "NotFilteredNotFound",
+      status: "NOERROR",
+      answer: [{ type: "AAAA", value: "2001:db8::5", ttl: 300 }],
+      upstream: "tls://dns.example",
+      client_proto: "doh",
+      client_id: "phone",
       cached: true,
+      answer_dnssec: true,
       elapsedMs: "12.6",
     },
   ],
@@ -161,9 +179,25 @@ beforeAll(async () => {
     if (p === "/control/querylog") {
       const search = url.searchParams.get("search");
       const status = url.searchParams.get("response_status");
-      let data = QUERYLOG.data;
-      if (search) data = data.filter((q) => q.question.name.includes(search));
-      if (status === "blocked") data = data.filter((q) => q.reason.startsWith("Filtered"));
+      if (search === "many")
+        return json({
+          oldest: QUERYLOG.oldest,
+          data: Array.from({ length: 200 }, (_, i) => ({
+            ...QUERYLOG.data[1],
+            question: {
+              name: `host-${i}.${"long-label.".repeat(12)}example.org`,
+              type: "A",
+              class: "IN",
+            },
+            rules: [
+              { text: `||host-${i}.${"long-label.".repeat(12)}example.org^`, filter_list_id: 1 },
+            ],
+            reason: "FilteredBlackList",
+          })),
+        });
+      let data: unknown[] = QUERYLOG.data;
+      if (search) data = QUERYLOG.data.filter((q) => q.question.name.includes(search));
+      if (status === "blocked") data = QUERYLOG.data.filter((q) => q.reason.startsWith("Filtered"));
       return json({ ...QUERYLOG, data });
     }
     if (p === "/control/filtering/check_host") {
@@ -221,11 +255,14 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise<void>((done) => server.close(() => done())));
 
-const run = async (name: string, input: Record<string, unknown> = {}) => {
-  const result = await tools.get(name)!.run(input);
+type Answer = { text: string; data: Record<string, unknown> };
+const call = async (name: string, input: Record<string, unknown> = {}) => {
+  const result = (await tools.get(name)!.run(input)) as Answer;
   answers.push(JSON.stringify(result));
-  return (result as { text: string }).text;
+  return result;
 };
+const run = async (name: string, input: Record<string, unknown> = {}) =>
+  (await call(name, input)).text;
 
 describe("adguard_home package", () => {
   it("offers eight tools, all read-only", () => {
@@ -269,7 +306,7 @@ describe("adguard_home package", () => {
     expect(text).toContain("AdGuard Home v0.107.99, running, protection on.\n");
     expect(text).toContain("DNS on 192.0.2.2, 127.0.0.1, port 53.\n");
     expect(text).toContain("Running since 2026-12-01");
-    expect(text).toContain("Filtering on: 1 of 2 blocklists on, 61,234 rules, 4 own rules.\n");
+    expect(text).toContain("Filtering on: 1 of 2 blocklists on, 61,234 rules, 2 own rules.\n");
     expect(text).toContain("Safe browsing on, parental control off, safe search off.\n");
   });
 
@@ -283,7 +320,7 @@ describe("adguard_home package", () => {
     );
     expect(text).toContain("Most blocked domains:\n- ads.example.net: 700\n");
     expect(text).toContain(
-      "Most active clients:\n- Laptop (192.0.2.20): 5,000\n- printer.lan (192.0.2.31): 10\n",
+      "Most active clients:\n- Laptop (192.0.2.20): 5,000\n- printer.lan (192.0.2.31): 10\n- Guest network (198.51.100.7): 3\n",
     );
     expect(text).toContain("Average time per upstream:\n- tls://dns.example: 21 ms\n");
   });
@@ -336,7 +373,7 @@ describe("adguard_home package", () => {
   it("lists clients and rewrites", async () => {
     const clients = await run("adguard_home.clients.list");
     expect(clients).toContain(
-      "2 clients set up:\n- Laptop: 192.0.2.20, aa:bb:cc:00:11:22; tags device_laptop; global settings\n",
+      "3 clients set up:\n- Laptop: 192.0.2.20, aa:bb:cc:00:11:22; tags device_laptop; global settings\n",
     );
     expect(clients).toContain(
       "- Kids tablet: 192.0.2.40; own settings: filtering on, safe browsing on, parental control on; blocks tiktok, youtube\n",
@@ -349,6 +386,207 @@ describe("adguard_home package", () => {
     );
   });
 
+  it("gives the overview as data", async () => {
+    const { data } = await call("adguard_home.system.info");
+    expect(data).toMatchObject({
+      version: "v0.107.99",
+      running: true,
+      protection: { enabled: true },
+      dns: { addresses: ["192.0.2.2", "127.0.0.1"], port: 53 },
+      http_port: 3000,
+      dhcp_available: null,
+      started_at: "2026-12-01T08:00:00Z",
+      filtering: {
+        enabled: true,
+        blocklists: 2,
+        blocklists_on: 1,
+        blocklist_rules: 61234,
+        allowlists: 0,
+        allowlists_on: 0,
+        own_rules: 2,
+        update_interval_hours: 24,
+      },
+      safe_browsing: true,
+      parental_control: false,
+      safe_search: false,
+    });
+    expect(typeof data.running_days).toBe("number");
+  });
+
+  it("gives the statistics as data, clients of a subnet with their name", async () => {
+    const { data } = await call("adguard_home.stats.get");
+    expect(data).toMatchObject({
+      period: { unit: "hours", length: 24 },
+      queries: 12345,
+      blocked: { filters: 1234, safe_browsing: 2, parental_control: 0 },
+      safe_search_changed: 0,
+      blocked_percent: 10,
+      avg_answer_ms: 12.3,
+      top_queried_domains: [
+        { domain: "cloud.example.com", queries: 2000 },
+        { domain: "time.example.org", queries: 900 },
+      ],
+      top_blocked_domains: [{ domain: "ads.example.net", queries: 700 }],
+      top_clients: [
+        { client: "192.0.2.20", name: "Laptop", queries: 5000 },
+        { client: "192.0.2.31", name: "printer.lan", queries: 10 },
+        { client: "198.51.100.7", name: "Guest network", queries: 3 },
+      ],
+      upstreams: [{ upstream: "tls://dns.example", answers: 9000, avg_ms: 21 }],
+    });
+    expect((data.series as { queries: number[] }).queries).toHaveLength(24);
+  });
+
+  it("gives each query as data", async () => {
+    const { data } = await call("adguard_home.querylog.list");
+    expect(data).toEqual({
+      oldest: "2026-12-13T09:00:00+01:00",
+      queries: [
+        {
+          time: "2026-12-13T10:15:02.123+01:00",
+          client: { ip: "192.0.2.20", name: "Laptop", client_id: null, protocol: "dns" },
+          question: { name: "ads.example.net", type: "A", class: "IN" },
+          action: "blocked",
+          reason: "FilteredBlackList",
+          reason_text: "blocked",
+          service: null,
+          rules: [{ text: "||ads.example.net^", list_id: 0, list: "own rules" }],
+          status: "NOERROR",
+          answer: [{ type: "A", value: "0.0.0.0", ttl: 10 }],
+          upstream: null,
+          cached: false,
+          dnssec: false,
+          ecs: null,
+          elapsed_ms: 0.4,
+        },
+        {
+          time: "2026-12-13T10:14:00.000+01:00",
+          client: { ip: "192.0.2.31", name: null, client_id: "phone", protocol: "doh" },
+          question: { name: "time.example.org", type: "AAAA", class: "IN" },
+          action: "answered",
+          reason: "NotFilteredNotFound",
+          reason_text: "answered",
+          service: null,
+          rules: [],
+          status: "NOERROR",
+          answer: [{ type: "AAAA", value: "2001:db8::5", ttl: 300 }],
+          upstream: "tls://dns.example",
+          cached: true,
+          dnssec: true,
+          ecs: null,
+          elapsed_ms: 12.6,
+        },
+      ],
+      count: 2,
+      filter: { search: null, status: "all", limit: 30 },
+    });
+  });
+
+  it("cuts a long query log by whole entries and keeps the result below 64,000 characters", async () => {
+    const r = await call("adguard_home.querylog.list", { search: "many", limit: 200 });
+    expect(JSON.stringify(r).length).toBeLessThan(64000);
+    expect(r.data.truncated).toBe(true);
+    expect(r.data.total).toBe(200);
+    const queries = r.data.queries as { question: { name: string } }[];
+    expect(queries.length).toBe(r.data.count);
+    expect(queries.length).toBeGreaterThan(20);
+    expect(queries.at(-1)!.question.name).toMatch(/^host-\d+\./);
+    expect(r.text).toContain("… (shortened, the data holds more)");
+  });
+
+  it("gives a check, filter lists, clients and rewrites as data", async () => {
+    expect((await call("adguard_home.domains.check", { domain: "ads.example.net" })).data).toEqual({
+      domain: "ads.example.net",
+      client: null,
+      blocked: true,
+      action: "blocked",
+      reason: "FilteredBlackList",
+      reason_text: "blocked",
+      service: null,
+      rules: [{ text: "||ads.example.net^", list_id: 1, list: "AdGuard DNS filter" }],
+      cname: null,
+      ips: [],
+    });
+    expect(
+      (await call("adguard_home.domains.check", { domain: "custos.home.example" })).data,
+    ).toMatchObject({ blocked: false, action: "rewritten", ips: ["192.0.2.5"] });
+    expect((await call("adguard_home.filters.list")).data).toEqual({
+      enabled: true,
+      update_interval_hours: 24,
+      blocklists: [
+        {
+          id: 1,
+          name: "AdGuard DNS filter",
+          enabled: true,
+          rules: 61234,
+          updated_at: "2026-12-13T06:00:00+01:00",
+          url: "https://example.org/filter.txt",
+        },
+        {
+          id: 2,
+          name: "Made-up tracker list",
+          enabled: false,
+          rules: 1000,
+          updated_at: null,
+          url: "https://example.org/trackers.txt",
+        },
+      ],
+      allowlists: [],
+      blocked_services: ["tiktok"],
+      own_rules: ["@@||shop.example^", "||ads.example.net^"],
+    });
+    const clients = (await call("adguard_home.clients.list")).data;
+    expect(clients.clients).toEqual([
+      {
+        name: "Laptop",
+        ids: ["192.0.2.20", "aa:bb:cc:00:11:22"],
+        tags: ["device_laptop"],
+        use_global_settings: true,
+        use_global_blocked_services: true,
+        blocked_services: null,
+        own_upstreams: 0,
+        ignore_querylog: false,
+        ignore_statistics: false,
+      },
+      {
+        name: "Kids tablet",
+        ids: ["192.0.2.40"],
+        tags: [],
+        use_global_settings: false,
+        settings: {
+          filtering: true,
+          safe_browsing: true,
+          parental_control: true,
+          safe_search: false,
+        },
+        use_global_blocked_services: false,
+        blocked_services: ["tiktok", "youtube"],
+        own_upstreams: 0,
+        ignore_querylog: false,
+        ignore_statistics: false,
+      },
+      {
+        name: "Guest network",
+        ids: ["198.51.100.0/24"],
+        tags: [],
+        use_global_settings: true,
+        use_global_blocked_services: true,
+        blocked_services: null,
+        own_upstreams: 1,
+        ignore_querylog: false,
+        ignore_statistics: false,
+      },
+    ]);
+    expect(clients.seen).toEqual([{ ip: "192.0.2.31", name: "printer.lan", source: "rdns" }]);
+    expect(JSON.stringify(clients)).not.toContain("secret-client-id");
+    expect((await call("adguard_home.rewrites.list")).data).toEqual({
+      rewrites: [
+        { domain: "custos.home.example", answer: "192.0.2.5", type: "A", enabled: true },
+        { domain: "old.home.example", answer: "192.0.2.6", type: "A", enabled: false },
+      ],
+    });
+  });
+
   it("only reads, and never shows the password", async () => {
     expect(asked.every((a) => a.startsWith("GET /control/"))).toBe(true);
     expect(answers.join("\n")).not.toContain(PASSWORD);
@@ -356,9 +594,12 @@ describe("adguard_home package", () => {
 
   it("explains a wrong password", async () => {
     password = "wrong";
-    expect(await run("adguard_home.system.info")).toBe(
-      "AdGuard Home does not accept the user name or password (401). Check them under Settings of the package.",
-    );
+    const message =
+      "AdGuard Home does not accept the user name or password (401). Check them under Settings of the package.";
+    expect(await call("adguard_home.system.info")).toEqual({
+      text: message,
+      data: { error: { code: "unauthorized", status: 401, message } },
+    });
     password = PASSWORD;
   });
 });

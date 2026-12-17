@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.0
+
+- Jedes Werkzeug antwortet neben dem Text mit strukturierten Daten (MCP `structuredContent`), Feld für Feld aus der API von AdGuard Home: Zahlen als Zahlen, Zeiten in ISO 8601, Dauern in Millisekunden, jede Anfrage mit Client, Frage, was geschah (`action`), den entscheidenden Regeln mit ihrer Liste, Antwort, Upstream, Cache und DNSSEC. Eine Liste, die nicht in eine Antwort passt, wird nach ganzen Einträgen gekürzt und sagt das mit `truncated` und `total`; eine Ablehnung kommt als `error` mit `code`, `status` und `message`.
+- Clients, die über ein Teilnetz eingerichtet sind (etwa `192.168.20.0/24`), bekommen auch in der Statistik ihren Namen.
+- Der Überblick zählt nur echte eigene Regeln, ohne Kommentare und leere Zeilen.
+
 ## 0.2.3
 
 - Neues Lesewerkzeug `adguard_home.discovery.findings`: MAC- und IP-Adressen der DHCP-Leases und der mit MAC-Adresse eingerichteten Clients, damit die Seite „Gefunden“ von CustosHome am Hersteller der Netzwerkkarte erkennen kann, welches Paket zu einem Gerät passen könnte.
