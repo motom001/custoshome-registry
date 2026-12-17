@@ -5,8 +5,9 @@ Lets your assistant use DomusVox through CustosHome: the same tools as DomusVox'
 ## Set up
 
 1. In DomusVox open **Workbench → AI assistants** and under **Give an AI access** create an access named for example `CustosHome`. Choose **Read**, or **Suggest** if the assistant may also suggest changes. Tick **Fuse box and circuits** only if it should see the electrics.
-2. Copy the key (`dvxai_…`); DomusVox shows it only once.
-3. In CustosHome install this package and enter under **Settings** the address (for example `http://192.168.1.40:4173`, without `/mcp`) and the key. The key is stored sealed and never shown again.
+2. Copy the whole block under **Access for CustosHome** (or only the key `dvxai_…`); DomusVox shows it only once.
+3. In CustosHome install this package and paste the block into **AI key** under **Settings**. CustosHome takes the key from it, and the address too when **Address of DomusVox** stays empty. Fill in the address (for example `http://192.168.1.40:4173`, without `/mcp`) when CustosHome reaches DomusVox at another address than the one in the block. The key is stored sealed and never shown again.
+4. **Test connection** shows whether CustosHome reaches DomusVox with the key.
 
 ## Tools
 

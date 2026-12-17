@@ -8,7 +8,7 @@ description: Passes the tools of DomusVox's own MCP server through, so the assis
 de:
   name: DomusVox
   description: Reicht die Werkzeuge des MCP-Servers von DomusVox durch, damit der Assistent das Hausmodell (Räume, Möbel, Sicherungskasten) liest und Änderungen vorschlägt, mit den Rechten und Bestätigungen von CustosHome.
-version: 0.2.1
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -24,17 +24,16 @@ settings:
   - key: url
     name: Address of DomusVox
     type: address
-    required: true
     example: http://192.168.1.40:4173
-    help: The address CustosHome reaches DomusVox at, without /mcp. Inside Docker an IP address works better than a name ending in .local.
+    help: The address CustosHome reaches DomusVox at, without /mcp. Inside Docker an IP address works better than a name ending in .local. Leave it empty to use the address from the block pasted below.
     de:
       name: Adresse von DomusVox
-      help: Die Adresse, unter der CustosHome DomusVox erreicht, ohne /mcp. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+      help: Die Adresse, unter der CustosHome DomusVox erreicht, ohne /mcp. In Docker klappt eine IP-Adresse besser als ein Name auf .local. Leer lassen, um die Adresse aus dem unten eingefügten Block zu nehmen.
   - key: token
     name: AI key
     type: secret
     required: true
-    help: Create it in DomusVox under Workbench, AI assistants, Give an AI access. Read is enough to look; Suggest also lets the assistant suggest changes, which a person accepts in DomusVox.
+    help: Create it in DomusVox under Workbench, AI assistants, Give an AI access, and paste the whole block shown under "Access for CustosHome" here, or only the key (dvxai_…). Read is enough to look; Suggest also lets the assistant suggest changes, which a person accepts in DomusVox.
     de:
       name: KI-Schlüssel
-      help: Leg ihn in DomusVox an unter Werkbank, KI-Assistenten, Einer KI Zugang geben. Lesen reicht zum Ansehen; Vorschlagen lässt den Assistenten auch Änderungen vorschlagen, die ein Mensch in DomusVox annimmt.
+      help: Leg ihn in DomusVox an unter Werkbank, KI-Assistenten, Einer KI Zugang geben, und füg hier den ganzen Block unter „Zugang für CustosHome“ ein, oder nur den Schlüssel (dvxai_…). Lesen reicht zum Ansehen; Vorschlagen lässt den Assistenten auch Änderungen vorschlagen, die ein Mensch in DomusVox annimmt.
