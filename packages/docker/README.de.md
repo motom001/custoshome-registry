@@ -20,11 +20,16 @@ Jeder Docker-Host ist eine eigene Verbindung (das Paket hat mehrere Instanzen): 
 | `docker.containers.inspect` | Zustand, Health, Start, Exit-Code, Neustarts, Netzwerkmodus, Adressen und Ports eines Containers; keine Umgebungsvariablen oder Labels              |
 | `docker.containers.logs`    | die letzten Zeilen des Logs eines Containers (Standard 100, höchstens 500)                                                                          |
 | `docker.containers.stats`   | Speicher aller laufenden Container; für einen Container auch CPU, Netzwerkverkehr, Prozesse                                                         |
-| `docker.projects.list`      | Compose-Stacks mit ihren Diensten und welcher Stack nicht vollständig ist                                                                           |
+| `docker.projects.list`      | Compose-Stacks mit dem Pfad ihrer Compose-Datei, ihren Containern und welcher Stack nicht vollständig ist                                           |
+| `docker.projects.compose`   | die Compose-Datei eines Stacks, aus seinen Containern nachgebaut; von Umgebungsvariablen nur die Namen                                              |
 | `docker.volumes.list`       | Volumes, ihr Treiber und die Container, die sie nutzen                                                                                              |
 | `docker.networks.list`      | Netzwerke mit Treiber, Subnetz und ihren laufenden Containern                                                                                       |
 | `docker.images.list`        | Images mit Tag, Größe und Datum                                                                                                                     |
 | `docker.system.info`        | Docker-Version, Container laufend/pausiert/gestoppt, Images, CPUs, Speicher                                                                         |
 | `docker.discovery.findings` | laufende Container mit Image, Ports, Adressen in den Docker-Netzen und Namen, die wie eine Domain aussehen, für die Seite „Gefunden“ von CustosHome |
+
+Jedes Werkzeug außer `containers.logs` antwortet auch als strukturiertes JSON (`data`, in MCP `structuredContent`): dieselben Angaben wie der Text, Größen in Bytes, für Programme, die damit weiterarbeiten.
+
+CustosHome erreicht Docker nur über seine API, nicht über die Dateien des Hosts. Darum baut `projects.compose` die Datei aus dem nach, was Docker über jeden Container weiß; die Originaldatei bleibt auf dem Host, die Antwort nennt ihren Pfad.
 
 Logs können alles enthalten, was die Container schreiben. Wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.

@@ -29,6 +29,9 @@ const CONTAINERS = [
     Labels: {
       "com.docker.compose.project": "garden",
       "com.docker.compose.service": "db",
+      "com.docker.compose.project.config_files":
+        "/srv/garden/compose.yaml,/srv/garden/compose.override.yaml",
+      "com.docker.compose.project.working_dir": "/srv/garden",
       VIRTUAL_HOST: "db.example.org",
       "traefik.http.routers.db.rule": "Host(`garden.example.org`)",
     },
@@ -47,7 +50,13 @@ const CONTAINERS = [
     Image: "example/weather:1.2",
     State: "exited",
     Status: "Exited (1) 2 hours ago",
-    Labels: { "com.docker.compose.project": "garden", "com.docker.compose.service": "weather" },
+    Labels: {
+      "com.docker.compose.project": "garden",
+      "com.docker.compose.service": "weather",
+      "com.docker.compose.project.config_files":
+        "/srv/garden/compose.yaml,/srv/garden/compose.override.yaml",
+      "com.docker.compose.depends_on": "db:service_healthy:false",
+    },
     Mounts: [],
     NetworkSettings: { Networks: {} },
   },
@@ -73,6 +82,33 @@ const HOST_INSPECT = {
   },
 };
 let withHostMode = false;
+// The database of the stack "garden" as compose started it: a secret in its environment that must never show.
+const DB_INSPECT = {
+  Name: "/garden-db",
+  Config: {
+    Image: "postgres:17",
+    Env: ["POSTGRES_PASSWORD=made-up-secret-789", "PATH=/usr/local/bin:/usr/bin", "PGDATA=/data"],
+    Labels: { "com.docker.compose.project": "garden", "com.docker.compose.service": "db" },
+  },
+  HostConfig: {
+    RestartPolicy: { Name: "unless-stopped" },
+    NetworkMode: "garden_default",
+    PortBindings: {
+      "5432/tcp": [{ HostIp: "", HostPort: "15432" }],
+      "9187/tcp": [{ HostIp: "127.0.0.1", HostPort: "9187" }],
+    },
+  },
+  Mounts: [
+    { Type: "volume", Name: "garden_data", Destination: "/data", RW: true },
+    {
+      Type: "bind",
+      Source: "/srv/garden/init",
+      Destination: "/docker-entrypoint-initdb.d",
+      RW: false,
+    },
+  ],
+  NetworkSettings: { Networks: { garden_default: { IPAddress: "172.20.0.5" } } },
+};
 const INSPECT = {
   Name: "/weather",
   RestartCount: 4,
@@ -132,6 +168,7 @@ beforeAll(async () => {
           : [...CONTAINERS.slice(0, 1), ...(withHostMode ? [HOST_MODE] : [])],
       );
     if (url.pathname === "/containers/weather/json") return json(INSPECT);
+    if (url.pathname === "/containers/garden-db/json") return json(DB_INSPECT);
     if (url.pathname === "/containers/4f2a9c/json") return json(HOST_INSPECT);
     if (url.pathname === "/containers/weather/logs") {
       res.setHeader("content-type", "application/vnd.docker.multiplexed-stream");
@@ -210,7 +247,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await tools.get(name)!.run(input)).text;
 
 describe("docker package", () => {
-  it("offers ten tools, all read-only", () => {
+  it("offers eleven tools, all read-only", () => {
     expect([...tools.keys()].sort()).toEqual([
       "docker.containers.inspect",
       "docker.containers.list",
@@ -219,6 +256,7 @@ describe("docker package", () => {
       "docker.discovery.findings",
       "docker.images.list",
       "docker.networks.list",
+      "docker.projects.compose",
       "docker.projects.list",
       "docker.system.info",
       "docker.volumes.list",
@@ -332,13 +370,222 @@ describe("docker package", () => {
 
   it("lists compose stacks, volumes and networks", async () => {
     expect(await run("docker.projects.list")).toBe(
-      "1 compose stack:\n- garden: 1 of 2 running, not complete\n  - db (garden-db): running, Up 3 days\n  - weather (weather): exited, Exited (1) 2 hours ago\n",
+      "1 compose stack:\n- garden: 1 of 2 running, not complete\n  compose file: /srv/garden/compose.yaml,/srv/garden/compose.override.yaml\n  - db (garden-db): running, Up 3 days\n  - weather (weather): exited, Exited (1) 2 hours ago\n",
     );
     expect(await run("docker.volumes.list")).toBe(
       "2 volumes:\n- garden-data (local): used by garden-db\n- old-cache (local): used by no container\n",
     );
     expect(await run("docker.networks.list")).toBe(
       "2 networks:\n- bridge (bridge), 172.17.0.0/16\n- garden_default (bridge), 172.20.0.0/16: garden-db\n",
+    );
+  });
+
+  it("answers every list as data too", async () => {
+    const data = async (name: string, input: Record<string, unknown> = {}) =>
+      (await tools.get(name)!.run(input)).data;
+    expect(await data("docker.containers.list")).toEqual({
+      containers: [
+        {
+          name: "garden-db",
+          id: null,
+          image: "postgres:17",
+          state: "running",
+          status: "Up 3 days",
+          project: "garden",
+          service: "db",
+        },
+      ],
+    });
+    expect(await data("docker.projects.list")).toEqual({
+      projects: [
+        {
+          name: "garden",
+          running: 1,
+          total: 2,
+          complete: false,
+          compose_files: ["/srv/garden/compose.yaml", "/srv/garden/compose.override.yaml"],
+          working_dir: "/srv/garden",
+          containers: [
+            {
+              service: "db",
+              name: "garden-db",
+              image: "postgres:17",
+              state: "running",
+              status: "Up 3 days",
+              running: true,
+            },
+            {
+              service: "weather",
+              name: "weather",
+              image: "example/weather:1.2",
+              state: "exited",
+              status: "Exited (1) 2 hours ago",
+              running: false,
+            },
+          ],
+        },
+      ],
+      without_project: 0,
+    });
+    const inspect = (await data("docker.containers.inspect", { container: "weather" })) as {
+      container: Record<string, unknown>;
+    };
+    expect(inspect.container).toMatchObject({
+      name: "weather",
+      state: "exited",
+      health: "unhealthy",
+      exit_code: 1,
+      restarts: 4,
+      restart_policy: "unless-stopped",
+      finished: "2026-12-12T10:00:00Z",
+      networks: [{ name: "bridge", ip: "172.17.0.9", ip6: null }],
+      ports: [
+        { port: 8080, protocol: "tcp", published: [{ host: "0.0.0.0", port: 18080 }] },
+        { port: 9090, protocol: "udp", published: [] },
+      ],
+    });
+    expect(JSON.stringify(inspect)).not.toContain("made-up-secret");
+    expect(await data("docker.containers.stats", { container: "garden-db" })).toEqual({
+      containers: [
+        {
+          name: "garden-db",
+          memory: { used_bytes: 200_000_000, limit_bytes: 1_000_000_000 },
+          cpu_percent: 40,
+          network: { in_bytes: 5_000_000, out_bytes: 2_000_000 },
+          processes: 12,
+        },
+      ],
+    });
+    expect(await data("docker.volumes.list")).toEqual({
+      volumes: [
+        { name: "garden-data", driver: "local", project: null, used_by: ["garden-db"] },
+        { name: "old-cache", driver: "local", project: null, used_by: [] },
+      ],
+    });
+    expect(await data("docker.networks.list")).toEqual({
+      networks: [
+        {
+          name: "bridge",
+          driver: "bridge",
+          internal: false,
+          project: null,
+          subnets: ["172.17.0.0/16"],
+          containers: [],
+        },
+        {
+          name: "garden_default",
+          driver: "bridge",
+          internal: false,
+          project: null,
+          subnets: ["172.20.0.0/16"],
+          containers: ["garden-db"],
+        },
+      ],
+    });
+    expect(await data("docker.images.list")).toEqual({
+      size_bytes: 450_000_000,
+      images: [
+        {
+          id: null,
+          tags: ["postgres:17"],
+          size_bytes: 450_000_000,
+          created: "2025-12-06T05:46:40Z",
+        },
+      ],
+    });
+    expect(await data("docker.system.info")).toEqual({
+      version: "29.0.0",
+      os: "Made-up Linux",
+      architecture: "x86_64",
+      containers: { total: 2, running: 1, paused: 0, stopped: 1 },
+      images: 1,
+      cpus: 4,
+      memory_bytes: 8_000_000_000,
+    });
+  });
+
+  it("rebuilds the compose file of a stack without the values of its environment", async () => {
+    const answer = await tools.get("docker.projects.compose")!.run({ project: "garden" });
+    expect(answer.text).toBe(
+      [
+        "# Compose stack garden, rebuilt from its 2 containers (1 running).",
+        "# The file itself lies on the Docker host: /srv/garden/compose.yaml,/srv/garden/compose.override.yaml",
+        "# Values of environment variables, labels and commands are left out; names of volumes and",
+        "# networks are the ones Docker uses (with the stack's prefix).",
+        "name: garden",
+        "services:",
+        "  db:",
+        "    # running: Up 3 days",
+        '    image: "postgres:17"',
+        '    container_name: "garden-db"',
+        "    restart: unless-stopped",
+        "    networks:",
+        '      - "garden_default"',
+        "    ports:",
+        '      - "15432:5432"',
+        '      - "127.0.0.1:9187:9187"',
+        "    volumes:",
+        '      - "garden_data:/data"',
+        '      - "/srv/garden/init:/docker-entrypoint-initdb.d:ro"',
+        "    environment:",
+        '      "POSTGRES_PASSWORD": "…"',
+        '      "PGDATA": "…"',
+        "  weather:",
+        "    # exited: Exited (1) 2 hours ago",
+        '    image: "example/weather:1.2"',
+        '    container_name: "weather"',
+        "    restart: unless-stopped",
+        "    depends_on:",
+        '      - "db"',
+        "    networks:",
+        '      - "bridge"',
+        "    environment:",
+        '      "API_KEY": "…"',
+        "",
+      ].join("\n"),
+    );
+    const data = answer.data as { services: Array<Record<string, unknown>> };
+    expect(data).toMatchObject({
+      project: "garden",
+      running: 1,
+      total: 2,
+      complete: false,
+      compose_files: ["/srv/garden/compose.yaml", "/srv/garden/compose.override.yaml"],
+    });
+    expect(data.services[0]).toEqual({
+      service: "db",
+      name: "garden-db",
+      image: "postgres:17",
+      state: "running",
+      status: "Up 3 days",
+      running: true,
+      restart: "unless-stopped",
+      depends_on: [],
+      network_mode: null,
+      networks: ["garden_default"],
+      ports: [
+        { host: null, published: 15432, target: 5432, protocol: "tcp" },
+        { host: "127.0.0.1", published: 9187, target: 9187, protocol: "tcp" },
+      ],
+      volumes: [
+        { type: "volume", source: "garden_data", target: "/data", read_only: false },
+        {
+          type: "bind",
+          source: "/srv/garden/init",
+          target: "/docker-entrypoint-initdb.d",
+          read_only: true,
+        },
+      ],
+      environment: ["POSTGRES_PASSWORD", "PGDATA"],
+    });
+    expect(data.services[1]).toMatchObject({
+      service: "weather",
+      depends_on: ["db"],
+      running: false,
+    });
+    expect(JSON.stringify(answer)).not.toContain("made-up-secret");
+    expect(await run("docker.projects.compose", { project: "nothing" })).toBe(
+      "No compose stack named nothing.",
     );
   });
 });

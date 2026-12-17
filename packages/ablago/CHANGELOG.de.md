@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.6
+
+- `documents.text` liefert als Text nur den Inhalt des Dokuments, ohne Kopf aus Name und Sprache und ohne den Hinweis, wo es weitergeht; die Sprache ist ein eigenes Feld (`data.language`, `null`, wenn Ablago keine kennt), wo es weitergeht, steht weiter in `data.next`. Ohne Inhalt (noch kein Text, `from` hinter dem Ende) ist der Text leer und der Grund steht in `data.note`.
+
 ## 0.2.5
 
 - Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte dem Eingabeschema unbekannte Schlüssel hinzugefügt.

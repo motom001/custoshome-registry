@@ -20,11 +20,16 @@ Each Docker host is a connection of its own (the package has several instances):
 | `docker.containers.inspect` | state, health, start, exit code, restarts of one container; no environment variables or labels               |
 | `docker.containers.logs`    | the last lines of a container's log (default 100, at most 500)                                               |
 | `docker.containers.stats`   | memory of all running containers; for one container also CPU, network traffic, processes                     |
-| `docker.projects.list`      | compose stacks with their services and which stack is not complete                                           |
+| `docker.projects.list`      | compose stacks with the path of their compose file, their containers and which stack is not complete         |
+| `docker.projects.compose`   | the compose file of one stack, rebuilt from its containers; names of environment variables only              |
 | `docker.volumes.list`       | volumes, their driver and the containers that use them                                                       |
 | `docker.networks.list`      | networks with driver, subnet and their running containers                                                    |
 | `docker.images.list`        | images with tag, size and date                                                                               |
 | `docker.system.info`        | Docker version, containers running/paused/stopped, images, CPUs, memory                                      |
 | `docker.discovery.findings` | running containers with image, ports, network addresses and domain-like names, for CustosHome's page "Found" |
+
+Every tool but `containers.logs` also answers as structured JSON (`data`, the MCP `structuredContent`): the same facts as the text, with sizes in bytes, for programs that work on with them.
+
+CustosHome reaches Docker only through its API, not the host's files, so `projects.compose` rebuilds the file from what Docker knows of each container; the original file stays on the host, and the answer names its path.
 
 Logs can contain whatever the containers write. Who may read them decides the rights matrix of CustosHome.

@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Ändert nichts.
-version: 0.5.1
+version: 0.6.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -101,10 +101,28 @@ code:
       title: List compose stacks
       de:
         title: Compose-Stacks auflisten
-        description: "Listet die Compose-Stacks mit ihren Diensten, wie viele ihrer Container laufen und welcher Stack nicht vollständig ist."
-      description: Lists the compose stacks with their services, how many of their containers run and which stack is not complete.
+        description: "Listet die Compose-Stacks mit dem Pfad ihrer Compose-Datei auf dem Docker-Host, ihren Containern (Dienst, Image, Zustand), wie viele davon laufen und welcher Stack nicht vollständig ist."
+      description: Lists the compose stacks with the path of their compose file on the Docker host, their containers (service, image, state), how many of them run and which stack is not complete.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
+    - name: projects.compose
+      title: Show the compose file of a stack
+      de:
+        title: Compose-Datei eines Stacks zeigen
+        description: "Baut die Compose-Datei eines Stacks aus seinen Containern nach – Image, Containername, Zustand, Neustart-Regel, depends_on, Netzwerke, Ports, Volumes und die Namen der Umgebungsvariablen – und nennt den Pfad der Originaldatei auf dem Docker-Host. Werte von Umgebungsvariablen, Labels und Befehle lässt es weg."
+      description: Rebuilds the compose file of a stack from its containers - image, container name, state, restart policy, depends_on, networks, ports, volumes and the names of environment variables - and names the path of the original file on the Docker host. Leaves out values of environment variables, labels and commands.
+      kind: read
+      input:
+        type: object
+        properties:
+          project:
+            {
+              type: string,
+              pattern: "^[a-z0-9][a-z0-9_-]{0,127}$",
+              description: "Name of the compose stack, as projects.list names it.",
+            }
+        required: [project]
+        additionalProperties: false
     - name: volumes.list
       title: List volumes
       de:

@@ -257,7 +257,7 @@ beforeAll(async () => {
         aufbewahrenBis: null,
       });
     if (p === `/api/v1/dokumente/${D_CONTRACT}/volltext`)
-      return json({ id: D_CONTRACT, name: "vertrag.pdf", sprache: null, text: CONTRACT_TEXT });
+      return json({ id: D_CONTRACT, name: "vertrag.pdf", sprache: "deu", text: CONTRACT_TEXT });
     if (p === `/api/v1/dokumente/${D_EMPTY}/volltext`)
       return json({ id: D_EMPTY, name: "scan.pdf", ocr: { stand: "wartet" }, text: null });
     res.writeHead(404).end('{"fehler":"Nicht gefunden"}');
@@ -419,18 +419,36 @@ describe("ablago package", () => {
 
   it("reads the text of a document in pieces", async () => {
     const first = await call("ablago.documents.text", { document: D_CONTRACT });
-    expect(first.text).toMatch(
-      /^vertrag\.pdf, characters 0 to 20000 of \d+:\n\nStromliefervertrag/u,
-    );
+    expect(first.text).toMatch(/^Stromliefervertrag/u);
     expect(first.text).toContain("drei Monate zum Monatsende");
-    expect(first.text).toContain("… continues: call documents.text again with from 20000.");
-    expect(first.data).toMatchObject({ id: D_CONTRACT, from: 0, next: 20000 });
-    const rest = await run("ablago.documents.text", { document: D_CONTRACT, from: 20000 });
-    expect(rest).toMatch(/Ende\.$/u);
-    expect(rest).not.toContain("continues");
-    expect(await run("ablago.documents.text", { document: D_EMPTY })).toBe(
-      "Ablago has no text of scan.pdf yet (text recognition: wartet).",
-    );
+    expect(first.text).not.toContain("vertrag.pdf");
+    expect(first.text).not.toContain("continues");
+    expect(Buffer.byteLength(first.text)).toBe(20000);
+    expect(first.data).toMatchObject({
+      id: D_CONTRACT,
+      name: "vertrag.pdf",
+      language: "deu",
+      length: Buffer.byteLength(CONTRACT_TEXT),
+      from: 0,
+      next: 20000,
+    });
+    const rest = await call("ablago.documents.text", { document: D_CONTRACT, from: 20000 });
+    expect(rest.text).toBe(Buffer.from(CONTRACT_TEXT).subarray(20000).toString());
+    expect(rest.data).toMatchObject({ from: 20000, next: null });
+    const empty = await call("ablago.documents.text", { document: D_EMPTY });
+    expect(empty.text).toBe("");
+    expect(empty.data).toMatchObject({
+      name: "scan.pdf",
+      language: null,
+      text: null,
+      note: "Ablago has no text of scan.pdf yet (text recognition: wartet).",
+    });
+    const past = await call("ablago.documents.text", { document: D_CONTRACT, from: 999999 });
+    expect(past.text).toBe("");
+    expect(past.data).toMatchObject({
+      next: null,
+      note: `The text of vertrag.pdf has only ${Buffer.byteLength(CONTRACT_TEXT)} characters.`,
+    });
     expect(
       await run("ablago.documents.text", { document: "../../ich/zaehler/xxxxxxxxxxxxxxxxxxx" }),
     ).toBe("That is not the id of a document. folders.get lists the documents of a folder.");

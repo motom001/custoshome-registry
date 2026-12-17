@@ -1,7 +1,10 @@
 # Changelog
 
-## 0.2.4
+## 0.3.0
 
+- Every tool answers with structured data beside its text (MCP `structuredContent`), taken field by field from the API of AdGuard Home: counts as numbers, times in ISO 8601, durations in milliseconds, each query with client, question, what happened (`action`), the deciding rules with their list, answer, upstream, cache and DNSSEC. A list that does not fit into one answer is cut by whole entries and says so with `truncated` and `total`; a refusal comes as `error` with `code`, `status` and `message`.
+- Clients set up by a subnet (such as `192.168.20.0/24`) get their name in the statistics too.
+- The overview counts only real own rules, without comments and empty lines.
 - `discovery.findings` says why it finds no MAC address: AdGuard Home knows them only from its own DHCP server and from clients set up with one; the router gives them for every device.
 
 ## 0.2.3

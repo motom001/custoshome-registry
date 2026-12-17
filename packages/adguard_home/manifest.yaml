@@ -6,7 +6,7 @@ description: Reads state, statistics, query log, filter lists, clients and DNS r
 de:
   name: AdGuard Home
   description: Liest Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients und DNS-Umschreibungen von AdGuard Home im Heimnetz über seine lokale API, nie über eine Cloud. Ändert nichts.
-version: 0.2.4
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
