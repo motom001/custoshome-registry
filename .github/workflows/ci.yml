@@ -4,13 +4,14 @@ name: CI
 # and runs the package tests against made-up services. The gate always reports.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled]
   push:
     branches: [main]
 
 permissions:
   contents: read
-  pull-requests: read
+  issues: read # the issue check reads the status of the linked issues
+  pull-requests: write # and puts a pull request back to draft when one is still in Draft
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -21,4 +22,5 @@ jobs:
     name: CI
     uses: motom001/basis-app/.github/workflows/node-ci.yml@main
     with:
+      checks-on-draft: false # heavy jobs wait for "Ready for review" (issue lifecycle)
       command: npm run check
