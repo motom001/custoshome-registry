@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- "Allowed ranges" shows under each entry what it covers: the host range from–to, the number of addresses and the normalized range, and says right away when an entry is public or wider than its private block. Needs a CustosHome with @basis-app/packages 0.12 (next image of 17 December 2026 or later).
+
 ## 0.2.0
 
 - A service behind a reverse proxy: `address` (in the input) or `name@address` (in the setting "Hosts") connects to the address and sends the name as SNI, so names that resolve to a public address can be checked from inside. Needs a CustosHome that knows `address`; an older one connects to the name as before.

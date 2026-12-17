@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.1
+
+- „Erlaubte Bereiche“ zeigt unter jedem Eintrag, was er abdeckt: den Hostbereich von–bis, die Zahl der Adressen und den normalisierten Bereich, und sagt gleich, wenn ein Eintrag öffentlich oder weiter als sein privater Block ist. Braucht ein CustosHome mit @basis-app/packages 0.12 (next-Image vom 17. Dezember 2026 oder später).
+
 ## 0.2.0
 
 - Ein Dienst hinter einem Reverse Proxy: `address` (in der Eingabe) oder `name@adresse` (in der Einstellung „Hosts“) verbindet zur Adresse und sendet den Namen als SNI; so lassen sich Namen, die auf eine öffentliche Adresse zeigen, von innen prüfen. Braucht ein CustosHome, das `address` kennt; ein älteres verbindet wie bisher zum Namen.

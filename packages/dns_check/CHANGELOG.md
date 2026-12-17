@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- "Allowed ranges" shows under each entry what it covers: the host range from–to, the number of addresses and the normalized range, and says right away when an entry is public or wider than its private block. Needs a CustosHome with @basis-app/packages 0.12 (next image of 17 December 2026 or later).
+
 ## 0.1.1
 
 - tls:// and tcp:// in front of a server choose DNS over TLS and TCP. The address of a web page (http://192.168.1.2:8085) is asked as its host on port 53, and the answer says so.

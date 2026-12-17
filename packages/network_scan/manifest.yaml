@@ -6,7 +6,7 @@ description: Shows which addresses of the home network answer, which ports of a 
 de:
   name: Netzwerk-Scan
   description: Zeigt, welche Adressen im Heimnetz antworten, welche Ports eines Hosts offen sind und wie seine Webseite sich nennt, immer innerhalb der Bereiche, die du erlaubst. Es klopft an und liest; es meldet sich nirgends an und ändert nichts.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001
@@ -21,7 +21,7 @@ code:
   settings:
     - key: ranges
       name: Allowed ranges
-      type: text
+      type: ranges
       maxLength: 500
       example: 192.168.1.0/24
       help: Private address ranges that may be scanned, separated by commas; also what hosts.ping knocks on when no targets are named. Empty means the ranges another network package of CustosHome names, else the networks CustosHome itself is in. Each range must lie in one private block (192.168.0.0/16, not 192.168.0.0/8). Public addresses are never allowed.
