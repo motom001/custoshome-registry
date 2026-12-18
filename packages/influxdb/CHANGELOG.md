@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Several connections: one installed package reaches several InfluxDB servers, each with its own name, address and sign-in, and the assistant tells them apart (`instances: many`, ADR 0004 of basis-app). The connection you have keeps its settings.
+
 ## 0.1.2
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

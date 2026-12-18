@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Several connections: one installed package reaches several netcup accounts, each with its own name, address and sign-in, and the assistant tells them apart (`instances: many`, ADR 0004 of basis-app). The connection you have keeps its settings.
+
 ## 0.2.4
 
 - Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.

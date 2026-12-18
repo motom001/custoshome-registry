@@ -6,7 +6,7 @@ description: Reads buckets and databases, measurements, fields, tags and time se
 de:
   name: InfluxDB
   description: Liest Buckets und Datenbanken, Measurements, Felder, Tags und Zeitreihen von InfluxDB 1, 2 oder 3 im Heimnetz, mit einem Nur-Lese-Token. Jede Abfrage hat einen Zeitbereich und eine Zeilengrenze. Ändert nichts.
-version: 0.1.2
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -17,6 +17,7 @@ icon: package
 dependencies: {}
 code:
   module: code/influxdb.wasm
+  instances: many
   addresses: [address]
   settings:
     - key: address

@@ -175,12 +175,13 @@ static JValue *call(const char *method, const char *path, const char *body) {
   return answer;
 }
 
-static const char TOKEN_KEY[] = "token";
+/* The kept token, one per connection of the package (several controllers, ADR 0004 of basis-app): "token", "token.<id>". */
+static char token_key[64] = "token";
 
 /* The access token: the kept one while it lasts, else a new one. */
 static int sign_in(int fresh) {
   if (!fresh) {
-    int32_t len = basis_store_read(TOKEN_KEY, sizeof TOKEN_KEY - 1);
+    int32_t len = basis_store_read(token_key, (int32_t)strlen(token_key));
     if (len > 0 && len < 1000) {
       char kept[1000];
       size_t got = (size_t)basis_answer_read(kept, len);
@@ -225,7 +226,7 @@ static int sign_in(int fresh) {
   add(&kept, ",\"until\":%.0f,\"client\":", (double)time(NULL) + lasts - 300);
   jstr(&kept, client_id);
   add(&kept, "}");
-  if (!kept.cut) basis_store_write(TOKEN_KEY, sizeof TOKEN_KEY - 1, kept.s, (int32_t)kept.len);
+  if (!kept.cut) basis_store_write(token_key, (int32_t)strlen(token_key), kept.s, (int32_t)kept.len);
   return 1;
 }
 
@@ -2124,6 +2125,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!request) return fail("The call is not JSON.");
   if (strcmp(json_str(request, "action", ""), "tool") != 0) return fail("Unknown action.");
   JValue *settings = json_get(request, "settings");
+  const char *instance = json_str(json_get(request, "instance"), "id", "default");
+  if (strcmp(instance, "default") && strlen(instance) < 40) snprintf(token_key, sizeof token_key, "token.%s", instance);
   address = json_str(settings, "address", NULL);
   client_id = json_str(settings, "client_id", "");
   client_secret = json_str(settings, "client_secret", "");

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.0
+
+- Mehrere Verbindungen: Ein installiertes Paket erreicht mehrere Omada-Controller, jede mit eigenem Namen, eigener Adresse und eigener Anmeldung, und der Assistent hält sie auseinander (`instances: many`, ADR 0004 von basis-app). Die Verbindung, die du hast, behält ihre Einstellungen. Jeder Controller behält sein eigenes Zugriffstoken.
+
 ## 0.3.4
 
 - Neues Lesewerkzeug `omada.discovery.findings`: MAC- und IP-Adresse jedes verbundenen Clients, damit die Seite „Gefunden“ von CustosHome am Hersteller der Netzwerkkarte erkennen kann, welches Paket zu einem Gerät passen könnte.
