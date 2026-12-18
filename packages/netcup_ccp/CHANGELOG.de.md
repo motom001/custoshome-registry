@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.0
+
+- Mehrere Verbindungen: Ein installiertes Paket erreicht mehrere netcup-Konten, jede mit eigenem Namen, eigener Adresse und eigener Anmeldung, und der Assistent hält sie auseinander (`instances: many`, ADR 0004 von basis-app). Die Verbindung, die du hast, behält ihre Einstellungen.
+
 ## 0.2.4
 
 - Beschreibungen von Werkzeug-Eingaben mit einem Komma werden dort nicht mehr abgeschnitten; der abgeschnittene Teil hatte dem Eingabeschema unbekannte Schlüssel hinzugefügt.

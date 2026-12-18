@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Several connections: one installed package reaches several Ablagos, each with its own name, address and sign-in, and the assistant tells them apart (`instances: many`, ADR 0004 of basis-app). The connection you have keeps its settings.
+
 ## 0.2.6
 
 - `documents.text` returns only the content of the document as text, without a header of name and language and without the hint where to go on; the language is a field of its own (`data.language`, `null` when Ablago knows none), where to go on stays in `data.next`. Without content (no text yet, `from` past the end) the text is empty and the reason is in `data.note`.

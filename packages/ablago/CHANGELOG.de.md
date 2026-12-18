@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.0
+
+- Mehrere Verbindungen: Ein installiertes Paket erreicht mehrere Ablagos, jede mit eigenem Namen, eigener Adresse und eigener Anmeldung, und der Assistent hält sie auseinander (`instances: many`, ADR 0004 von basis-app). Die Verbindung, die du hast, behält ihre Einstellungen.
+
 ## 0.2.6
 
 - `documents.text` liefert als Text nur den Inhalt des Dokuments, ohne Kopf aus Name und Sprache und ohne den Hinweis, wo es weitergeht; die Sprache ist ein eigenes Feld (`data.language`, `null`, wenn Ablago keine kennt), wo es weitergeht, steht weiter in `data.next`. Ohne Inhalt (noch kein Text, `from` hinter dem Ende) ist der Text leer und der Grund steht in `data.note`.

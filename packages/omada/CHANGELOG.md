@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Several connections: one installed package reaches several Omada controllers, each with its own name, address and sign-in, and the assistant tells them apart (`instances: many`, ADR 0004 of basis-app). The connection you have keeps its settings. Each controller keeps its own access token.
+
 ## 0.3.4
 
 - New read tool `omada.discovery.findings`: the MAC and IP address of every connected client, so that CustosHome's page "Found" can hint which package fits a device by the maker of its network card.

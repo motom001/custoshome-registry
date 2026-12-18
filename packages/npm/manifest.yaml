@@ -6,7 +6,7 @@ description: Reads proxy hosts, redirections, 404 hosts, streams, certificates a
 de:
   name: Nginx Proxy Manager
   description: Liest Proxy-Hosts, Weiterleitungen, 404-Hosts, Streams, Zertifikate und Zugriffslisten von Nginx Proxy Manager im Heimnetz über seine eigene API, nie über eine Cloud. Ändert nichts.
-version: 0.2.2
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -19,6 +19,7 @@ contents:
   discovery: contents/discovery.yaml
 code:
   module: code/npm.wasm
+  instances: many
   addresses: [address]
   settings:
     - key: address
