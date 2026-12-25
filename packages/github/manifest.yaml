@@ -27,10 +27,10 @@ code:
       type: secret
       required: true
       link: https://github.com/settings/personal-access-tokens/new
-      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Discussions: read and write. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
+      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Discussions and Repository security advisories: read and write. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
       de:
         name: Fein eingestellter Token
-        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Discussions: read and write. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
+        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Discussions und Repository security advisories: read and write. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
     - key: repos
       name: Allowed repositories
       type: multiline
