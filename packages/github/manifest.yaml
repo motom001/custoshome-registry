@@ -6,7 +6,7 @@ description: Reads code scanning alerts, Dependabot alerts and discussions of th
 de:
   name: GitHub
   description: Liest Code-Scanning-Warnungen, Dependabot-Warnungen und Diskussionen der GitHub-Repositorys, die du einträgst, mit einem fein eingestellten Token, und kommentiert in Diskussionen, wenn du den Text bestätigt hast. Liest nie Secret-Scanning-Warnungen, löscht nie.
-version: 0.1.0
+version: 0.1.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -36,11 +36,10 @@ code:
       type: multiline
       required: true
       maxLength: 6000
-      example: example-owner/example-app
-      help: One per line as owner/name, at most 50. The assistant reaches only these, whatever the token could reach. Everything else is refused.
+      help: "One per line, for example: example-owner/example-app. The address works too: https://github.com/example-owner/example-app. At most 50. The assistant reaches only these, whatever the token could reach."
       de:
         name: Erlaubte Repositorys
-        help: Eines je Zeile als Besitzer/Name, höchstens 50. Der Assistent erreicht nur diese, egal, was der Token könnte. Alles andere wird abgelehnt.
+        help: "Eines je Zeile, zum Beispiel: example-owner/example-app. Die Adresse geht auch: https://github.com/example-owner/example-app. Höchstens 50. Der Assistent erreicht nur diese, egal, was der Token könnte."
     - key: warn_days
       name: Warn before the token ends (days)
       type: number

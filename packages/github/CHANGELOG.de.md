@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.1.1
+
+- Am Feld „Erlaubte Repositorys“ steht ein ganzes Beispiel, und dass auch die Adresse eines Repositorys geht.
+- Die Anleitung sagt, wann „Verbindung testen“ erscheint: nach dem ersten Speichern.
+
 ## 0.1.0
 
 - Erste Version: liest Code-Scanning-Warnungen, Dependabot-Warnungen und Diskussionen der Repositorys aus den Einstellungen; kommentiert, antwortet und bearbeitet eigene Kommentare in Diskussionen nach Vorschau und Bestätigung; schließt und öffnet Code-Scanning-Warnungen, wenn es eingeschaltet ist. Mehrere Verbindungen, jede mit eigenem fein eingestellten Token und eigener Liste, und eine Warnung, bevor ein Token abläuft.
