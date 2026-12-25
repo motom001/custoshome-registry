@@ -1,26 +1,20 @@
 # Search for secrets (basis-app docs/guides/ci.md, "Secrets and personal data"): the family's rules, and what they
-# take for a key here although it is none. Each entry names one line of one file.
+# take for a key here although it is none. Each entry names the exact text; a path would hide the whole file.
 
 [extend]
 path = "node_modules/@basis-app/tooling/gitleaks.toml"
 
 [[allowlists]]
 description = "The name and the path of an area of the Omada API (rogue access points), no key."
-condition = "AND"
-paths = ['''^packages/omada/code/main\.c$''']
 regexTarget = "line"
 regexes = ['''"insight/rogueaps"''']
 
 [[allowlists]]
 description = "Made-up token of the made-up camera in the test."
-condition = "AND"
-paths = ['''^packages/reolink/tests/reolink\.test\.ts$''']
 regexTarget = "line"
 regexes = ['''const TOKEN = "a1b2c3d4e5f6";''']
 
 [[allowlists]]
 description = "Made-up API key of the made-up Jellyfin in the test."
-condition = "AND"
-paths = ['''^packages/jellyfin/tests/jellyfin\.test\.ts$''']
 regexTarget = "line"
 regexes = ['''const KEY = "0123456789abcdef0123456789abcdef";''']
