@@ -59,6 +59,15 @@ packages:
         compare: minor
         known: "1.15"
 
+  github:
+    docs: https://docs.github.com/en/rest/code-scanning/code-scanning
+    watch:
+      - name: REST API version
+        kind: file
+        url: https://raw.githubusercontent.com/github/docs/main/src/rest/lib/config.json
+        pattern: '"fpt": \[[^\]]*"(\d{4}-\d{2}-\d{2})"\s*\]'
+        known: "2026-03-10"
+
   google_cast:
     docs: https://developers.google.com/cast
     watch:

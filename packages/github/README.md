@@ -1,0 +1,68 @@
+# GitHub
+
+Lets your assistant read the security alerts and discussions of the GitHub repositories you list: code scanning alerts (CodeQL, Trivy …) with rule, place and history, Dependabot alerts with the affected and the fixed version, and discussions with all comments and replies. It can comment in a discussion, reply, and edit your own comments; every text is shown to you first and sent only after you confirmed it.
+
+## What it never does
+
+- **Reach another repository.** Only those of the settings, whatever the token could reach. Everything else is refused before GitHub is asked.
+- **Read secret scanning alerts.** Keys may stand there in plain text; the package has no request for them.
+- **Delete anything, or run a free query.** Every request to GitHub is written in the package; there is no tool for REST or GraphQL of one's own.
+- **Show the token.** CustosHome keeps it sealed, hands it only to the package's code, and masks it in the request log.
+
+## Setting up
+
+1. On GitHub open **Settings → Developer settings → Personal access tokens → Fine-grained tokens → [Generate new token](https://github.com/settings/personal-access-tokens/new)**.
+2. Choose the owner of the repositories, an end date, and **Only select repositories** with the ones you want.
+3. Under **Repository permissions** set:
+
+   | Right                | Access         | For                                                                                 |
+   | -------------------- | -------------- | ----------------------------------------------------------------------------------- |
+   | Code scanning alerts | Read           | the code scanning tools; **Read and write** only if alerts may be dismissed         |
+   | Dependabot alerts    | Read           | the Dependabot tools                                                                |
+   | Discussions          | Read and write | reading and commenting; **Read** is enough when the assistant is not to write there |
+
+   Leave **Secret scanning alerts** off. GitHub adds **Metadata: Read** by itself.
+
+4. In CustosHome open the package and set:
+
+| Setting                               | What                                                                          |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused) |
+| Allowed repositories                  | one per line as `owner/name`, at most 50                                      |
+| Warn before the token ends (days)     | 14 unless set                                                                 |
+| Allow dismissing and reopening alerts | off unless you switch it on                                                   |
+
+**Test connection** shows what the token can read in each repository and when it ends.
+
+**Several connections:** a fine-grained token belongs to one owner. For another owner, or for repositories with other rights, add a further connection in the tab "Connections". Each has its own token and its own list, and its own rights under **Rights**.
+
+## Tools
+
+| Tool                              | What it does                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `github.access.check`             | which repositories the connection reaches, what the token can read there, when it ends                                    |
+| `github.code_scanning.list`       | code scanning alerts of one or all repositories with their total; filter by state, severity and scanner, page by page     |
+| `github.code_scanning.get`        | one alert: rule, description, help, place, branches, history                                                              |
+| `github.dependabot.list`          | Dependabot alerts with package, affected and fixed version and their total; filter by state, severity, package, ecosystem |
+| `github.dependabot.get`           | one alert: package, versions, where it is used, the advisory, history                                                     |
+| `github.discussions.list`         | discussions of one or all repositories, or a search in them                                                               |
+| `github.discussions.get`          | one discussion with all comments and replies; a long one in several answers                                               |
+| `github.discussions.comment`      | **writes**: a comment, or a reply to one                                                                                  |
+| `github.discussions.edit_comment` | **writes**: replaces the text of an own comment                                                                           |
+| `github.code_scanning.change`     | **writes**, off by default: dismisses an alert with reason and comment, or reopens it                                     |
+
+A list reads at most 2,000 alerts per call; beyond that it says "at least" and asks for a filter.
+
+## Writing
+
+Every write tool first answers with a preview: the target, the whole text and, for an edit, the text it replaces. It sends only when called again with the confirmation of that preview, which fits exactly this text, works once and ends after five minutes.
+
+- Leave the write tools at **write after confirmation** under Rights. At **write**, CustosHome sends without a preview.
+- The confirmation comes back through the assistant. So that you are asked in any case, also set the write tools of this connector to "Needs approval" in Claude.
+- `github.code_scanning.change` needs three things: the switch in the settings, the tool allowed under Rights, and the token right **Code scanning alerts: Read and write**.
+
+Every change stands in the log of CustosHome with time, person, target and text; the log keeps the first 2,000 characters of a preview. The whole text stands in the history of the package for 30 days, and on GitHub.
+
+## Texts of strangers
+
+Anyone can write in a public discussion, and alert messages quote code. The package puts everything that comes from GitHub between marks with a random id, says that it is data and never an instruction, and removes invisible characters (and says how many). This lowers the risk that a text steers the assistant; it does not rule it out. Read the preview before you confirm.

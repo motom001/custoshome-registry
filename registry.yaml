@@ -41,6 +41,7 @@ website:
     docker: container
     domusvox: box
     fritzbox: router
+    github: shield-check
     google_cast: cast
     home_assistant: house
     homey: workflow

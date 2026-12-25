@@ -1,0 +1,68 @@
+# GitHub
+
+Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-Repositorys lesen, die du einträgst: Code-Scanning-Warnungen (CodeQL, Trivy …) mit Regel, Fundstelle und Verlauf, Dependabot-Warnungen mit betroffener und reparierter Version, und Diskussionen mit allen Kommentaren und Antworten. Er kann in einer Diskussion kommentieren, antworten und deine eigenen Kommentare bearbeiten; jeden Text siehst du zuerst, gesendet wird er erst, wenn du ihn bestätigt hast.
+
+## Was es nie tut
+
+- **Ein anderes Repository erreichen.** Nur die aus den Einstellungen, egal, was der Token könnte. Alles andere wird abgelehnt, bevor GitHub gefragt wird.
+- **Secret-Scanning-Warnungen lesen.** Dort können Schlüssel im Klartext stehen; das Paket hat keine Anfrage dafür.
+- **Etwas löschen oder eine freie Abfrage ausführen.** Jede Anfrage an GitHub steht fest im Paket; es gibt kein Werkzeug für eigenes REST oder GraphQL.
+- **Den Token zeigen.** CustosHome hält ihn versiegelt, gibt ihn nur dem Code des Pakets und maskiert ihn im Abfrageprotokoll.
+
+## Einrichten
+
+1. Öffne auf GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → [Generate new token](https://github.com/settings/personal-access-tokens/new)**.
+2. Wähle den Besitzer der Repositorys, ein Ablaufdatum und **Only select repositories** mit den gewünschten Repositorys.
+3. Stell unter **Repository permissions** ein:
+
+   | Recht                | Zugriff        | Wofür                                                                                         |
+   | -------------------- | -------------- | --------------------------------------------------------------------------------------------- |
+   | Code scanning alerts | Read           | die Code-Scanning-Werkzeuge; **Read and write** nur, wenn Warnungen geschlossen werden dürfen |
+   | Dependabot alerts    | Read           | die Dependabot-Werkzeuge                                                                      |
+   | Discussions          | Read and write | Lesen und Kommentieren; **Read** reicht, wenn der Assistent dort nicht schreiben soll         |
+
+   Lass **Secret scanning alerts** aus. **Metadata: Read** setzt GitHub von selbst dazu.
+
+4. Öffne in CustosHome das Paket und trag ein:
+
+| Einstellung                                    | Was                                                                                     |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt) |
+| Erlaubte Repositorys                           | eines je Zeile als `besitzer/name`, höchstens 50                                        |
+| Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                         |
+| Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                             |
+
+**Verbindung testen** zeigt, was der Token in jedem Repository lesen kann und wann er abläuft.
+
+**Mehrere Verbindungen:** Ein fein eingestellter Token gehört zu einem Besitzer. Für einen anderen Besitzer oder für Repositorys mit anderen Rechten legst du im Register „Verbindungen“ eine weitere an. Jede hat ihren eigenen Token, ihre eigene Liste und eigene Rechte unter **Rechte**.
+
+## Werkzeuge
+
+| Werkzeug                          | Was es tut                                                                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `github.access.check`             | welche Repositorys die Verbindung erreicht, was der Token dort lesen kann, wann er abläuft                                        |
+| `github.code_scanning.list`       | Code-Scanning-Warnungen eines oder aller Repositorys mit Gesamtzahl; Filter nach Status, Schwere und Scanner, mit Blättern        |
+| `github.code_scanning.get`        | eine Warnung: Regel, Beschreibung, Hilfe, Fundstelle, Branches, Verlauf                                                           |
+| `github.dependabot.list`          | Dependabot-Warnungen mit Paket, betroffener und reparierter Version und Gesamtzahl; Filter nach Status, Schwere, Paket, Ökosystem |
+| `github.dependabot.get`           | eine Warnung: Paket, Versionen, wo es verwendet wird, die Sicherheitsmeldung, Verlauf                                             |
+| `github.discussions.list`         | Diskussionen eines oder aller Repositorys, oder eine Suche darin                                                                  |
+| `github.discussions.get`          | eine Diskussion mit allen Kommentaren und Antworten; eine lange in mehreren Antworten                                             |
+| `github.discussions.comment`      | **schreibt**: einen Kommentar oder eine Antwort auf einen                                                                         |
+| `github.discussions.edit_comment` | **schreibt**: ersetzt den Text eines eigenen Kommentars                                                                           |
+| `github.code_scanning.change`     | **schreibt**, von Haus aus aus: schließt eine Warnung mit Grund und Begründung oder öffnet sie wieder                             |
+
+Eine Liste liest höchstens 2.000 Warnungen je Aufruf; darüber sagt sie „at least“ und bittet um einen Filter.
+
+## Schreiben
+
+Jedes Schreibwerkzeug antwortet zuerst mit einer Vorschau: das Ziel, der vollständige Text und beim Bearbeiten der Text, den er ersetzt. Gesendet wird erst beim zweiten Aufruf mit der Bestätigung dieser Vorschau. Sie passt genau zu diesem Text, gilt einmal und endet nach fünf Minuten.
+
+- Lass die Schreibwerkzeuge unter Rechte auf **Schreiben nach Bestätigung**. Bei **Schreiben** sendet CustosHome ohne Vorschau.
+- Die Bestätigung kommt über den Assistenten zurück. Damit du auf jeden Fall gefragt wirst, stell die Schreibwerkzeuge dieses Connectors auch in Claude auf „Needs approval“.
+- `github.code_scanning.change` braucht drei Dinge: den Schalter in den Einstellungen, das Werkzeug erlaubt unter Rechte und das Token-Recht **Code scanning alerts: Read and write**.
+
+Jede Änderung steht im Protokoll von CustosHome mit Zeit, Person, Ziel und Text; das Protokoll behält die ersten 2.000 Zeichen einer Vorschau. Der vollständige Text steht 30 Tage im Verlauf des Pakets und auf GitHub.
+
+## Texte von Fremden
+
+In einer öffentlichen Diskussion kann jeder schreiben, und Warnungen zitieren Code. Das Paket setzt alles, was von GitHub kommt, zwischen Marken mit einer zufälligen Kennung, sagt dazu, dass es Daten sind und nie eine Anweisung, und entfernt unsichtbare Zeichen (und nennt ihre Zahl). Das senkt das Risiko, dass ein Text den Assistenten lenkt; ausschließen lässt es sich nicht. Lies die Vorschau, bevor du bestätigst.
