@@ -1,6 +1,6 @@
 # GitHub
 
-Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-Repositorys lesen, die du einträgst: Code-Scanning-Warnungen (CodeQL, Trivy …) mit Regel, Fundstelle und Verlauf, Dependabot-Warnungen mit betroffener und reparierter Version, und Diskussionen mit allen Kommentaren und Antworten. Er kann in einer Diskussion kommentieren, antworten und deine eigenen Kommentare bearbeiten; jeden Text siehst du zuerst, gesendet wird er erst, wenn du ihn bestätigt hast.
+Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-Repositorys lesen, die du einträgst: Code-Scanning-Warnungen (CodeQL, Trivy …) mit Regel, Fundstelle und Verlauf, Dependabot-Warnungen mit betroffener und reparierter Version, Diskussionen mit allen Kommentaren und Antworten, und Repository Security Advisories. Er kann in einer Diskussion kommentieren, antworten, deine eigenen Kommentare und Security Advisories bearbeiten; jeden Text siehst du zuerst, gesendet wird er erst, wenn du ihn bestätigt hast.
 
 ## Was es nie tut
 
@@ -15,11 +15,12 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 2. Wähle den Besitzer der Repositorys, ein Ablaufdatum und **Only select repositories** mit den gewünschten Repositorys.
 3. Stell unter **Repository permissions** ein:
 
-   | Recht                | Zugriff        | Wofür                                                                                         |
-   | -------------------- | -------------- | --------------------------------------------------------------------------------------------- |
-   | Code scanning alerts | Read           | die Code-Scanning-Werkzeuge; **Read and write** nur, wenn Warnungen geschlossen werden dürfen |
-   | Dependabot alerts    | Read           | die Dependabot-Werkzeuge                                                                      |
-   | Discussions          | Read and write | Lesen und Kommentieren; **Read** reicht, wenn der Assistent dort nicht schreiben soll         |
+   | Recht                          | Zugriff        | Wofür                                                                                                                                                            |
+   | ------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Code scanning alerts           | Read           | die Code-Scanning-Werkzeuge; **Read and write** nur, wenn Warnungen geschlossen werden dürfen                                                                    |
+   | Dependabot alerts              | Read           | die Dependabot-Werkzeuge                                                                                                                                         |
+   | Discussions                    | Read and write | Lesen und Kommentieren; **Read** reicht, wenn der Assistent dort nicht schreiben soll                                                                            |
+   | Repository security advisories | Read and write | die Werkzeuge für Security Advisories, auch für Entwürfe; **Read** reicht, wenn der Assistent sie nicht bearbeiten soll, lass es weg, wenn du sie nicht brauchst |
 
    Lass **Secret scanning alerts** aus. **Metadata: Read** setzt GitHub von selbst dazu.
 
@@ -50,6 +51,9 @@ Speichere und klick dann unter den Einstellungen auf **Verbindung testen** (der 
 | `github.discussions.comment`      | **schreibt**: einen Kommentar oder eine Antwort auf einen                                                                         |
 | `github.discussions.edit_comment` | **schreibt**: ersetzt den Text eines eigenen Kommentars                                                                           |
 | `github.code_scanning.change`     | **schreibt**, von Haus aus aus: schließt eine Warnung mit Grund und Begründung oder öffnet sie wieder                             |
+| `github.advisories.list`          | Security Advisories eines oder aller Repositorys mit Status, Schwere und Titel; Filter nach Status                                |
+| `github.advisories.get`           | ein Security Advisory: Beschreibung, betroffene Pakete und Versionen, Schwere, CVSS, CWE, CVE, Mitwirkende, Verlauf               |
+| `github.advisories.edit`          | **schreibt**: Titel, Beschreibung, Schwere oder CVSS-Vektor, CWE und betroffene Pakete eines Security Advisorys                   |
 
 Eine Liste liest höchstens 2.000 Warnungen je Aufruf; darüber sagt sie „at least“ und bittet um einen Filter.
 
@@ -61,6 +65,7 @@ Jedes Schreibwerkzeug antwortet zuerst mit einer Vorschau: das Ziel, der vollst�
 - Lass die Schreibwerkzeuge auf **Schreiben nach Bestätigung**. Bei **Schreiben** sendet CustosHome ohne Vorschau.
 - Die Bestätigung kommt über den Assistenten zurück. Damit du auf jeden Fall gefragt wirst, stell die Schreibwerkzeuge dieses Connectors auch in Claude auf „Needs approval“.
 - `github.code_scanning.change` braucht drei Dinge: den Schalter **Warnungen schließen und wieder öffnen erlauben** in den Einstellungen der Verbindung, **Schreiben nach Bestätigung** in der Zeile „Code-Scanning-Warnung schließen oder wieder öffnen“ unter **Berechtigungen** (die Zeile „GitHub“ reicht nicht) und das Token-Recht **Code scanning alerts: Read and write**.
+- Security Advisories: Eine Änderung an einem veröffentlichten sieht jeder sofort, und die Vorschau sagt das. Entwürfe und Meldungen sind vertraulich; der Assistent wird angewiesen, sie nirgends sonst zu wiederholen. Die geänderten Texte stehen im Protokoll des Pakets, das nur Admins von CustosHome sehen. Veröffentlichen, Schließen, Anlegen und eine CVE anfordern bleiben auf GitHub.
 
 Jede Änderung steht im Protokoll von CustosHome mit Zeit, Person, Ziel und Text; das Protokoll behält die ersten 2.000 Zeichen einer Vorschau. Der vollständige Text steht 30 Tage im Verlauf des Pakets und auf GitHub.
 

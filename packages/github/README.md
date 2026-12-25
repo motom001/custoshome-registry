@@ -1,6 +1,6 @@
 # GitHub
 
-Lets your assistant read the security alerts and discussions of the GitHub repositories you list: code scanning alerts (CodeQL, Trivy …) with rule, place and history, Dependabot alerts with the affected and the fixed version, and discussions with all comments and replies. It can comment in a discussion, reply, and edit your own comments; every text is shown to you first and sent only after you confirmed it.
+Lets your assistant read the security alerts and discussions of the GitHub repositories you list: code scanning alerts (CodeQL, Trivy …) with rule, place and history, Dependabot alerts with the affected and the fixed version, discussions with all comments and replies, and repository security advisories. It can comment in a discussion, reply, edit your own comments, and edit security advisories; every text is shown to you first and sent only after you confirmed it.
 
 ## What it never does
 
@@ -15,11 +15,12 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
 2. Choose the owner of the repositories, an end date, and **Only select repositories** with the ones you want.
 3. Under **Repository permissions** set:
 
-   | Right                | Access         | For                                                                                 |
-   | -------------------- | -------------- | ----------------------------------------------------------------------------------- |
-   | Code scanning alerts | Read           | the code scanning tools; **Read and write** only if alerts may be dismissed         |
-   | Dependabot alerts    | Read           | the Dependabot tools                                                                |
-   | Discussions          | Read and write | reading and commenting; **Read** is enough when the assistant is not to write there |
+   | Right                          | Access         | For                                                                                                                                                   |
+   | ------------------------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Code scanning alerts           | Read           | the code scanning tools; **Read and write** only if alerts may be dismissed                                                                           |
+   | Dependabot alerts              | Read           | the Dependabot tools                                                                                                                                  |
+   | Discussions                    | Read and write | reading and commenting; **Read** is enough when the assistant is not to write there                                                                   |
+   | Repository security advisories | Read and write | the tools for security advisories, also for drafts; **Read** is enough when the assistant is not to edit them, leave it off when you do not need them |
 
    Leave **Secret scanning alerts** off. GitHub adds **Metadata: Read** by itself.
 
@@ -50,6 +51,9 @@ Save, then press **Test connection** below the settings (the button appears afte
 | `github.discussions.comment`      | **writes**: a comment, or a reply to one                                                                                  |
 | `github.discussions.edit_comment` | **writes**: replaces the text of an own comment                                                                           |
 | `github.code_scanning.change`     | **writes**, off by default: dismisses an alert with reason and comment, or reopens it                                     |
+| `github.advisories.list`          | security advisories of one or all repositories with state, severity and title; filter by state                            |
+| `github.advisories.get`           | one security advisory: description, affected packages and versions, severity, CVSS, CWE, CVE, credits, history            |
+| `github.advisories.edit`          | **writes**: title, description, severity or CVSS vector, CWE and affected packages of a security advisory                 |
 
 A list reads at most 2,000 alerts per call; beyond that it says "at least" and asks for a filter.
 
@@ -61,6 +65,7 @@ Every write tool first answers with a preview: the target, the whole text and, f
 - Leave the write tools at **Write after confirmation**. At **write**, CustosHome sends without a preview.
 - The confirmation comes back through the assistant. So that you are asked in any case, also set the write tools of this connector to "Needs approval" in Claude.
 - `github.code_scanning.change` needs three things: the switch **Allow dismissing and reopening alerts** in the settings of the connection, **Write after confirmation** in the row "Dismiss or reopen a code scanning alert" under **Rights** (the row "GitHub" is not enough), and the token right **Code scanning alerts: Read and write**.
+- Security advisories: a change to a published one is visible to everyone at once, and the preview says so. Drafts and reports are confidential; the assistant is told not to repeat them elsewhere. The texts you change stand in the log of the package, which only admins of CustosHome see. Publishing, closing, creating and requesting a CVE stay on GitHub.
 
 Every change stands in the log of CustosHome with time, person, target and text; the log keeps the first 2,000 characters of a preview. The whole text stands in the history of the package for 30 days, and on GitHub.
 

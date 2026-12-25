@@ -1,6 +1,6 @@
 /*
- * The github package of CustosHome: code scanning alerts, Dependabot alerts and discussions of the GitHub
- * repositories listed in the settings of a connection, with a fine-grained token.
+ * The github package of CustosHome: code scanning alerts, Dependabot alerts, discussions and security
+ * advisories of the GitHub repositories listed in the settings of a connection, with a fine-grained token.
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
  *   {"action":"tool","tool":"discussions.get","input":{...},"preview":false,
@@ -47,6 +47,8 @@ IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 #define BLOCK_MAX 52000
 /* One body (a discussion, a comment) is shown up to here, so that one long text does not hide all others. */
 #define BODY_MAX 20000
+/* The description of an advisory shown at once; the edit tool takes 30,000 characters. */
+#define ADVISORY_TEXT_MAX 40000
 #define REPOS_MAX 50
 /* Alert pages of 100 read per call, over all repositories. */
 #define ALERT_PAGES_MAX 20
@@ -353,6 +355,11 @@ static Answer http(const char *method, const char *path, const char *body) {
   return a;
 }
 
+static JValue *items_of(const JValue *v, const char *key) {
+  const JValue *list = json_get(v, key);
+  return list && list->type == J_ARRAY ? list->child : NULL;
+}
+
 /* What went wrong, in one sentence. `right` names the token right the request needs. */
 static void problem(Text *t, const Answer *a, const char *right) {
   const char *message = json_str(a->json, "message", NULL);
@@ -374,6 +381,11 @@ static void problem(Text *t, const Answer *a, const char *right) {
   if (message && a->status != 401 && !a->limited) {
     puts_(t, ". GitHub says: ");
     TITLE(t, message);
+    /* 422 names what it does not like in "errors": texts, or objects with a message or a field. */
+    for (JValue *e = a->status == 422 ? items_of(a->json, "errors") : NULL; e; e = e->next) {
+      puts_(t, "; ");
+      TITLE(t, e->type == J_STRING ? e->string : json_str(e, "message", json_str(e, "field", "?")));
+    }
   }
 }
 
@@ -399,6 +411,8 @@ static void after_refusal(const Answer *a, const char *repo) {
 #define DEPENDABOT_READ "Dependabot alerts: read"
 #define DISCUSSIONS_READ "Discussions: read"
 #define DISCUSSIONS_WRITE "Discussions: write"
+#define ADVISORIES_READ "Repository security advisories: read"
+#define ADVISORIES_WRITE "Repository security advisories: write"
 
 /* ---- GraphQL: fixed documents, input only as variables ---- */
 
@@ -1399,6 +1413,301 @@ static int32_t code_change(const JValue *in) {
   return finish(&t);
 }
 
+/* ---- Repository security advisories ---- */
+
+/* The parts of an advisory the edit tool can change; the others (state, CVE, credits, collaborators) it never sends. */
+static const char *const ADVISORY_PARTS[] = {"summary",  "description", "severity", "cvss_vector_string",
+                                             "cwe_ids", "vulnerabilities"};
+static const char *const ADVISORY_LABELS[] = {"Title",      "Description",       "Severity", "CVSS vector",
+                                              "Weaknesses", "Affected packages"};
+#define ADVISORY_PART_COUNT 6
+
+/* GHSA- and three groups of four letters or digits. */
+static int valid_ghsa(const char *s) {
+  if (strlen(s) != 19 || strncasecmp(s, "GHSA", 4)) return 0;
+  for (int i = 4; i < 19; i++) {
+    if (i % 5 == 4) {
+      if (s[i] != '-') return 0;
+    } else if (!((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= '0' && s[i] <= '9')))
+      return 0;
+  }
+  return 1;
+}
+
+static Answer advisory(const char *repo, const char *id, const char *method, const char *body) {
+  Text path = {0};
+  add(&path, "/repos/%s/security-advisories/%s", repo, id);
+  Answer a = http(method, path.s, body);
+  after_refusal(&a, repo);
+  return a;
+}
+
+static int is_public(const JValue *a) { return !strcmp(json_str(a, "state", ""), "published"); }
+
+static void advisory_row(Text *t, const char *repo, const JValue *a) {
+  add(t, "- %s %s, %s%s, %s: ", repo, json_str(a, "ghsa_id", "?"), json_str(a, "state", "?"),
+      is_public(a) ? "" : " (confidential)", json_str(a, "severity", "no severity"));
+  TITLE(t, json_str(a, "summary", "no title"));
+  puts_(t, ", changed ");
+  when(t, json_str(a, "updated_at", NULL));
+  puts_(t, "\n");
+}
+
+static int32_t advisories_list(const JValue *in) {
+  Text why = {0}, block = {0}, notes = {0}, t = {0};
+  const char *only = NULL, *state = json_str(in, "state", "all");
+  if (*json_str(in, "repo", "") && !(only = repo_of(in, &why))) return failed(&why);
+  int read = 0, total = 0, shown = 0, more = 0;
+  for (int i = 0; i < repo_count; i++) {
+    const char *repo = repos[i];
+    if (only && repo != only) continue;
+    Text path = {0};
+    add(&path, "/repos/%s/security-advisories?per_page=100&sort=updated", repo);
+    if (strcmp(state, "all")) {
+      puts_(&path, "&state=");
+      query_part(&path, state);
+    }
+    Answer a = http("GET", path.s, NULL);
+    if (a.status != 200 || !a.json || a.json->type != J_ARRAY) {
+      after_refusal(&a, repo);
+      add(&notes, "\nNot read: %s, ", repo);
+      problem(&notes, &a, ADVISORIES_READ);
+      puts_(&notes, ".");
+      if (a.status < 0 || a.status == 401 || a.limited) break; /* the others would fail alike */
+      continue;
+    }
+    read++;
+    for (JValue *x = items(a.json); x; x = x->next, total++) {
+      Text line = {0};
+      advisory_row(&line, repo, x);
+      if (block.len + line.len > BLOCK_MAX) continue;
+      put(&block, line.s, line.len);
+      shown++;
+    }
+    if (*a.next) {
+      more = 1;
+      add(&notes, "\n%s has more; only the 100 changed last were read.", repo);
+    }
+  }
+  if (!read) {
+    add(&t, "The security advisories could not be read.%s", str(&notes));
+    return failed(&t);
+  }
+  add(&t, "%s%d security advisories (state %s) in %d %s", more ? "At least " : "", total, state, read,
+      read == 1 ? "repository" : "repositories");
+  if (shown < total) add(&t, "; shown: %d, ask for one repository or state to see the others", shown);
+  puts_(&t, ".\n");
+  if (shown) frame(&t, &block);
+  puts_(&t, "\nWhat is not published shows only with the token right \"" ADVISORIES_READ "\".");
+  puts_(&t, str(&notes));
+  return finish(&t);
+}
+
+static void affected(Text *t, const JValue *list) {
+  if (!items(list)) puts_(t, "none\n");
+  else puts_(t, "\n");
+  for (JValue *v = items(list); v; v = v->next) {
+    const char *functions = "";
+    puts_(t, "- ");
+    /* The input of the edit tool names ecosystem and name beside the versions, GitHub inside "package". */
+    const JValue *p = json_get(v, "package") ? json_get(v, "package") : v;
+    TITLE(t, json_str(p, "name", "no name"));
+    puts_(t, " (");
+    TITLE(t, json_str(p, "ecosystem", "?"));
+    puts_(t, "), affected ");
+    TITLE(t, json_str(v, "vulnerable_version_range", "not given"));
+    puts_(t, ", fixed in ");
+    TITLE(t, json_str(v, "patched_versions", "not given"));
+    for (JValue *f = items(json_get(v, "vulnerable_functions")); f; f = f->next) {
+      puts_(t, *functions ? functions : ", functions ");
+      TITLE(t, f->type == J_STRING ? f->string : "?");
+      functions = ", ";
+    }
+    puts_(t, "\n");
+  }
+}
+
+/* One part of an advisory, as GitHub or as the input of the edit tool has it. */
+static void advisory_part(Text *t, const JValue *a, int part, size_t max) {
+  const char *key = ADVISORY_PARTS[part];
+  const JValue *v = json_get(a, key);
+  if (!strcmp(key, "vulnerabilities")) {
+    affected(t, v);
+    return;
+  }
+  if (!strcmp(key, "cwe_ids")) {
+    if (!items(v)) puts_(t, "none");
+    for (JValue *x = items(v); x; x = x->next) {
+      TITLE(t, x->type == J_STRING ? x->string : "?");
+      if (x->next) puts_(t, ", ");
+    }
+  } else if (!strcmp(key, "cvss_vector_string") && !v) {
+    TITLE(t, path_str(a, "cvss", "vector_string", "none"));
+  } else if (!strcmp(key, "description")) {
+    const char *text = json_str(a, key, "");
+    add(t, "(%zu characters)\n", characters(text));
+    foreign(t, text, max, 0);
+  } else {
+    foreign(t, json_str(a, key, "none"), 1100, 1);
+  }
+  puts_(t, "\n");
+}
+
+static void advisory_head(Text *t, const char *repo, const char *id, const JValue *a) {
+  add(t, "https://github.com/%s/security/advisories/%s\n", repo, id);
+  if (is_public(a)) puts_(t, "It is published: everyone can read it.\n");
+  else
+    puts_(t, "It is not published and confidential: do not repeat its content where others read it, such as "
+             "discussions, issues or commits.\n");
+}
+
+static int32_t advisories_get(const JValue *in) {
+  Text why = {0}, b = {0}, t = {0};
+  const char *repo = repo_of(in, &why), *id = json_str(in, "ghsa_id", "");
+  if (!repo) return failed(&why);
+  if (!valid_ghsa(id)) return refuse("ghsa_id must look like GHSA-xxxx-xxxx-xxxx, from github.advisories.list.");
+  Answer r = advisory(repo, id, "GET", NULL);
+  if (r.status != 200 || !r.json) return fail_with("The security advisory could not be read", &r, ADVISORIES_READ);
+  const JValue *a = r.json;
+  for (int i = 0; i < ADVISORY_PART_COUNT; i++) {
+    if (i == 1) continue; /* the description comes last, it is long */
+    add(&b, "%s: ", ADVISORY_LABELS[i]);
+    advisory_part(&b, a, i, 0);
+  }
+  puts_(&b, "CVE: ");
+  TITLE(&b, json_str(a, "cve_id", "none"));
+  puts_(&b, "\nCredits: ");
+  JValue *credits = items(json_get(a, "credits"));
+  if (!credits) puts_(&b, "none");
+  for (JValue *c = credits; c; c = c->next) {
+    puts_(&b, "@");
+    TITLE(&b, json_str(c, "login", "?"));
+    puts_(&b, " (");
+    TITLE(&b, json_str(c, "type", "?"));
+    puts_(&b, c->next ? "), " : ")");
+  }
+  puts_(&b, "\nHistory:\n");
+  history_line(&b, json_str(a, "created_at", NULL), "created", json_get(a, "author") ? login(a, "author") : NULL);
+  if (json_str(a, "created_at", NULL)) puts_(&b, "\n");
+  history_line(&b, json_str(a, "published_at", NULL), "published\n", NULL);
+  history_line(&b, json_str(a, "closed_at", NULL), "closed\n", NULL);
+  history_line(&b, json_str(a, "withdrawn_at", NULL), "withdrawn\n", NULL);
+  history_line(&b, json_str(a, "updated_at", NULL), "last changed\n", NULL);
+  puts_(&b, "Description: ");
+  advisory_part(&b, a, 1, ADVISORY_TEXT_MAX);
+  add(&t, "Security advisory %s %s: %s, severity %s\n", repo, id, json_str(a, "state", "?"),
+      json_str(a, "severity", "none"));
+  advisory_head(&t, repo, id, a);
+  frame(&t, &b);
+  return finish(&t);
+}
+
+static void json_strings(Text *t, const JValue *list) {
+  puts_(t, "[");
+  for (JValue *x = items(list); x; x = x->next) {
+    jstr(t, x->type == J_STRING ? x->string : "");
+    if (x->next) puts_(t, ",");
+  }
+  puts_(t, "]");
+}
+
+/* {"summary":…}: only the parts the input names. */
+static void advisory_body(Text *t, const JValue *in) {
+  puts_(t, "{");
+  for (int i = 0; i < ADVISORY_PART_COUNT; i++) {
+    const char *key = ADVISORY_PARTS[i];
+    const JValue *v = json_get(in, key);
+    if (!v) continue;
+    if (t->len > 1) puts_(t, ",");
+    jstr(t, key);
+    puts_(t, ":");
+    if (!strcmp(key, "cwe_ids")) json_strings(t, v);
+    else if (strcmp(key, "vulnerabilities")) jstr(t, json_str(in, key, ""));
+    else {
+      puts_(t, "[");
+      for (JValue *x = items(v); x; x = x->next) {
+        puts_(t, "{\"package\":{\"ecosystem\":");
+        jstr(t, json_str(x, "ecosystem", ""));
+        puts_(t, ",\"name\":");
+        jstr(t, json_str(x, "name", ""));
+        puts_(t, "}");
+        const char *const versions[] = {"vulnerable_version_range", "patched_versions"};
+        for (int k = 0; k < 2; k++) {
+          const char *s = json_str(x, versions[k], "");
+          if (!*s) continue;
+          add(t, ",\"%s\":", versions[k]);
+          jstr(t, s);
+        }
+        if (json_get(x, "vulnerable_functions")) {
+          puts_(t, ",\"vulnerable_functions\":");
+          json_strings(t, json_get(x, "vulnerable_functions"));
+        }
+        puts_(t, x->next ? "}," : "}");
+      }
+      puts_(t, "]");
+    }
+  }
+  puts_(t, "}");
+}
+
+static int32_t advisories_edit(const JValue *in) {
+  Text why = {0};
+  const char *repo = repo_of(in, &why), *id = json_str(in, "ghsa_id", "");
+  if (!repo) return failed(&why);
+  if (!valid_ghsa(id)) return refuse("ghsa_id must look like GHSA-xxxx-xxxx-xxxx, from github.advisories.list.");
+  int parts = 0;
+  for (int i = 0; i < ADVISORY_PART_COUNT; i++) {
+    const JValue *v = json_get(in, ADVISORY_PARTS[i]);
+    if (!v) continue;
+    parts++;
+    const char *s = v->type == J_STRING ? v->string : NULL;
+    if (v->type != J_ARRAY && (!s || !s[strspn(s, " \t\r\n")])) {
+      add(&why, "%s is empty.", ADVISORY_PARTS[i]);
+      return failed(&why);
+    }
+  }
+  if (!parts) return refuse("Name at least one part to change.");
+  if (json_get(in, "severity") && json_get(in, "cvss_vector_string"))
+    return refuse("Give severity or cvss_vector_string, not both: GitHub works the severity out from the vector.");
+  Answer a = advisory(repo, id, "GET", NULL);
+  if (a.status != 200 || !a.json) return fail_with("The security advisory could not be read", &a, ADVISORIES_READ);
+  Text target = {0}, body = {0};
+  add(&target, "Edit of security advisory %s in %s", id, repo);
+  if (preview_mode) {
+    Text t = {0}, old = {0};
+    add(&t, "%s (%s)\n", target.s, json_str(a.json, "state", "?"));
+    advisory_head(&t, repo, id, a.json);
+    if (is_public(a.json)) puts_(&t, "The change is visible to everyone at once.\n");
+    for (int i = 0; i < ADVISORY_PART_COUNT; i++) {
+      const JValue *v = json_get(in, ADVISORY_PARTS[i]);
+      if (!v) continue;
+      Text label = {0};
+      add(&label, "New %s", ADVISORY_LABELS[i]);
+      if (v->type == J_STRING) show_body(&t, label.s, v->string);
+      else {
+        add(&t, "%s (replaces the whole list): ", label.s);
+        advisory_part(&t, in, i, 0);
+      }
+      add(&old, "%s: ", ADVISORY_LABELS[i]);
+      advisory_part(&old, a.json, i, ADVISORY_TEXT_MAX);
+    }
+    puts_(&t, "It replaces what stands there now:\n");
+    frame(&t, &old);
+    return finish(&t);
+  }
+  advisory_body(&body, in);
+  log_text(target.s, body.s);
+  a = advisory(repo, id, "PATCH", body.s);
+  if (a.status != 200) {
+    problem(&why, &a, ADVISORIES_WRITE);
+    return write_failed(target.s, "The security advisory was not changed", &why, a.status);
+  }
+  Text t = {0};
+  add(&t, "Done: %s.\nhttps://github.com/%s/security/advisories/%s", target.s, repo, id);
+  basis_log(1, t.s, (int32_t)t.len);
+  return finish(&t);
+}
+
 /* ---- Access: what the token can do, and until when ---- */
 
 static int probe(Text *t, const char *repo, const char *kind, const char *label, const char *right) {
@@ -1409,6 +1718,19 @@ static int probe(Text *t, const char *repo, const char *kind, const char *label,
   add(t, "  %s: ", label);
   if (a.status == 200) puts_(t, "can be read");
   else problem(t, &a, right);
+  puts_(t, "\n");
+  return a.status == 200;
+}
+
+/* On a public repository GitHub answers without the right too, with the published ones only. */
+static int probe_advisories(Text *t, const char *repo) {
+  Text path = {0};
+  add(&path, "/repos/%s/security-advisories?per_page=1", repo);
+  Answer a = http("GET", path.s, NULL);
+  after_refusal(&a, repo);
+  puts_(t, "  Security advisories: ");
+  if (a.status == 200) puts_(t, "can be read; what is not published only with the right \"" ADVISORIES_READ "\"");
+  else problem(t, &a, ADVISORIES_READ);
   puts_(t, "\n");
   return a.status == 200;
 }
@@ -1438,6 +1760,7 @@ static int32_t access_check(void) {
     puts_(&lines, "\n");
     ok += probe(&lines, repos[i], "code-scanning", "Code scanning alerts", CODE_READ);
     ok += probe(&lines, repos[i], "dependabot", "Dependabot alerts", DEPENDABOT_READ);
+    ok += probe_advisories(&lines, repos[i]);
   }
   int days;
   if (!ok) puts_(&t, "The token can read nothing in the repositories of this connection.\n");
@@ -1496,5 +1819,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool_name, "discussions.comment")) return discussions_comment(in);
   if (!strcmp(tool_name, "discussions.edit_comment")) return discussions_edit(in);
   if (!strcmp(tool_name, "code_scanning.change")) return code_change(in);
+  if (!strcmp(tool_name, "advisories.list")) return advisories_list(in);
+  if (!strcmp(tool_name, "advisories.get")) return advisories_get(in);
+  if (!strcmp(tool_name, "advisories.edit")) return advisories_edit(in);
   return fail("Unknown tool.");
 }
