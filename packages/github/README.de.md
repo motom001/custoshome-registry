@@ -37,6 +37,17 @@ Speichere und klick dann unter den Einstellungen auf **Verbindung testen** (der 
 
 **Mehrere Verbindungen:** Ein fein eingestellter Token gehört zu einem Besitzer. Für einen anderen Besitzer oder für Repositorys mit anderen Rechten legst du im Register „Verbindungen“ eine weitere an. Jede hat ihren eigenen Token, ihre eigene Liste und eigene Rechte unter **Berechtigungen**.
 
+### Empfehlung: eine zweite Verbindung für weitreichende Rechte
+
+Halte den Token für den Alltag klein und gib weitreichende Rechte einer eigenen Verbindung, die du nur bei Bedarf öffnest.
+
+1. Leg unter **Verbindungen** eine zweite für GitHub an, mit einem Namen, der den Zweck nennt („GitHub Verwaltung“), denselben Repositorys und **eigenem Token** mit kurzer Laufzeit. Der Assistent nennt bei jedem Aufruf die Verbindung; so siehst du, welche er benutzt.
+2. Unter **Berechtigungen** hat jetzt jede Verbindung ihre eigene Zeile unter „GitHub“. Stell in der Spalte deines Assistenten die für den Alltag auf das, was du täglich brauchst, und die zweite auf **Keins**. Ihre Werkzeuge sind dann für den Assistenten weg, und ein Aufruf wird abgelehnt.
+3. Brauchst du sie, stell ihre Zeile auf **Schreiben nach Bestätigung** und danach wieder auf **Keins**. Das wirkt sofort; der Assistent zeigt seine alte Werkzeugliste vielleicht noch eine Weile.
+4. Willst du die Rechte ganz entziehen, lösch oder erneuere den Token [auf GitHub](https://github.com/settings/personal-access-tokens), oder entferne die Verbindung in CustosHome. Einen Token beenden kann nur GitHub; lösch ihn also auch dort, wenn ihn andere gesehen haben könnten.
+
+Eine einzelne Verbindung hat keinen eigenen Schalter. **Ausschalten** beim Dienstkonto des Pakets hält alle GitHub-Verbindungen zugleich an.
+
 ## Werkzeuge
 
 | Werkzeug                          | Was es tut                                                                                                                        |

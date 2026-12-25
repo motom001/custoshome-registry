@@ -3,6 +3,7 @@
 ## 0.2.0
 
 - Repository security advisories: list and read them, and change title, description, severity or CVSS vector, weaknesses and affected packages after a preview with old and new and your confirmation. What is not published is marked as confidential. The token needs the right "Repository security advisories: Read and write".
+- The guide recommends a second connection with its own token for far-reaching rights, and says how to close and open it.
 - When GitHub does not accept a value, the answer names what it says about it.
 
 ## 0.1.3
