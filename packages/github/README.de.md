@@ -28,11 +28,11 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 | Einstellung                                    | Was                                                                                     |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt) |
-| Erlaubte Repositorys                           | eines je Zeile als `besitzer/name`, höchstens 50                                        |
+| Erlaubte Repositorys                           | eines je Zeile, etwa `example-owner/example-app`, oder seine Adresse; höchstens 50      |
 | Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                         |
 | Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                             |
 
-**Verbindung testen** zeigt, was der Token in jedem Repository lesen kann und wann er abläuft.
+Speichere und klick dann unter den Einstellungen auf **Verbindung testen** (der Knopf erscheint nach dem ersten Speichern). Das zeigt, was der Token in jedem Repository lesen kann und wann er abläuft.
 
 **Mehrere Verbindungen:** Ein fein eingestellter Token gehört zu einem Besitzer. Für einen anderen Besitzer oder für Repositorys mit anderen Rechten legst du im Register „Verbindungen“ eine weitere an. Jede hat ihren eigenen Token, ihre eigene Liste und eigene Rechte unter **Rechte**.
 

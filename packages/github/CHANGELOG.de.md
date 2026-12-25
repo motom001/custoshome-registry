@@ -3,6 +3,7 @@
 ## 0.1.1
 
 - Am Feld „Erlaubte Repositorys“ steht ein ganzes Beispiel, und dass auch die Adresse eines Repositorys geht.
+- Die Anleitung sagt, wann „Verbindung testen“ erscheint: nach dem ersten Speichern.
 
 ## 0.1.0
 

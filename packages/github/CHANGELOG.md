@@ -3,6 +3,7 @@
 ## 0.1.1
 
 - The field "Allowed repositories" shows a whole example and says that the address of a repository works too.
+- The guide says when "Test connection" appears: after the first save.
 
 ## 0.1.0
 

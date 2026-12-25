@@ -28,11 +28,11 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
 | Setting                               | What                                                                          |
 | ------------------------------------- | ----------------------------------------------------------------------------- |
 | Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused) |
-| Allowed repositories                  | one per line as `owner/name`, at most 50                                      |
+| Allowed repositories                  | one per line, such as `example-owner/example-app`, or its address; at most 50 |
 | Warn before the token ends (days)     | 14 unless set                                                                 |
 | Allow dismissing and reopening alerts | off unless you switch it on                                                   |
 
-**Test connection** shows what the token can read in each repository and when it ends.
+Save, then press **Test connection** below the settings (the button appears after the first save). It shows what the token can read in each repository and when it ends.
 
 **Several connections:** a fine-grained token belongs to one owner. For another owner, or for repositories with other rights, add a further connection in the tab "Connections". Each has its own token and its own list, and its own rights under **Rights**.
 
