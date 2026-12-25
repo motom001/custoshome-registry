@@ -42,7 +42,7 @@ Save, then press **Test connection** below the settings (the button appears afte
 Keep the token of everyday work small, and give far-reaching rights to a connection of their own that you open only when you need it.
 
 1. Under **Connections**, add a second one for GitHub, with a name that says what it is for ("GitHub admin"), the same repositories and **its own token** with a short expiry. The assistant names the connection with each call, so you see which one it uses.
-2. Under **Permissions**, each connection now has its own row below "GitHub". In your assistant's column, set the everyday one to what you use daily and the second one to **None**. Its tools are then gone for the assistant, and a call is refused.
+2. Under **Rights**, each connection now has its own row below "GitHub". In your assistant's column, set the everyday one to what you use daily and the second one to **None**. Its tools are then gone for the assistant, and a call is refused.
 3. When you need it, set its row to **Write after confirmation**; afterwards set it back to **None**. That takes effect at once; the assistant may show its old tool list for a while.
 4. To take the rights away for good, delete or regenerate the token [on GitHub](https://github.com/settings/personal-access-tokens), or remove the connection in CustosHome. Only GitHub can end a token, so delete it there too if it may have been seen by others.
 
