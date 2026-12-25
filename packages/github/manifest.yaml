@@ -6,7 +6,7 @@ description: Reads code scanning alerts, Dependabot alerts and discussions of th
 de:
   name: GitHub
   description: Liest Code-Scanning-Warnungen, Dependabot-Warnungen und Diskussionen der GitHub-Repositorys, die du einträgst, mit einem fein eingestellten Token, und kommentiert in Diskussionen, wenn du den Text bestätigt hast. Liest nie Secret-Scanning-Warnungen, löscht nie.
-version: 0.1.1
+version: 0.1.2
 author:
   name: Thomas Meissner
   github: motom001

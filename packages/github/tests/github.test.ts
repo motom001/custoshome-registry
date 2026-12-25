@@ -425,6 +425,41 @@ describe("github package", () => {
       // The repository itself is asked after a 403, so CustosHome does not count it as a refused sign-in.
       expect(asked.some((a) => a.path === `/repos/${LIB}`)).toBe(true);
     });
+
+    it("names the one reason why something cannot be read, and a token without an end", async () => {
+      settings = { ...settings, repos: APP };
+      ends = "";
+      special = (a) =>
+        a.path === "/graphql"
+          ? {
+              json: {
+                data: {
+                  viewer: { login: "made-up-me" },
+                  repository: {
+                    nameWithOwner: APP,
+                    hasDiscussionsEnabled: false,
+                    discussions: { totalCount: 0 },
+                  },
+                },
+              },
+            }
+          : a.path.includes("/code-scanning/")
+            ? { status: 404, json: { message: "no analysis found" } }
+            : a.path.includes("/dependabot/")
+              ? {
+                  status: 403,
+                  json: { message: "Dependabot alerts are disabled for this repository." },
+                }
+              : undefined;
+      const text = await refused("access.check");
+      expect(text).toContain("Discussions: switched off in this repository\n");
+      expect(text).toContain("Code scanning alerts: no results yet; code scanning has not run");
+      expect(text).toContain("Dependabot alerts: switched off in this repository. GitHub says:");
+      expect(text).not.toContain("lacks the right");
+      expect(text).toContain("GitHub names no end date, so the token most likely does not expire");
+      ends = "some day";
+      expect(await refused("access.check")).toContain("The token ends on some day.");
+    });
   });
 
   describe("alerts", () => {

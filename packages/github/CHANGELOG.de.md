@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.2
+
+- Der Verbindungstest nennt den einen Grund, warum etwas nicht lesbar ist: im Repository abgeschaltet, noch keine Ergebnisse oder ein fehlendes Recht. Ohne Enddatum sagt er, dass der Token wahrscheinlich nicht abläuft, und wo man nachsieht.
+
 ## 0.1.1
 
 - Am Feld „Erlaubte Repositorys“ steht ein ganzes Beispiel, und dass auch die Adresse eines Repositorys geht.
