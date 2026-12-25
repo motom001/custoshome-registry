@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Dismissing and reopening code scanning alerts can be allowed now: the tool is locked for AI assistants until its own row under Rights is set. Before, someone who is the only admin could not allow it.
+
 ## 0.1.2
 
 - The connection test names the one reason why something cannot be read: switched off in the repository, no results yet, or a missing right. Without an end date it says that the token most likely does not expire, and where to look.

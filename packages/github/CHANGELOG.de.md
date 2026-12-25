@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3
+
+- Das Schließen und Wiederöffnen von Code-Scanning-Warnungen lässt sich jetzt erlauben: Das Werkzeug ist für KI-Assistenten gesperrt, bis seine eigene Zeile unter Berechtigungen gesetzt ist. Bisher konnte es niemand erlauben, der allein Admin ist.
+
 ## 0.1.2
 
 - Der Verbindungstest nennt den einen Grund, warum etwas nicht lesbar ist: im Repository abgeschaltet, noch keine Ergebnisse oder ein fehlendes Recht. Ohne Enddatum sagt er, dass der Token wahrscheinlich nicht abläuft, und wo man nachsieht.
