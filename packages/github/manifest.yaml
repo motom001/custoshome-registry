@@ -58,7 +58,7 @@ code:
       help: "Off unless you switch it on. It also needs the token right Code scanning alerts: write and the tool github.code_scanning.change allowed under Rights."
       de:
         name: Warnungen schließen und wieder öffnen erlauben
-        help: "Aus, bis du es einschaltest. Es braucht außerdem das Token-Recht Code scanning alerts: write und das Werkzeug github.code_scanning.change, erlaubt unter Rechte."
+        help: "Aus, bis du es einschaltest. Es braucht außerdem das Token-Recht Code scanning alerts: write und das Werkzeug github.code_scanning.change, erlaubt unter Berechtigungen."
   tools:
     - name: access.check
       title: Check the GitHub access
@@ -278,7 +278,7 @@ code:
       title: Dismiss or reopen a code scanning alert
       de:
         title: Code-Scanning-Warnung schließen oder wieder öffnen
-        description: "Schließt eine Code-Scanning-Warnung mit Grund und Begründung oder öffnet sie wieder. Aus, bis du es in den Einstellungen und unter Rechte einschaltest; jede Änderung zeigt vorher, was passieren würde, und wartet auf deine Bestätigung."
+        description: "Schließt eine Code-Scanning-Warnung mit Grund und Begründung oder öffnet sie wieder. Aus, bis du es in den Einstellungen und unter Berechtigungen einschaltest; jede Änderung zeigt vorher, was passieren würde, und wartet auf deine Bestätigung."
       description: "Dismisses a code scanning alert with a reason and a comment that explains it, or reopens it. Off until the person switches it on. The preview shows the alert, reason and comment; show them to the person, and send only after they agreed."
       kind: write
       level: none
