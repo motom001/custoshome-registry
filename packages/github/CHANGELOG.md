@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Repository settings: see and change the security features (Dependabot, private vulnerability reporting, secret scanning with push protection, code scanning default setup), rulesets and GitHub Pages of a repository. Each of the three has its own switch in the settings of the connection, off by default, and every change shows the new and the old value first.
+- Changing them needs the token right "Administration: Read and write"; the guide says how to keep it in a second connection.
+
 ## 0.2.0
 
 - Repository security advisories: list and read them, and change title, description, severity or CVSS vector, weaknesses and affected packages after a preview with old and new and your confirmation. What is not published is marked as confidential. The token needs the right "Repository security advisories: Read and write".

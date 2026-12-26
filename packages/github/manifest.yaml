@@ -2,11 +2,11 @@
 schema: 1
 id: github
 name: GitHub
-description: Reads code scanning alerts, Dependabot alerts and discussions of the GitHub repositories you list, with a fine-grained token, comments in discussions and edits security advisories after you confirmed the text. Never reads secret scanning alerts, never deletes.
+description: Reads code scanning and Dependabot alerts, discussions, security advisories and settings of the GitHub repositories you list. After you confirmed it, comments, edits advisories and, where you allow it, sets security features, rulesets and Pages. Never reads secret scanning alerts, never deletes.
 de:
   name: GitHub
-  description: Liest Code-Scanning-Warnungen, Dependabot-Warnungen und Diskussionen der GitHub-Repositorys, die du einträgst, mit einem fein eingestellten Token, kommentiert in Diskussionen und bearbeitet Security Advisories, wenn du den Text bestätigt hast. Liest nie Secret-Scanning-Warnungen, löscht nie.
-version: 0.2.0
+  description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Security Advisories und Einstellungen deiner GitHub-Repositorys. Kommentiert und bearbeitet erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo du es erlaubst. Liest keine Secret-Scanning-Warnungen, löscht nie.
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -59,6 +59,30 @@ code:
       de:
         name: Warnungen schließen und wieder öffnen erlauben
         help: "Aus, bis du es einschaltest. Es braucht außerdem das Token-Recht Code scanning alerts: write und das Werkzeug github.code_scanning.change, erlaubt unter Berechtigungen."
+    - key: allow_security_changes
+      name: Allow changing security features
+      type: yesno
+      default: false
+      help: "Off unless you switch it on. It needs the token right Administration: write, which allows far more. Better in a second connection with its own token; the guide of the package shows how."
+      de:
+        name: Sicherheitsfunktionen ändern erlauben
+        help: "Aus, bis du es einschaltest. Es braucht das Token-Recht Administration: write, das weit mehr erlaubt. Besser in einer zweiten Verbindung mit eigenem Token; die Anleitung des Pakets zeigt, wie."
+    - key: allow_ruleset_changes
+      name: Allow creating and editing rulesets
+      type: yesno
+      default: false
+      help: "Off unless you switch it on. It needs the token right Administration: write, which allows far more. Better in a second connection with its own token; the guide of the package shows how."
+      de:
+        name: Rulesets anlegen und ändern erlauben
+        help: "Aus, bis du es einschaltest. Es braucht das Token-Recht Administration: write, das weit mehr erlaubt. Besser in einer zweiten Verbindung mit eigenem Token; die Anleitung des Pakets zeigt, wie."
+    - key: allow_pages_changes
+      name: Allow changing GitHub Pages
+      type: yesno
+      default: false
+      help: "Off unless you switch it on. It needs the token right Administration: write and Pages: write, which allows far more. Better in a second connection with its own token; the guide of the package shows how."
+      de:
+        name: GitHub Pages ändern erlauben
+        help: "Aus, bis du es einschaltest. Es braucht das Token-Recht Administration: write und Pages: write, das weit mehr erlaubt. Besser in einer zweiten Verbindung mit eigenem Token; die Anleitung des Pakets zeigt, wie."
   tools:
     - name: access.check
       title: Check the GitHub access
@@ -416,4 +440,239 @@ code:
               required: [ecosystem, name]
               additionalProperties: false
         required: [repo, ghsa_id]
+        additionalProperties: false
+    - name: security.get
+      title: Read the security features of a repository
+      de:
+        title: Sicherheitsfunktionen eines Repositorys lesen
+        description: "Zeigt, welche Sicherheitsfunktionen (Seite „Advanced Security“) in einem Repository an oder aus sind: Dependabot, private Meldungen, Secret Scanning mit Push Protection, Default Setup von Code Scanning. Liest keine Secret-Scanning-Warnungen."
+      description: "Shows which security features (page Advanced Security) are on or off in a repository: Dependabot alerts and security updates, private vulnerability reporting, secret scanning with push protection, code scanning default setup. It reads no secret scanning alerts."
+      kind: read
+      input:
+        {
+          type: object,
+          properties: { repo: *one_repo },
+          required: [repo],
+          additionalProperties: false,
+        }
+    - name: security.set
+      title: Switch a security feature on or off
+      de:
+        title: Sicherheitsfunktion ein- oder ausschalten
+        description: "Schaltet eine Sicherheitsfunktion eines Repositorys ein oder aus. Du siehst vorher alt und neu; geändert wird erst nach deiner Bestätigung. Von Haus aus aus: Schalte es in den Einstellungen der Verbindung ein."
+      description: "Switches one security feature of a repository on or off. The preview shows new and old; show both to the person, and send only after they agreed. Off by default: the person switches it on in the settings of the connection."
+      kind: write
+      input:
+        type: object
+        properties:
+          repo: *one_repo
+          feature:
+            type: string
+            enum:
+              [
+                dependabot_alerts,
+                dependabot_security_updates,
+                private_vulnerability_reporting,
+                secret_scanning,
+                secret_scanning_push_protection,
+                secret_scanning_non_provider_patterns,
+                code_scanning_default_setup,
+              ]
+          enabled: { type: boolean, description: "true switches it on, false off." }
+          query_suite:
+            {
+              type: string,
+              enum: [default, extended],
+              description: Only when switching on code_scanning_default_setup.,
+            }
+        required: [repo, feature, enabled]
+        additionalProperties: false
+    - name: rulesets.list
+      title: List rulesets
+      de:
+        title: Rulesets auflisten
+        description: "Listet die Rulesets eines Repositorys mit Nummer, Ziel (Branch, Tag, Push) und Zustand."
+      description: "Lists the rulesets of a repository with number, target (branch, tag, push) and enforcement."
+      kind: read
+      input:
+        {
+          type: object,
+          properties: { repo: *one_repo },
+          required: [repo],
+          additionalProperties: false,
+        }
+    - name: rulesets.get
+      title: Read a ruleset
+      de:
+        title: Ruleset lesen
+        description: "Zeigt ein Ruleset ganz: wofür es gilt, wer es umgehen darf und jede Regel mit ihren Werten."
+      description: "Shows one ruleset whole: what it holds for, who may bypass it, and each rule with its parameters."
+      kind: read
+      input:
+        type: object
+        properties:
+          repo: *one_repo
+          ruleset_id:
+            &ruleset_id {
+              type: integer,
+              minimum: 1,
+              description: Its number from github.rulesets.list.,
+            }
+        required: [repo, ruleset_id]
+        additionalProperties: false
+    - name: rulesets.create
+      title: Create a ruleset
+      de:
+        title: Ruleset anlegen
+        description: "Legt ein Ruleset für Branches, Tags oder Pushes an. Du siehst es vorher ganz; angelegt wird es erst nach deiner Bestätigung. Von Haus aus aus: Schalte es in den Einstellungen der Verbindung ein."
+      description: "Creates a ruleset for branches, tags or pushes. Show the preview to the person word for word, and send only after they agreed. Off by default: the person switches it on in the settings of the connection. It cannot be deleted from here, only disabled."
+      kind: write
+      input:
+        type: object
+        properties:
+          repo: *one_repo
+          name: { type: string, minLength: 1, maxLength: 200 }
+          target: { type: string, enum: [branch, tag, push] }
+          enforcement:
+            &enforcement {
+              type: string,
+              enum: [active, disabled, evaluate],
+              description: evaluate only exists with GitHub Enterprise.,
+            }
+          include: &include
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { type: string, minLength: 1, maxLength: 300 }
+            description: "What it holds for: ~DEFAULT_BRANCH, ~ALL, or patterns such as refs/heads/release/* and refs/tags/v*. The whole list."
+          exclude: &exclude
+            type: array
+            maxItems: 100
+            items: { type: string, minLength: 1, maxLength: 300 }
+            description: Refs or patterns it does not hold for.
+          bypass_actors: &bypass_actors
+            type: array
+            maxItems: 50
+            description: "Who the ruleset does not hold for; the whole list. Only when the person asks for it."
+            items:
+              type: object
+              properties:
+                actor_type:
+                  type: string
+                  enum: [Integration, OrganizationAdmin, RepositoryRole, Team, DeployKey, User]
+                actor_id:
+                  {
+                    type: integer,
+                    description: "Its number; for RepositoryRole 5 is admin, 4 is write, 2 is maintain. Leave it out for DeployKey.",
+                  }
+                bypass_mode: { type: string, enum: [always, pull_request, exempt] }
+              required: [actor_type]
+              additionalProperties: false
+          rules: &rules
+            type: array
+            minItems: 1
+            maxItems: 50
+            description: "The rules."
+            items:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    [
+                      creation,
+                      update,
+                      deletion,
+                      required_linear_history,
+                      merge_queue,
+                      required_deployments,
+                      required_signatures,
+                      pull_request,
+                      required_status_checks,
+                      non_fast_forward,
+                      commit_message_pattern,
+                      commit_author_email_pattern,
+                      committer_email_pattern,
+                      branch_name_pattern,
+                      tag_name_pattern,
+                      workflows,
+                      code_scanning,
+                      code_quality,
+                      code_coverage,
+                      copilot_code_review,
+                      license_compliance_scanning,
+                      file_path_restriction,
+                      max_file_path_length,
+                      file_extension_restriction,
+                      max_file_size,
+                    ]
+                parameters:
+                  type: object
+                  description: "The parameters of this rule as GitHub's REST API names them, e.g. required_approving_review_count for pull_request."
+              required: [type]
+              additionalProperties: false
+        required: [repo, name, target, enforcement, rules]
+        additionalProperties: false
+    - name: rulesets.edit
+      title: Edit a ruleset
+      de:
+        title: Ruleset bearbeiten
+        description: "Ändert Name, Zustand, Geltung, Ausnahmen oder Regeln eines Rulesets; der Rest bleibt. Du siehst vorher alt und neu; geändert wird erst nach deiner Bestätigung. Löschen kann es nicht, nur abschalten. Von Haus aus aus."
+      description: "Changes name, enforcement, refs, bypass actors or rules of a ruleset; only the parts given. Read it first: a list given here replaces the whole one, so name the rules that stay too. The preview shows new and old; show both to the person word for word, and send only after they agreed. Off by default."
+      kind: write
+      input:
+        type: object
+        properties:
+          repo: *one_repo
+          ruleset_id: *ruleset_id
+          name: { type: string, minLength: 1, maxLength: 200 }
+          enforcement: *enforcement
+          include: *include
+          exclude: *exclude
+          bypass_actors: *bypass_actors
+          rules: *rules
+        required: [repo, ruleset_id]
+        additionalProperties: false
+    - name: pages.get
+      title: Read the GitHub Pages settings
+      de:
+        title: GitHub-Pages-Einstellungen lesen
+        description: "Zeigt, ob ein Repository eine Pages-Seite hat, woraus sie entsteht, ihre Adresse, die eigene Domain und ob HTTPS erzwungen wird."
+      description: "Shows whether a repository has a GitHub Pages site, what it is built from, its address, its own domain and whether HTTPS is enforced."
+      kind: read
+      input:
+        {
+          type: object,
+          properties: { repo: *one_repo },
+          required: [repo],
+          additionalProperties: false,
+        }
+    - name: pages.set
+      title: Set up or change GitHub Pages
+      de:
+        title: GitHub Pages einrichten oder ändern
+        description: "Richtet die Pages-Seite eines Repositorys ein oder ändert Quelle, eigene Domain und HTTPS. Du siehst vorher alt und neu; geändert wird erst nach deiner Bestätigung. Entfernen kann es die Seite nicht. Von Haus aus aus."
+      description: "Sets up the GitHub Pages site of a repository, or changes its source, own domain and HTTPS; only the parts given. The preview shows new and old; show both to the person, and send only after they agreed. It cannot remove the site. Off by default."
+      kind: write
+      input:
+        type: object
+        properties:
+          repo: *one_repo
+          build_type:
+            {
+              type: string,
+              enum: [workflow, legacy],
+              description: "workflow: a GitHub Actions workflow publishes it; legacy: GitHub builds it from a branch.",
+            }
+          branch:
+            { type: string, minLength: 1, maxLength: 255, description: Branch to publish from. }
+          path: { type: string, enum: [/, /docs], description: Folder in that branch. }
+          custom_domain:
+            {
+              type: string,
+              maxLength: 253,
+              description: "Own domain, e.g. docs.example.org; empty removes it.",
+            }
+          https_enforced: { type: boolean }
+        required: [repo]
         additionalProperties: false

@@ -1,6 +1,6 @@
 # GitHub
 
-Lets your assistant read the security alerts and discussions of the GitHub repositories you list: code scanning alerts (CodeQL, Trivy …) with rule, place and history, Dependabot alerts with the affected and the fixed version, discussions with all comments and replies, and repository security advisories. It can comment in a discussion, reply, edit your own comments, and edit security advisories; every text is shown to you first and sent only after you confirmed it.
+Lets your assistant read the security alerts and discussions of the GitHub repositories you list: code scanning alerts (CodeQL, Trivy …) with rule, place and history, Dependabot alerts with the affected and the fixed version, discussions with all comments and replies, and repository security advisories. It can comment in a discussion, reply, edit your own comments, edit security advisories, and, where you allow it, set security features, rulesets and GitHub Pages; every text is shown to you first and sent only after you confirmed it.
 
 ## What it never does
 
@@ -21,6 +21,8 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
    | Dependabot alerts              | Read           | the Dependabot tools                                                                                                                                  |
    | Discussions                    | Read and write | reading and commenting; **Read** is enough when the assistant is not to write there                                                                   |
    | Repository security advisories | Read and write | the tools for security advisories, also for drafts; **Read** is enough when the assistant is not to edit them, leave it off when you do not need them |
+   | Administration                 | Read and write | only in a second connection (below): changing security features, rulesets and Pages; **Read** shows the state of the security features                |
+   | Pages                          | Read and write | only there: changing Pages; **Read** shows its settings                                                                                               |
 
    Leave **Secret scanning alerts** off. GitHub adds **Metadata: Read** by itself.
 
@@ -39,9 +41,9 @@ Save, then press **Test connection** below the settings (the button appears afte
 
 ### Good practice: a second connection for far-reaching rights
 
-Keep the token of everyday work small, and give far-reaching rights to a connection of their own that you open only when you need it.
+Changing security features, rulesets and Pages needs the token right **Administration: Read and write**. With it a token could also delete a repository or let others in. This package has no request for that, but whoever gets hold of the token could do it. So keep the token of everyday work small, and give far-reaching rights to a connection of their own that you open only when you need it.
 
-1. Under **Connections**, add a second one for GitHub, with a name that says what it is for ("GitHub admin"), the same repositories and **its own token** with a short expiry. The assistant names the connection with each call, so you see which one it uses.
+1. Under **Connections**, add a second one for GitHub, with a name that says what it is for ("GitHub admin"), the same repositories and **its own token** with a short expiry. Switch on there only the changes you want to allow. The assistant names the connection with each call, so you see which one it uses.
 2. Under **Rights**, each connection now has its own row below "GitHub". In your assistant's column, set the everyday one to what you use daily and the second one to **None**. Its tools are then gone for the assistant, and a call is refused.
 3. When you need it, set its row to **Write after confirmation**; afterwards set it back to **None**. That takes effect at once; the assistant may show its old tool list for a while.
 4. To take the rights away for good, delete or regenerate the token [on GitHub](https://github.com/settings/personal-access-tokens), or remove the connection in CustosHome. Only GitHub can end a token, so delete it there too if it may have been seen by others.
@@ -65,6 +67,12 @@ A single connection has no switch of its own. **Switch off** at the service acco
 | `github.advisories.list`          | security advisories of one or all repositories with state, severity and title; filter by state                            |
 | `github.advisories.get`           | one security advisory: description, affected packages and versions, severity, CVSS, CWE, CVE, credits, history            |
 | `github.advisories.edit`          | **writes**: title, description, severity or CVSS vector, CWE and affected packages of a security advisory                 |
+| `github.security.get`             | security features of a repository (page "Advanced Security"): what is on and off                                          |
+| `github.security.set`             | **writes**, off by default: switches one of them on or off                                                                |
+| `github.rulesets.list`, `.get`    | rulesets of a repository; one of them whole                                                                               |
+| `github.rulesets.create`, `.edit` | **writes**, off by default: creates a ruleset, or changes name, enforcement, refs, bypass actors and rules                |
+| `github.pages.get`                | GitHub Pages of a repository: source, address, own domain, HTTPS                                                          |
+| `github.pages.set`                | **writes**, off by default: sets up Pages or changes source, own domain and HTTPS                                         |
 
 A list reads at most 2,000 alerts per call; beyond that it says "at least" and asks for a filter.
 
@@ -77,6 +85,7 @@ Every write tool first answers with a preview: the target, the whole text and, f
 - The confirmation comes back through the assistant. So that you are asked in any case, also set the write tools of this connector to "Needs approval" in Claude.
 - `github.code_scanning.change` needs three things: the switch **Allow dismissing and reopening alerts** in the settings of the connection, **Write after confirmation** in the row "Dismiss or reopen a code scanning alert" under **Rights** (the row "GitHub" is not enough), and the token right **Code scanning alerts: Read and write**.
 - Security advisories: a change to a published one is visible to everyone at once, and the preview says so. Drafts and reports are confidential; the assistant is told not to repeat them elsewhere. The texts you change stand in the log of the package, which only admins of CustosHome see. Publishing, closing, creating and requesting a CVE stay on GitHub.
+- Security features, rulesets and Pages each have their own switch in the settings of the connection, all off by default. The preview shows the new and the old value and warns when a change switches a protection off, lets someone bypass a ruleset or drops a rule. A ruleset can be disabled but not deleted, and a Pages site cannot be removed.
 
 Every change stands in the log of CustosHome with time, person, target and text; the log keeps the first 2,000 characters of a preview. The whole text stands in the history of the package for 30 days, and on GitHub.
 
