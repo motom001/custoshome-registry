@@ -60,7 +60,7 @@ Every write tool first answers with a preview: the target, the whole text and, f
 - CustosHome lets new AI assistants only read. Under **Rights**, choose **Write after confirmation** in the row "GitHub" and the column of your assistant; then reload the tool list of the connector in Claude ("Refresh tools list") and start a new chat.
 - Leave the write tools at **Write after confirmation**. At **write**, CustosHome sends without a preview.
 - The confirmation comes back through the assistant. So that you are asked in any case, also set the write tools of this connector to "Needs approval" in Claude.
-- `github.code_scanning.change` needs three things: the switch in the settings, the tool allowed under Rights, and the token right **Code scanning alerts: Read and write**.
+- `github.code_scanning.change` needs three things: the switch **Allow dismissing and reopening alerts** in the settings of the connection, **Write after confirmation** in the row "Dismiss or reopen a code scanning alert" under **Rights** (the row "GitHub" is not enough), and the token right **Code scanning alerts: Read and write**.
 
 Every change stands in the log of CustosHome with time, person, target and text; the log keeps the first 2,000 characters of a preview. The whole text stands in the history of the package for 30 days, and on GitHub.
 

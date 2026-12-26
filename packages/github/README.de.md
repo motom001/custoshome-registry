@@ -60,7 +60,7 @@ Jedes Schreibwerkzeug antwortet zuerst mit einer Vorschau: das Ziel, der vollst�
 - CustosHome lässt neue KI-Assistenten nur lesen. Wähle unter **Berechtigungen** in der Zeile „GitHub“ und der Spalte deines Assistenten **Schreiben nach Bestätigung**; danach lade in Claude die Werkzeugliste des Connectors neu („Refresh tools list“) und beginne einen neuen Chat.
 - Lass die Schreibwerkzeuge auf **Schreiben nach Bestätigung**. Bei **Schreiben** sendet CustosHome ohne Vorschau.
 - Die Bestätigung kommt über den Assistenten zurück. Damit du auf jeden Fall gefragt wirst, stell die Schreibwerkzeuge dieses Connectors auch in Claude auf „Needs approval“.
-- `github.code_scanning.change` braucht drei Dinge: den Schalter in den Einstellungen, das Werkzeug erlaubt unter Berechtigungen und das Token-Recht **Code scanning alerts: Read and write**.
+- `github.code_scanning.change` braucht drei Dinge: den Schalter **Warnungen schließen und wieder öffnen erlauben** in den Einstellungen der Verbindung, **Schreiben nach Bestätigung** in der Zeile „Code-Scanning-Warnung schließen oder wieder öffnen“ unter **Berechtigungen** (die Zeile „GitHub“ reicht nicht) und das Token-Recht **Code scanning alerts: Read and write**.
 
 Jede Änderung steht im Protokoll von CustosHome mit Zeit, Person, Ziel und Text; das Protokoll behält die ersten 2.000 Zeichen einer Vorschau. Der vollständige Text steht 30 Tage im Verlauf des Pakets und auf GitHub.
 

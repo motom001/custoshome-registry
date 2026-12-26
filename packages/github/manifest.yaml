@@ -6,7 +6,7 @@ description: Reads code scanning alerts, Dependabot alerts and discussions of th
 de:
   name: GitHub
   description: Liest Code-Scanning-Warnungen, Dependabot-Warnungen und Diskussionen der GitHub-Repositorys, die du einträgst, mit einem fein eingestellten Token, und kommentiert in Diskussionen, wenn du den Text bestätigt hast. Liest nie Secret-Scanning-Warnungen, löscht nie.
-version: 0.1.2
+version: 0.1.3
 author:
   name: Thomas Meissner
   github: motom001
@@ -281,7 +281,7 @@ code:
         description: "Schließt eine Code-Scanning-Warnung mit Grund und Begründung oder öffnet sie wieder. Aus, bis du es in den Einstellungen und unter Berechtigungen einschaltest; jede Änderung zeigt vorher, was passieren würde, und wartet auf deine Bestätigung."
       description: "Dismisses a code scanning alert with a reason and a comment that explains it, or reopens it. Off until the person switches it on. The preview shows the alert, reason and comment; show them to the person, and send only after they agreed."
       kind: write
-      level: none
+      assistant: none
       input:
         type: object
         properties:

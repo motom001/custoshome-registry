@@ -356,7 +356,9 @@ describe("github package", () => {
       ["discussions.edit_comment", "write", true],
       ["code_scanning.change", "write", true],
     ]);
-    expect(tools.get("github.code_scanning.change")!.level).toBe("none");
+    // Locked for AI assistants until its own row is allowed; `level: none` would lock the only admin out for good (#84).
+    const change = tools.get("github.code_scanning.change")!;
+    expect([change.level ?? "confirm", change.assistant]).toEqual(["confirm", "none"]);
     expect(tools.get("github.discussions.comment")!.level ?? "confirm").toBe("confirm");
   });
 
