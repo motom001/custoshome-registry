@@ -42,9 +42,10 @@ Save, then press **Test connection** below the settings (the button appears afte
 Keep the token of everyday work small, and give far-reaching rights to a connection of their own that you open only when you need it.
 
 1. Under **Connections**, add a second one for GitHub, with a name that says what it is for ("GitHub admin"), the same repositories and **its own token** with a short expiry. The assistant names the connection with each call, so you see which one it uses.
-2. Under **Rights**, each connection now has its own row below "GitHub". In your assistant's column, set the everyday one to what you use daily and the second one to **None**. Its tools are then gone for the assistant, and a call is refused.
-3. When you need it, set its row to **Write after confirmation**; afterwards set it back to **None**. That takes effect at once; the assistant may show its old tool list for a while.
-4. To take the rights away for good, delete or regenerate the token [on GitHub](https://github.com/settings/personal-access-tokens), or remove the connection in CustosHome. Only GitHub can end a token, so delete it there too if it may have been seen by others.
+2. Under **Rights**, each connection now has its own row below "GitHub". In your assistant's column, set the everyday one to what you use daily and the second one to **Read**. The assistant then can change nothing through it; every write is refused.
+3. When you need it, set its row to **Write after confirmation**; afterwards set it back to **Read**. That takes effect at once; the assistant may show its old tool list for a while.
+4. To hide the connection from the assistant altogether, so that it reads nothing there either, open **Read rules**, click **+R** in the overview at the row of the connection and the column of your assistant, and save. A click on **−R** turns it back.
+5. To take the rights away for good, delete or regenerate the token [on GitHub](https://github.com/settings/personal-access-tokens), or remove the connection in CustosHome. Only GitHub can end a token, so delete it there too if it may have been seen by others.
 
 A single connection has no switch of its own. **Switch off** at the service account of the package stops all its GitHub connections at once.
 
