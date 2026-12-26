@@ -1,6 +1,6 @@
 # GitHub
 
-Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-Repositorys lesen, die du einträgst: Code-Scanning-Warnungen (CodeQL, Trivy …) mit Regel, Fundstelle und Verlauf, Dependabot-Warnungen mit betroffener und reparierter Version, Diskussionen mit allen Kommentaren und Antworten, und Repository Security Advisories. Er kann in einer Diskussion kommentieren, antworten, deine eigenen Kommentare und Security Advisories bearbeiten; jeden Text siehst du zuerst, gesendet wird er erst, wenn du ihn bestätigt hast.
+Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-Repositorys lesen, die du einträgst: Code-Scanning-Warnungen (CodeQL, Trivy …) mit Regel, Fundstelle und Verlauf, Dependabot-Warnungen mit betroffener und reparierter Version, Diskussionen mit allen Kommentaren und Antworten, und Repository Security Advisories. Er kann in einer Diskussion kommentieren, antworten, deine eigenen Kommentare und Security Advisories bearbeiten und, wo du es erlaubst, Sicherheitsfunktionen, Rulesets und GitHub Pages einstellen; jeden Text siehst du zuerst, gesendet wird er erst, wenn du ihn bestätigt hast.
 
 ## Was es nie tut
 
@@ -21,6 +21,8 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
    | Dependabot alerts              | Read           | die Dependabot-Werkzeuge                                                                                                                                         |
    | Discussions                    | Read and write | Lesen und Kommentieren; **Read** reicht, wenn der Assistent dort nicht schreiben soll                                                                            |
    | Repository security advisories | Read and write | die Werkzeuge für Security Advisories, auch für Entwürfe; **Read** reicht, wenn der Assistent sie nicht bearbeiten soll, lass es weg, wenn du sie nicht brauchst |
+   | Administration                 | Read and write | nur in einer zweiten Verbindung (unten): Sicherheitsfunktionen, Rulesets und Pages ändern; **Read** zeigt den Stand der Sicherheitsfunktionen                    |
+   | Pages                          | Read and write | nur dort: Pages ändern; **Read** zeigt die Einstellungen                                                                                                         |
 
    Lass **Secret scanning alerts** aus. **Metadata: Read** setzt GitHub von selbst dazu.
 
@@ -39,9 +41,9 @@ Speichere und klick dann unter den Einstellungen auf **Verbindung testen** (der 
 
 ### Empfehlung: eine zweite Verbindung für weitreichende Rechte
 
-Halte den Token für den Alltag klein und gib weitreichende Rechte einer eigenen Verbindung, die du nur bei Bedarf öffnest.
+Sicherheitsfunktionen, Rulesets und Pages ändern braucht das Token-Recht **Administration: Read and write**. Damit könnte ein Token auch ein Repository löschen oder andere hereinlassen. Dieses Paket hat dafür keine Anfrage, aber wer den Token in die Hand bekommt, könnte es. Halte deshalb den Token für den Alltag klein und gib weitreichende Rechte einer eigenen Verbindung, die du nur bei Bedarf öffnest.
 
-1. Leg unter **Verbindungen** eine zweite für GitHub an, mit einem Namen, der den Zweck nennt („GitHub Verwaltung“), denselben Repositorys und **eigenem Token** mit kurzer Laufzeit. Der Assistent nennt bei jedem Aufruf die Verbindung; so siehst du, welche er benutzt.
+1. Leg unter **Verbindungen** eine zweite für GitHub an, mit einem Namen, der den Zweck nennt („GitHub Verwaltung“), denselben Repositorys und **eigenem Token** mit kurzer Laufzeit. Schalte dort nur die Änderungen ein, die du erlauben willst. Der Assistent nennt bei jedem Aufruf die Verbindung; so siehst du, welche er benutzt.
 2. Unter **Berechtigungen** hat jetzt jede Verbindung ihre eigene Zeile unter „GitHub“. Stell in der Spalte deines Assistenten die für den Alltag auf das, was du täglich brauchst, und die zweite auf **Lesen**. Der Assistent kann dann über sie nichts ändern; jedes Schreiben wird abgelehnt.
 3. Brauchst du sie, stell ihre Zeile auf **Schreiben nach Bestätigung** und danach wieder auf **Lesen**. Das wirkt sofort; der Assistent zeigt seine alte Werkzeugliste vielleicht noch eine Weile.
 4. Willst du die Verbindung vor dem Assistenten ganz verbergen, sodass er dort auch nichts liest, öffne die **Leseregeln**, klick in der Übersicht in der Zeile der Verbindung und der Spalte deines Assistenten auf **+R** und speichere. Ein Klick auf **−R** dreht es zurück.
@@ -66,6 +68,12 @@ Eine einzelne Verbindung hat keinen eigenen Schalter. **Ausschalten** beim Diens
 | `github.advisories.list`          | Security Advisories eines oder aller Repositorys mit Status, Schwere und Titel; Filter nach Status                                |
 | `github.advisories.get`           | ein Security Advisory: Beschreibung, betroffene Pakete und Versionen, Schwere, CVSS, CWE, CVE, Mitwirkende, Verlauf               |
 | `github.advisories.edit`          | **schreibt**: Titel, Beschreibung, Schwere oder CVSS-Vektor, CWE und betroffene Pakete eines Security Advisorys                   |
+| `github.security.get`             | Sicherheitsfunktionen eines Repositorys (Seite „Advanced Security“): was an und aus ist                                           |
+| `github.security.set`             | **schreibt**, von Haus aus aus: schaltet eine davon ein oder aus                                                                  |
+| `github.rulesets.list`, `.get`    | Rulesets eines Repositorys; eines davon ganz                                                                                      |
+| `github.rulesets.create`, `.edit` | **schreibt**, von Haus aus aus: legt ein Ruleset an oder ändert Name, Zustand, Geltung, Ausnahmen und Regeln                      |
+| `github.pages.get`                | GitHub Pages eines Repositorys: Quelle, Adresse, eigene Domain, HTTPS                                                             |
+| `github.pages.set`                | **schreibt**, von Haus aus aus: richtet Pages ein oder ändert Quelle, eigene Domain und HTTPS                                     |
 
 Eine Liste liest höchstens 2.000 Warnungen je Aufruf; darüber sagt sie „at least“ und bittet um einen Filter.
 
@@ -78,6 +86,7 @@ Jedes Schreibwerkzeug antwortet zuerst mit einer Vorschau: das Ziel, der vollst�
 - Die Bestätigung kommt über den Assistenten zurück. Damit du auf jeden Fall gefragt wirst, stell die Schreibwerkzeuge dieses Connectors auch in Claude auf „Needs approval“.
 - `github.code_scanning.change` braucht drei Dinge: den Schalter **Warnungen schließen und wieder öffnen erlauben** in den Einstellungen der Verbindung, **Schreiben nach Bestätigung** in der Zeile „Code-Scanning-Warnung schließen oder wieder öffnen“ unter **Berechtigungen** (die Zeile „GitHub“ reicht nicht) und das Token-Recht **Code scanning alerts: Read and write**.
 - Security Advisories: Eine Änderung an einem veröffentlichten sieht jeder sofort, und die Vorschau sagt das. Entwürfe und Meldungen sind vertraulich; der Assistent wird angewiesen, sie nirgends sonst zu wiederholen. Die geänderten Texte stehen im Protokoll des Pakets, das nur Admins von CustosHome sehen. Veröffentlichen, Schließen, Anlegen und eine CVE anfordern bleiben auf GitHub.
+- Sicherheitsfunktionen, Rulesets und Pages haben je einen eigenen Schalter in den Einstellungen der Verbindung, alle von Haus aus aus. Die Vorschau zeigt den neuen und den alten Wert und warnt, wenn eine Änderung einen Schutz abschaltet, jemanden ein Ruleset umgehen lässt oder eine Regel wegfällt. Ein Ruleset lässt sich abschalten, aber nicht löschen, und eine Pages-Seite nicht entfernen.
 
 Jede Änderung steht im Protokoll von CustosHome mit Zeit, Person, Ziel und Text; das Protokoll behält die ersten 2.000 Zeichen einer Vorschau. Der vollständige Text steht 30 Tage im Verlauf des Pakets und auf GitHub.
 

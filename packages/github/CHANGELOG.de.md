@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.0
+
+- Repo-Einstellungen: Sicherheitsfunktionen (Dependabot, private Meldungen, Secret Scanning mit Push Protection, Default Setup von Code Scanning), Rulesets und GitHub Pages eines Repositorys ansehen und ändern. Jeder der drei Bereiche hat einen eigenen Schalter in den Einstellungen der Verbindung, von Haus aus aus, und jede Änderung zeigt vorher den neuen und den alten Wert.
+- Das Ändern braucht das Token-Recht „Administration: Read and write“; die Anleitung sagt, wie du es in einer zweiten Verbindung hältst.
+
 ## 0.2.0
 
 - Repository Security Advisories: auflisten und lesen, und Titel, Beschreibung, Schwere oder CVSS-Vektor, Schwachstellentypen und betroffene Pakete ändern, nach einer Vorschau mit Alt und Neu und deiner Bestätigung. Was nicht veröffentlicht ist, steht als vertraulich da. Der Token braucht das Recht „Repository security advisories: Read and write“.

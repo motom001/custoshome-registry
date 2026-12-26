@@ -240,10 +240,78 @@ function advisoryReply(a: Asked, repo: string, id?: string): Reply {
   return { json: a.method === "PATCH" ? { ...now, ...JSON.parse(a.raw) } : now };
 }
 
+const RULESET = {
+  id: 41,
+  name: "Protect main",
+  target: "branch",
+  source_type: "Repository",
+  enforcement: "active",
+  conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } },
+  rules: [
+    { type: "deletion" },
+    { type: "pull_request", parameters: { required_approving_review_count: 1 } },
+  ],
+  bypass_actors: [{ actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always" }],
+  updated_at: "2026-12-02T08:00:00Z",
+};
+const PAGES = {
+  status: "built",
+  html_url: "https://example-owner.github.io/example-app/",
+  cname: null,
+  build_type: "legacy",
+  source: { branch: "gh-pages", path: "/" },
+  https_enforced: true,
+};
+const on = { status: "enabled" };
+const off = { status: "disabled" };
+const REPOSITORY = {
+  visibility: "public",
+  has_pages: true,
+  security_and_analysis: {
+    dependabot_security_updates: off,
+    secret_scanning: on,
+    secret_scanning_push_protection: on,
+    secret_scanning_non_provider_patterns: off,
+  },
+};
+function settingsReply(a: Asked): Reply | undefined {
+  if (!a.path.startsWith(`/repos/${APP}`)) return undefined;
+  const at = `${a.method} ${a.path.slice(`/repos/${APP}`.length)}`;
+  if (at === "PATCH ") {
+    const security = JSON.parse(a.raw).security_and_analysis;
+    return {
+      json: {
+        ...REPOSITORY,
+        security_and_analysis: { ...REPOSITORY.security_and_analysis, ...security },
+      },
+    };
+  }
+  const replies: Record<string, Reply> = {
+    "GET ": { json: REPOSITORY },
+    "GET /vulnerability-alerts": { status: 204 },
+    "GET /private-vulnerability-reporting": { json: { enabled: false } },
+    "GET /code-scanning/default-setup": { json: { state: "not-configured" } },
+    "PATCH /code-scanning/default-setup": { status: 202, json: { run_id: 1 } },
+    "GET /rulesets?per_page=100": {
+      json: [RULESET, { ...RULESET, id: 42, name: "From above", source_type: "Organization" }],
+    },
+    "GET /rulesets/41": { json: RULESET },
+    "GET /rulesets/42": { json: { ...RULESET, id: 42, source_type: "Organization" } },
+    "PUT /rulesets/41": { json: RULESET },
+    "POST /rulesets": { status: 201, json: RULESET },
+    "GET /pages": { json: PAGES },
+  };
+  if (/^(PUT|DELETE) \/(vulnerability-alerts|automated-security-fixes|private-|pages$)/.test(at))
+    return { status: 204 };
+  return replies[at];
+}
+
 function github(a: Asked): Reply {
   if (a.headers.get("authorization") !== `Bearer ${TOKEN}`)
     return { status: 401, json: { message: "Bad credentials" } };
   if (a.path === "/graphql") return graphql(a);
+  const settingsAnswer = settingsReply(a);
+  if (settingsAnswer) return settingsAnswer;
   const advisories = /^\/repos\/([^/]+\/[^/]+)\/security-advisories(?:\/([^?]+))?/.exec(a.path);
   if (advisories) return advisoryReply(a, advisories[1]!, advisories[2]);
   const [, repo, kind, rest = ""] =
@@ -314,7 +382,7 @@ beforeAll(async () => {
       asked.push(a);
       const r = special?.(a) ?? github(a);
       if (r.fail) throw new Error("socket hang up");
-      return new Response(JSON.stringify(r.json ?? null), {
+      return new Response(r.status === 204 ? null : JSON.stringify(r.json ?? null), {
         status: r.status ?? 200,
         headers: {
           "content-type": "application/json",
@@ -366,7 +434,9 @@ const refused = async (name: string, input: Input = {}) => {
 const preview = async (name: string, input: Input) =>
   String(await tools.get(`github.${name}`)!.preview!(input));
 const changes = () =>
-  asked.filter((a) => a.method === "PATCH" || a.body?.query.startsWith("mutation"));
+  asked.filter(
+    (a) => (a.method !== "GET" && a.path !== "/graphql") || a.body?.query.startsWith("mutation"),
+  );
 /** The parts of an answer outside and inside the marks. */
 const framed = (text: string) => {
   const m =
@@ -378,7 +448,7 @@ const framed = (text: string) => {
 };
 
 describe("github package", () => {
-  it("offers nine read tools and four write tools with a preview, the alert change locked", () => {
+  it("offers thirteen read tools and eight write tools with a preview, the alert change locked", () => {
     const all = [...tools.values()].map((t) => [t.name.slice(7), t.kind, Boolean(t.preview)]);
     expect(all).toEqual([
       ["access.check", "read", false],
@@ -394,6 +464,14 @@ describe("github package", () => {
       ["advisories.list", "read", false],
       ["advisories.get", "read", false],
       ["advisories.edit", "write", true],
+      ["security.get", "read", false],
+      ["security.set", "write", true],
+      ["rulesets.list", "read", false],
+      ["rulesets.get", "read", false],
+      ["rulesets.create", "write", true],
+      ["rulesets.edit", "write", true],
+      ["pages.get", "read", false],
+      ["pages.set", "write", true],
     ]);
     // Locked for AI assistants until its own row is allowed; `level: none` would lock the only admin out for good (#84).
     const change = tools.get("github.code_scanning.change")!;
@@ -403,7 +481,10 @@ describe("github package", () => {
 
   it("has no way to secret scanning, to deleting or to a free query", () => {
     const source = readFileSync(`${dir}/code/main.c`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(source).not.toMatch(/secret-scanning|secretScanning|DELETE|delete[A-Z]/);
+    expect(source).not.toMatch(/secret-scanning|secretScanning|delete[A-Z]/);
+    // The one DELETE switches a security feature off; nothing else can pass it on.
+    expect(source.match(/DELETE/g)).toHaveLength(1);
+    expect(source).toContain('const char *method = on ? "PUT" : "DELETE";');
     expect(source.match(/"mutation/g)).toHaveLength(2);
   });
 
@@ -935,6 +1016,253 @@ describe("github package", () => {
           cvss_vector_string: "CVSS:9",
         }),
       ).toContain("GitHub answered 422. GitHub says: Validation Failed; CVSS is invalid");
+    });
+  });
+
+  describe("repository settings", () => {
+    const allow = (...areas: string[]) => {
+      for (const area of areas) settings[`allow_${area}_changes`] = true;
+    };
+
+    it("changes nothing until its area is switched on, and asks GitHub nothing", async () => {
+      const all: Array<[string, Input]> = [
+        ["security.set", { feature: "dependabot_alerts", enabled: false }],
+        [
+          "rulesets.create",
+          {
+            name: "x",
+            target: "branch",
+            enforcement: "active",
+            include: ["~ALL"],
+            rules: [{ type: "deletion" }],
+          },
+        ],
+        ["rulesets.edit", { ruleset_id: 41, enforcement: "disabled" }],
+        ["pages.set", { https_enforced: false }],
+      ];
+      for (const [name, input] of all)
+        expect(await refused(name, { repo: APP, ...input })).toContain(
+          "switched off in this connection",
+        );
+      expect(asked).toEqual([]);
+      // One switch opens its own area only.
+      allow("pages");
+      expect(await refused("rulesets.edit", { repo: APP, ...all[2]![1] })).toContain(
+        "switched off",
+      );
+      allow("security", "ruleset");
+      for (const [name, input] of all)
+        expect(await refused(name, { repo: FOREIGN, ...input })).toContain("not allowed");
+      expect(asked).toEqual([]);
+    });
+
+    it("shows the state of the security features, and what it cannot see", async () => {
+      const text = await run("security.get", { repo: APP });
+      for (const line of [
+        "(dependabot_alerts): on",
+        "(dependabot_security_updates): off",
+        "(private_vulnerability_reporting): off",
+        "(secret_scanning): on",
+        "(code_scanning_default_setup): off",
+      ])
+        expect(framed(text).inside).toContain(line);
+      special = (a) =>
+        a.path === `/repos/${APP}`
+          ? { json: { visibility: "public" } }
+          : a.path.endsWith("/vulnerability-alerts")
+            ? { status: 404, json: { message: "Not Found" } }
+            : undefined;
+      const blind = await run("security.get", { repo: APP });
+      expect(blind).toContain("(secret_scanning): GitHub does not tell; the token needs the right");
+      expect(blind).toContain("(dependabot_alerts): not found (404), or the token has no access");
+    });
+
+    it("switches one feature with exactly one request, after a preview with old and new", async () => {
+      allow("security");
+      const shown = await preview("security.set", {
+        repo: APP,
+        feature: "secret_scanning",
+        enabled: false,
+      });
+      expect(changes()).toEqual([]);
+      expect(framed(shown).outside).toContain("New: off\nCareful: this switches a protection off.");
+      expect(framed(shown).inside).toBe("on\n");
+      for (const [feature, enabled, method, path, body] of [
+        [
+          "secret_scanning",
+          false,
+          "PATCH",
+          "",
+          { security_and_analysis: { secret_scanning: off } },
+        ],
+        ["dependabot_alerts", false, "DELETE", "/vulnerability-alerts", null],
+        ["dependabot_security_updates", true, "PUT", "/automated-security-fixes", null],
+        ["private_vulnerability_reporting", true, "PUT", "/private-vulnerability-reporting", null],
+        [
+          "code_scanning_default_setup",
+          true,
+          "PATCH",
+          "/code-scanning/default-setup",
+          { state: "configured" },
+        ],
+      ] as const) {
+        asked = [];
+        expect(await run("security.set", { repo: APP, feature, enabled })).toContain(
+          "Done: Security feature",
+        );
+        const sent = changes();
+        expect(sent.map((a) => [a.method, a.path])).toEqual([[method, `/repos/${APP}${path}`]]);
+        expect(sent[0]!.raw ? JSON.parse(sent[0]!.raw) : null).toEqual(body);
+      }
+    });
+
+    it("does nothing when the feature is so already, and says when GitHub left it as it was", async () => {
+      allow("security");
+      const feature = { repo: APP, feature: "secret_scanning" };
+      expect(await refused("security.set", { ...feature, enabled: true })).toContain("already on");
+      expect(changes()).toEqual([]);
+      special = (a) => (a.method === "PATCH" ? { json: REPOSITORY } : undefined);
+      expect(await refused("security.set", { ...feature, enabled: false })).toContain(
+        "still not off",
+      );
+    });
+
+    it("lists rulesets and reads one whole", async () => {
+      const list = framed(await run("rulesets.list", { repo: APP }));
+      expect(list.outside).toContain("2 rulesets");
+      expect(list.inside).toContain("- 41, branch, active: Protect main\n");
+      expect(list.inside).toContain("From above (set by the owner, cannot be changed here)");
+      const { inside } = framed(await run("rulesets.get", { repo: APP, ruleset_id: 41 }));
+      expect(inside).toContain("Holds for: ~DEFAULT_BRANCH\nExcept: none\nMay bypass it:\n");
+      expect(inside).toContain('"actor_type":"RepositoryRole"');
+      expect(inside).toContain(
+        '- deletion\n- pull_request {"required_approving_review_count":1}\n',
+      );
+    });
+
+    it("edits only the parts given, sends the rest as it stands, and names rules that go away", async () => {
+      allow("ruleset");
+      const input = {
+        repo: APP,
+        ruleset_id: 41,
+        rules: [{ type: "pull_request", parameters: { required_approving_review_count: 2 } }],
+      };
+      const shown = framed(await preview("rulesets.edit", input));
+      expect(changes()).toEqual([]);
+      expect(shown.outside).toContain('- pull_request {"required_approving_review_count":2}');
+      expect(shown.outside).toContain("Careful: the rule deletion goes away.");
+      expect(shown.inside).toContain('- pull_request {"required_approving_review_count":1}');
+      expect(shown.inside).not.toContain("bypass");
+      await run("rulesets.edit", input);
+      const [sent] = changes();
+      expect([sent!.method, sent!.path]).toEqual(["PUT", `/repos/${APP}/rulesets/41`]);
+      const { name, target, enforcement, conditions, bypass_actors } = RULESET;
+      expect(JSON.parse(sent!.raw)).toEqual({
+        name,
+        target,
+        enforcement,
+        conditions,
+        bypass_actors,
+        rules: input.rules,
+      });
+      expect(
+        framed(
+          await preview("rulesets.edit", { repo: APP, ruleset_id: 41, enforcement: "disabled" }),
+        ).outside,
+      ).toContain("protects nothing");
+    });
+
+    it("edits no ruleset of the owner, and none whose bypass list it cannot see", async () => {
+      allow("ruleset");
+      const change = { repo: APP, enforcement: "disabled" };
+      expect(await refused("rulesets.edit", { ...change, ruleset_id: 42 })).toContain(
+        "set by the owner",
+      );
+      special = (a) =>
+        a.path.endsWith("/rulesets/41")
+          ? { json: { ...RULESET, bypass_actors: undefined } }
+          : undefined;
+      expect(await refused("rulesets.edit", { ...change, ruleset_id: 41 })).toContain(
+        "could drop them",
+      );
+      expect(changes()).toEqual([]);
+    });
+
+    it("creates a ruleset as shown", async () => {
+      allow("ruleset");
+      const input = {
+        repo: APP,
+        name: "Tags",
+        target: "tag",
+        enforcement: "active",
+        include: ["refs/tags/v*"],
+        rules: [{ type: "deletion" }],
+      };
+      expect(await preview("rulesets.create", input)).toContain(
+        "Name: Tags\nEnforcement: active\nHolds for: refs/tags/v*\nRules:\n- deletion\n",
+      );
+      expect(changes()).toEqual([]);
+      await run("rulesets.create", input);
+      expect(JSON.parse(changes()[0]!.raw)).toEqual({
+        name: "Tags",
+        target: "tag",
+        enforcement: "active",
+        rules: [{ type: "deletion" }],
+        conditions: { ref_name: { include: ["refs/tags/v*"], exclude: [] } },
+      });
+      expect(await refused("rulesets.create", { ...input, include: undefined })).toContain(
+        "Name in include",
+      );
+    });
+
+    it("shows and changes Pages, the source whole", async () => {
+      allow("pages");
+      const { inside } = framed(await run("pages.get", { repo: APP }));
+      expect(inside).toContain(
+        "Branch: gh-pages, folder /\nOwn domain: none\nHTTPS enforced: yes\n",
+      );
+      const input = { repo: APP, path: "/docs", custom_domain: "docs.example.org" };
+      const shown = framed(await preview("pages.set", input));
+      expect(shown.outside).toContain(
+        "Branch: gh-pages, folder /docs\nOwn domain: docs.example.org\n",
+      );
+      expect(shown.outside).toContain("public on the web");
+      expect(changes()).toEqual([]);
+      await run("pages.set", input);
+      expect([changes()[0]!.method, JSON.parse(changes()[0]!.raw)]).toEqual([
+        "PUT",
+        {
+          build_type: "legacy",
+          source: { branch: "gh-pages", path: "/docs" },
+          cname: "docs.example.org",
+        },
+      ]);
+      asked = [];
+      await run("pages.set", { repo: APP, custom_domain: "", https_enforced: false });
+      expect(JSON.parse(changes()[0]!.raw)).toEqual({ cname: null, https_enforced: false });
+    });
+
+    it("sets Pages up where there is none, and warns when the repository is private", async () => {
+      allow("pages");
+      special = (a) =>
+        a.path === `/repos/${APP}`
+          ? { json: { visibility: "private", has_pages: false } }
+          : a.method === "POST"
+            ? { status: 201, json: PAGES }
+            : undefined;
+      expect(await run("pages.get", { repo: APP })).toContain("has no GitHub Pages site");
+      expect(await refused("pages.set", { repo: APP, https_enforced: true })).toContain(
+        "no Pages site yet",
+      );
+      const input = { repo: APP, build_type: "workflow" };
+      expect(await preview("pages.set", input)).toContain(
+        "this repository is not public, the site most likely is",
+      );
+      await run("pages.set", input);
+      expect([changes()[0]!.method, changes()[0]!.raw]).toEqual([
+        "POST",
+        '{"build_type":"workflow"}',
+      ]);
     });
   });
 

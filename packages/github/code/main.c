@@ -1,6 +1,6 @@
 /*
- * The github package of CustosHome: code scanning alerts, Dependabot alerts, discussions and security
- * advisories of the GitHub repositories listed in the settings of a connection, with a fine-grained token.
+ * The github package of CustosHome: code scanning alerts, Dependabot alerts, discussions, security
+ * advisories and settings of the GitHub repositories listed in the settings of a connection, with a fine-grained token.
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
  *   {"action":"tool","tool":"discussions.get","input":{...},"preview":false,
@@ -11,7 +11,8 @@
  * - Reach a repository that is not in the settings. Every path and query is built here from an entry of that list;
  *   what comes back by node id or search is checked against the list again.
  * - Run a query of the caller: GraphQL documents are fixed texts below, the input goes in as variables only.
- * - Read secret scanning alerts, or delete anything. There is no such request in this file.
+ * - Read secret scanning alerts, or delete anything. There is no such request in this file; the one "DELETE" is how
+ *   GitHub wants a security feature switched off.
  * - Show or log the token.
  *
  * Text from GitHub (titles, comments, alert messages) may be written by strangers. It stands between marks with a
@@ -197,6 +198,7 @@ static char *repos[REPOS_MAX];
 static int repo_count;
 static int warn_days = 14;
 static int allow_alert_changes;
+static int allow_security_changes, allow_ruleset_changes, allow_pages_changes;
 static int preview_mode;
 static const char *tool_name = "";
 /* When the token ends, as GitHub says with every answer; empty: GitHub named no end. */
@@ -1708,6 +1710,532 @@ static int32_t advisories_edit(const JValue *in) {
   return finish(&t);
 }
 
+/* ---- Repository settings: security features, rulesets, Pages ---- */
+
+#define ADMIN_READ "Administration: read"
+#define ADMIN_WRITE "Administration: write"
+#define PAGES_READ "Pages: read"
+#define PAGES_WRITE "Pages: write\" and \"Administration: write"
+#define METADATA_READ "Metadata: read"
+
+/* A value of a call or of an answer as JSON again. */
+static void json_write(Text *t, const JValue *v) {
+  if (!v || v->type == J_NULL) puts_(t, "null");
+  else if (v->type == J_TRUE || v->type == J_FALSE) puts_(t, v->type == J_TRUE ? "true" : "false");
+  else if (v->type == J_STRING) jstr(t, v->string);
+  else if (v->type == J_NUMBER) add(t, "%.15g", v->number);
+  else {
+    puts_(t, v->type == J_ARRAY ? "[" : "{");
+    for (const JValue *x = v->child; x; x = x->next) {
+      if (v->type == J_OBJECT) {
+        jstr(t, x->key);
+        puts_(t, ":");
+      }
+      json_write(t, x);
+      if (x->next) puts_(t, ",");
+    }
+    puts_(t, v->type == J_ARRAY ? "]" : "}");
+  }
+}
+
+static int32_t area_off(const char *what) {
+  Text t = {0};
+  add(&t,
+      "Changing %s is switched off in this connection. The person can switch it on in the settings of the connection; "
+      "its token then needs the right \"" ADMIN_WRITE "\". That right allows far more, so a second connection with its "
+      "own token is the better place for it.",
+      what);
+  return failed(&t);
+}
+
+/* /repos/<repo><below>. `below` is written here, never taken from the input. */
+static Answer repo_http(const char *repo, const char *below, const char *method, const char *body) {
+  Text path = {0};
+  add(&path, "/repos/%s%s", repo, below);
+  Answer a = http(method, path.s, body);
+  if (*below) after_refusal(&a, repo);
+  return a;
+}
+
+static int went_well(const Answer *a) { return a->status >= 200 && a->status < 300; }
+
+/* Sends one change that was shown before, and logs it with its target and text. */
+static int32_t send_change(const char *target, const char *repo, const char *below, const char *method,
+                           const char *body, const char *shown, const char *right, const char *link, Answer *out) {
+  log_text(target, shown);
+  Answer a = repo_http(repo, below, method, body);
+  if (out) *out = a;
+  if (!went_well(&a)) {
+    Text why = {0};
+    problem(&why, &a, right);
+    return write_failed(target, "Nothing was changed", &why, a.status);
+  }
+  Text t = {0};
+  add(&t, "Done: %s.\nhttps://github.com/%s%s", target, repo, link);
+  basis_log(1, t.s, (int32_t)t.len);
+  return finish(&t);
+}
+
+/* ---- Security features ---- */
+
+typedef struct {
+  const char *key, *label;
+  const char *below; /* its own path, switched with a request of its own; NULL: part of the repository's settings */
+} Feature;
+
+static const Feature FEATURES[] = {
+    {"dependabot_alerts", "Dependabot alerts", "/vulnerability-alerts"},
+    {"dependabot_security_updates", "Dependabot security updates", "/automated-security-fixes"},
+    {"private_vulnerability_reporting", "Private vulnerability reporting", "/private-vulnerability-reporting"},
+    {"secret_scanning", "Secret scanning", NULL},
+    {"secret_scanning_push_protection", "Push protection of secret scanning", NULL},
+    {"secret_scanning_non_provider_patterns", "Secret scanning of generic patterns", NULL},
+    {"code_scanning_default_setup", "Code scanning default setup", "/code-scanning/default-setup"},
+};
+#define FEATURE_COUNT ((int)(sizeof FEATURES / sizeof *FEATURES))
+
+/* Whether a feature is on: 1, 0, or -1 with the reason in *t. The state goes to *t too. */
+static int feature_state(Text *t, const Feature *f, const char *repo, const JValue *repository) {
+  int on = -1;
+  if (!f->below || !strcmp(f->key, "dependabot_security_updates")) {
+    const char *status = path_str(json_get(repository, "security_and_analysis"), f->key, "status", NULL);
+    if (!status) puts_(t, "GitHub does not tell; the token needs the right \"" ADMIN_READ "\", or the plan has no such feature");
+    else {
+      on = !strcmp(status, "enabled");
+      puts_(t, on ? "on" : "off");
+    }
+    return on;
+  }
+  Answer a = repo_http(repo, f->below, "GET", NULL);
+  const char *message = json_str(a.json, "message", "");
+  if (!strcmp(f->key, "dependabot_alerts")) {
+    if (a.status == 204) on = 1;
+    else if (a.status == 404 && strstr(message, "disabled")) on = 0;
+  } else if (a.status == 200 && !strcmp(f->key, "private_vulnerability_reporting")) on = json_true(a.json, "enabled");
+  else if (a.status == 200) on = !strcmp(json_str(a.json, "state", ""), "configured");
+  if (on < 0) problem(t, &a, ADMIN_READ);
+  else puts_(t, on ? "on" : "off");
+  if (on == 1 && !strcmp(f->key, "code_scanning_default_setup")) {
+    add(t, ", queries %s, languages ", json_str(a.json, "query_suite", "?"));
+    for (JValue *x = items_of(a.json, "languages"); x; x = x->next)
+      add(t, "%s%s", x->type == J_STRING ? x->string : "?", x->next ? ", " : "");
+  }
+  return on;
+}
+
+static int32_t security_get(const JValue *in) {
+  Text why = {0}, t = {0}, b = {0};
+  const char *repo = repo_of(in, &why);
+  if (!repo) return failed(&why);
+  Answer r = repo_http(repo, "", "GET", NULL);
+  if (r.status != 200 || !r.json) return fail_with("The repository could not be read", &r, METADATA_READ);
+  for (int i = 0; i < FEATURE_COUNT; i++) {
+    add(&b, "%s (%s): ", FEATURES[i].label, FEATURES[i].key);
+    feature_state(&b, &FEATURES[i], repo, r.json);
+    puts_(&b, "\n");
+  }
+  add(&t, "Security features of %s (%s)\nhttps://github.com/%s/settings/security_analysis\n", repo,
+      json_str(r.json, "visibility", "?"), repo);
+  puts_(&t, "A code scanning workflow in the repository is separate from the default setup.\n");
+  frame(&t, &b);
+  return finish(&t);
+}
+
+static int32_t security_set(const JValue *in) {
+  if (!allow_security_changes) return area_off("security features");
+  Text why = {0};
+  const char *repo = repo_of(in, &why), *key = json_str(in, "feature", ""), *suite = json_str(in, "query_suite", "");
+  if (!repo) return failed(&why);
+  const Feature *f = NULL;
+  for (int i = 0; i < FEATURE_COUNT; i++)
+    if (!strcmp(FEATURES[i].key, key)) f = &FEATURES[i];
+  const JValue *wanted = json_get(in, "enabled");
+  if (!f || !wanted || (wanted->type != J_TRUE && wanted->type != J_FALSE))
+    return refuse("Name one feature, and enabled as true or false.");
+  int on = wanted->type == J_TRUE, setup = !strcmp(key, "code_scanning_default_setup");
+  if (*suite && (!setup || !on || (strcmp(suite, "default") && strcmp(suite, "extended"))))
+    return refuse("query_suite is default or extended, and only for switching on code_scanning_default_setup.");
+  Answer r = repo_http(repo, "", "GET", NULL);
+  if (r.status != 200 || !r.json) return fail_with("The repository could not be read", &r, METADATA_READ);
+  Text old = {0}, target = {0}, shown = {0}, body = {0};
+  int now = feature_state(&old, f, repo, r.json);
+  if (now == on && !*suite) {
+    add(&why, "%s is already %s in %s.", f->label, on ? "on" : "off", repo);
+    return failed(&why);
+  }
+  add(&target, "Security feature of %s: %s", repo, f->label);
+  add(&shown, "%s%s%s", on ? "on" : "off", *suite ? ", queries " : "", suite);
+  if (preview_mode) {
+    Text t = {0};
+    add(&t, "%s\nhttps://github.com/%s/settings/security_analysis\nNew: %s\n", target.s, repo, shown.s);
+    if (!on) puts_(&t, "Careful: this switches a protection off.\n");
+    if (on && setup) puts_(&t, "It starts a scan and scans from then on, which uses GitHub Actions minutes in a private repository.\n");
+    if (on && !f->below && strcmp(json_str(r.json, "visibility", ""), "public"))
+      puts_(&t, "Careful: in a repository that is not public this can need a paid licence of GitHub.\n");
+    puts_(&t, "Now:\n");
+    frame(&t, &old);
+    return finish(&t);
+  }
+  const char *method = on ? "PUT" : "DELETE";
+  if (setup) {
+    method = "PATCH";
+    add(&body, "{\"state\":\"%s\"", on ? "configured" : "not-configured");
+    if (*suite) add(&body, ",\"query_suite\":\"%s\"", suite);
+    puts_(&body, "}");
+  } else if (!f->below) {
+    method = "PATCH";
+    add(&body, "{\"security_and_analysis\":{\"%s\":{\"status\":\"%s\"}}}", key, on ? "enabled" : "disabled");
+  }
+  Answer a = {0};
+  int32_t done = send_change(target.s, repo, f->below ? f->below : "", method, body.s, shown.s, ADMIN_WRITE,
+                             "/settings/security_analysis", &a);
+  /* GitHub answers 200 also when it left the feature as it was, for instance because the plan does not have it. */
+  if (went_well(&a) && !f->below &&
+      strcmp(path_str(json_get(a.json, "security_and_analysis"), key, "status", "?"), on ? "enabled" : "disabled")) {
+    add(&why, "GitHub took the request, but %s is still not %s in %s. The plan may not have it, or it depends on another feature.",
+        f->label, on ? "on" : "off", repo);
+    basis_log(2, why.s, (int32_t)why.len);
+    return failed(&why);
+  }
+  return done;
+}
+
+/* ---- Rulesets ---- */
+
+static int32_t rulesets_list(const JValue *in) {
+  Text why = {0}, t = {0}, b = {0};
+  const char *repo = repo_of(in, &why);
+  if (!repo) return failed(&why);
+  Answer a = repo_http(repo, "/rulesets?per_page=100", "GET", NULL);
+  if (a.status != 200 || !a.json) return fail_with("The rulesets could not be read", &a, METADATA_READ);
+  int n = 0;
+  for (JValue *x = items(a.json); x; x = x->next, n++) {
+    add(&b, "- %d, %s, %s: ", number_of(x, "id", 0), json_str(x, "target", "?"), json_str(x, "enforcement", "?"));
+    TITLE(&b, json_str(x, "name", "?"));
+    if (strcmp(json_str(x, "source_type", "Repository"), "Repository")) puts_(&b, " (set by the owner, cannot be changed here)");
+    puts_(&b, "\n");
+  }
+  add(&t, "%s%d ruleset%s in %s.\nhttps://github.com/%s/rules\n", *a.next ? "At least " : "", n, n == 1 ? "" : "s", repo, repo);
+  if (n) frame(&t, &b);
+  return finish(&t);
+}
+
+static void patterns(Text *t, const char *label, const JValue *list) {
+  add(t, "%s: ", label);
+  if (!items(list)) puts_(t, "none");
+  for (JValue *x = items(list); x; x = x->next) add(t, "%s%s", x->type == J_STRING ? x->string : "?", x->next ? ", " : "");
+  puts_(t, "\n");
+}
+
+/* A list of objects, one per line and whole, so that nothing of a rule goes unseen. */
+static void objects(Text *t, const char *label, const JValue *list) {
+  add(t, "%s:%s\n", label, items(list) ? "" : " none");
+  for (JValue *x = items(list); x; x = x->next) {
+    const char *type = json_str(x, "type", NULL);
+    const JValue *parameters = json_get(x, "parameters");
+    puts_(t, "- ");
+    if (type) {
+      puts_(t, type);
+      if (parameters && items(parameters)) {
+        puts_(t, " ");
+        json_write(t, parameters);
+      }
+    } else json_write(t, x);
+    puts_(t, "\n");
+  }
+}
+
+static const char *const RULESET_PARTS[] = {"name", "enforcement", "include", "exclude", "bypass_actors", "rules"};
+#define RULESET_PART_COUNT 6
+
+/* A part of a ruleset: of the call (`in`), where the refs stand flat, or of GitHub's answer. */
+static const JValue *ruleset_part(const JValue *v, const char *key) {
+  const JValue *x = json_get(v, key);
+  if (x || (strcmp(key, "include") && strcmp(key, "exclude"))) return x;
+  return json_get(json_get(json_get(v, "conditions"), "ref_name"), key);
+}
+
+static void show_part(Text *t, const JValue *v, const char *key) {
+  const JValue *x = ruleset_part(v, key);
+  if (!strcmp(key, "name")) add(t, "Name: %s\n", x && x->type == J_STRING ? x->string : "?");
+  else if (!strcmp(key, "enforcement")) add(t, "Enforcement: %s\n", x && x->type == J_STRING ? x->string : "?");
+  else if (!strcmp(key, "include")) patterns(t, "Holds for", x);
+  else if (!strcmp(key, "exclude")) patterns(t, "Except", x);
+  else if (!strcmp(key, "bypass_actors")) objects(t, "May bypass it", x);
+  else objects(t, "Rules", x);
+}
+
+/* The number of a ruleset as a path, or refused. */
+static int ruleset_path(Text *path, const JValue *in) {
+  int id = number_of(in, "ruleset_id", 0);
+  if (id) add(path, "/rulesets/%d", id);
+  return id;
+}
+
+static int32_t rulesets_get(const JValue *in) {
+  Text why = {0}, path = {0}, t = {0}, b = {0}, whole = {0};
+  const char *repo = repo_of(in, &why);
+  if (!repo) return failed(&why);
+  int id = ruleset_path(&path, in);
+  if (!id) return refuse("ruleset_id is a number from github.rulesets.list.");
+  Answer a = repo_http(repo, path.s, "GET", NULL);
+  if (a.status != 200 || !a.json) return fail_with("The ruleset could not be read", &a, METADATA_READ);
+  for (int i = 0; i < RULESET_PART_COUNT; i++) {
+    if (!strcmp(RULESET_PARTS[i], "bypass_actors") && !json_get(a.json, "bypass_actors"))
+      puts_(&whole, "May bypass it: GitHub does not tell; the token needs the right \"" ADMIN_WRITE "\"\n");
+    else show_part(&whole, a.json, RULESET_PARTS[i]);
+  }
+  foreign(&b, whole.s, BLOCK_MAX, 0);
+  puts_(&b, "\n");
+  history_line(&b, json_str(a.json, "updated_at", NULL), "last changed\n", NULL);
+  add(&t, "Ruleset %d of %s, for a %s\nhttps://github.com/%s/rules/%d\n", id, repo, json_str(a.json, "target", "?"), repo, id);
+  frame(&t, &b);
+  return finish(&t);
+}
+
+/* The whole ruleset as GitHub takes it: what the call names, the rest as it stands now (`old`). GitHub's docs do not say
+ * what becomes of a part left out, so nothing is left out. */
+static void ruleset_body(Text *t, const JValue *in, const JValue *old, const char *target) {
+  puts_(t, "{\"target\":");
+  jstr(t, target);
+  for (int i = 0; i < RULESET_PART_COUNT; i++) {
+    const char *key = RULESET_PARTS[i];
+    if (!strcmp(key, "include") || !strcmp(key, "exclude")) continue;
+    const JValue *x = json_get(in, key);
+    if (!x) x = json_get(old, key);
+    if (!x) continue;
+    add(t, ",\"%s\":", key);
+    json_write(t, x);
+  }
+  if (strcmp(target, "push")) {
+    puts_(t, ",\"conditions\":{\"ref_name\":{");
+    for (int i = 0; i < 2; i++) {
+      const char *key = i ? "exclude" : "include";
+      const JValue *x = json_get(in, key);
+      if (!x) x = ruleset_part(old, key);
+      add(t, "%s\"%s\":", i ? "," : "", key);
+      if (x) json_write(t, x);
+      else puts_(t, "[]");
+    }
+    puts_(t, "}}");
+  } else if (json_get(old, "conditions")) {
+    puts_(t, ",\"conditions\":");
+    json_write(t, json_get(old, "conditions"));
+  }
+  puts_(t, "}");
+}
+
+/* The parts the call names, as they will stand. */
+static int new_parts(Text *t, const JValue *in) {
+  int n = 0;
+  for (int i = 0; i < RULESET_PART_COUNT; i++)
+    if (json_get(in, RULESET_PARTS[i])) {
+      show_part(t, in, RULESET_PARTS[i]);
+      n++;
+    }
+  return n;
+}
+
+static void ruleset_warnings(Text *t, const JValue *in, const JValue *old) {
+  const char *mode = json_str(in, "enforcement", NULL);
+  if (mode && strcmp(mode, "active")) puts_(t, "Careful: with this the ruleset protects nothing until it is active again.\n");
+  if (items(json_get(in, "bypass_actors"))) puts_(t, "Careful: whoever may bypass the ruleset is not held by it.\n");
+  for (JValue *x = old && json_get(in, "rules") ? items_of(old, "rules") : NULL; x; x = x->next) {
+    const char *type = json_str(x, "type", "?");
+    int kept = 0;
+    for (JValue *y = items_of(in, "rules"); y; y = y->next) kept |= !strcmp(json_str(y, "type", ""), type);
+    if (!kept) {
+      puts_(t, "Careful: the rule ");
+      TITLE(t, type);
+      puts_(t, " goes away.\n");
+    }
+  }
+}
+
+static int32_t rulesets_create(const JValue *in) {
+  if (!allow_ruleset_changes) return area_off("rulesets");
+  Text why = {0}, shown = {0}, target = {0}, body = {0};
+  const char *repo = repo_of(in, &why), *name = json_str(in, "name", ""), *kind = json_str(in, "target", "");
+  if (!repo) return failed(&why);
+  if (!name[strspn(name, " \t\r\n")] || !*kind || !*json_str(in, "enforcement", "") || !items(json_get(in, "rules")))
+    return refuse("A new ruleset needs name, target, enforcement and at least one rule.");
+  int push = !strcmp(kind, "push");
+  if (push ? json_get(in, "include") || json_get(in, "exclude") : !items(json_get(in, "include")))
+    return refuse(push ? "A push ruleset holds for the whole repository; leave include and exclude out."
+                       : "Name in include what the ruleset holds for, e.g. ~DEFAULT_BRANCH.");
+  new_parts(&shown, in);
+  add(&target, "New %s ruleset in %s", kind, repo);
+  if (preview_mode) {
+    Text t = {0};
+    add(&t, "%s\nhttps://github.com/%s/settings/rules\n", target.s, repo);
+    show_body(&t, "Ruleset", shown.s);
+    ruleset_warnings(&t, in, NULL);
+    return finish(&t);
+  }
+  ruleset_body(&body, in, NULL, kind);
+  return send_change(target.s, repo, "/rulesets", "POST", body.s, shown.s, ADMIN_WRITE, "/rules", NULL);
+}
+
+static int32_t rulesets_edit(const JValue *in) {
+  if (!allow_ruleset_changes) return area_off("rulesets");
+  Text why = {0}, path = {0}, shown = {0}, target = {0}, body = {0}, link = {0};
+  const char *repo = repo_of(in, &why);
+  if (!repo) return failed(&why);
+  int id = ruleset_path(&path, in);
+  if (!id) return refuse("ruleset_id is a number from github.rulesets.list.");
+  if (!new_parts(&shown, in)) return refuse("Name at least one part to change.");
+  const char *name = json_str(in, "name", NULL);
+  if (name && !name[strspn(name, " \t\r\n")]) return refuse("name is empty.");
+  Answer a = repo_http(repo, path.s, "GET", NULL);
+  if (a.status != 200 || !a.json) return fail_with("The ruleset could not be read", &a, METADATA_READ);
+  if (strcmp(json_str(a.json, "source_type", "Repository"), "Repository"))
+    return refuse("This ruleset is set by the owner for several repositories; it can only be changed there.");
+  if (!json_get(a.json, "bypass_actors"))
+    return refuse("GitHub does not tell who may bypass this ruleset, so a change could drop them. The token needs the "
+                  "right \"" ADMIN_WRITE "\".");
+  const char *kind = json_str(a.json, "target", "branch");
+  if (!strcmp(kind, "push") && (json_get(in, "include") || json_get(in, "exclude")))
+    return refuse("A push ruleset holds for the whole repository; leave include and exclude out.");
+  add(&target, "Edit of ruleset %d in %s", id, repo);
+  add(&link, "/rules/%d", id);
+  if (preview_mode) {
+    Text t = {0}, old = {0}, b = {0};
+    add(&t, "%s\nhttps://github.com/%s%s\n", target.s, repo, link.s);
+    show_body(&t, "New", shown.s);
+    ruleset_warnings(&t, in, a.json);
+    if (!json_get(in, "name")) show_part(&old, a.json, "name");
+    for (int i = 0; i < RULESET_PART_COUNT; i++)
+      if (json_get(in, RULESET_PARTS[i])) show_part(&old, a.json, RULESET_PARTS[i]);
+    foreign(&b, old.s, BLOCK_MAX, 0);
+    puts_(&t, "It replaces what stands there now; every other part stays:\n");
+    frame(&t, &b);
+    return finish(&t);
+  }
+  ruleset_body(&body, in, a.json, kind);
+  return send_change(target.s, repo, path.s, "PUT", body.s, shown.s, ADMIN_WRITE, link.s, NULL);
+}
+
+/* ---- Pages ---- */
+
+/* The Pages site: 1 with *a, 0 when there is none, -1 with *why. A 404 alone could also mean a missing right. */
+static int pages_site(const char *repo, Answer *a, JValue **repository, Text *why) {
+  Answer r = repo_http(repo, "", "GET", NULL);
+  if (r.status != 200 || !r.json) {
+    problem(why, &r, METADATA_READ);
+    return -1;
+  }
+  *repository = r.json;
+  if (!json_true(r.json, "has_pages")) return 0;
+  *a = repo_http(repo, "/pages", "GET", NULL);
+  if (a->status == 200 && a->json) return 1;
+  problem(why, a, PAGES_READ);
+  return -1;
+}
+
+static void pages_text(Text *t, const JValue *p) {
+  const JValue *source = json_get(p, "source");
+  int workflow = !strcmp(json_str(p, "build_type", "legacy"), "workflow");
+  puts_(t, "Address: ");
+  TITLE(t, json_str(p, "html_url", "?"));
+  add(t, "\nBuilt by: %s\n", workflow ? "a GitHub Actions workflow" : "GitHub, from a branch");
+  if (!workflow && source && source->type == J_OBJECT) {
+    puts_(t, "Branch: ");
+    TITLE(t, json_str(source, "branch", "?"));
+    add(t, ", folder %s\n", json_str(source, "path", "/"));
+  }
+  puts_(t, "Own domain: ");
+  TITLE(t, json_str(p, "cname", "none"));
+  add(t, "\nHTTPS enforced: %s\n", json_true(p, "https_enforced") ? "yes" : "no");
+}
+
+static int32_t pages_get(const JValue *in) {
+  Text why = {0}, t = {0}, b = {0};
+  const char *repo = repo_of(in, &why);
+  if (!repo) return failed(&why);
+  Answer a = {0};
+  JValue *repository = NULL;
+  int site = pages_site(repo, &a, &repository, &why);
+  if (site < 0) return fail_why("GitHub Pages could not be read", &why);
+  if (!site) {
+    add(&t, "%s has no GitHub Pages site.\nhttps://github.com/%s/settings/pages", repo, repo);
+    return finish(&t);
+  }
+  pages_text(&b, a.json);
+  add(&b, "State: %s\n", json_str(a.json, "status", "not built yet"));
+  add(&t, "GitHub Pages of %s\nhttps://github.com/%s/settings/pages\n", repo, repo);
+  frame(&t, &b);
+  return finish(&t);
+}
+
+static int32_t pages_set(const JValue *in) {
+  if (!allow_pages_changes) return area_off("GitHub Pages");
+  Text why = {0}, target = {0}, shown = {0}, body = {0};
+  const char *repo = repo_of(in, &why), *build = json_str(in, "build_type", NULL), *branch = json_str(in, "branch", NULL);
+  const char *folder = json_str(in, "path", NULL), *domain = json_str(in, "custom_domain", NULL);
+  const JValue *https = json_get(in, "https_enforced");
+  if (!repo) return failed(&why);
+  if (!build && !branch && !folder && !domain && !https) return refuse("Name at least one part to change.");
+  if (build && !strcmp(build, "workflow") && (branch || folder))
+    return refuse("With build_type workflow there is no branch and no path: the workflow decides what is published.");
+  Answer a = {0};
+  JValue *repository = NULL;
+  int site = pages_site(repo, &a, &repository, &why);
+  if (site < 0) return fail_why("GitHub Pages could not be read", &why);
+  if (!site && (domain || https))
+    return refuse("There is no Pages site yet. Set it up first with build_type or branch; domain and HTTPS come after.");
+  const JValue *source = site ? json_get(a.json, "source") : NULL;
+  int from_branch = branch || folder || (build && !strcmp(build, "legacy"));
+  if (from_branch) {
+    if (!branch) branch = json_str(source, "branch", NULL);
+    if (!folder) folder = json_str(source, "path", "/");
+    if (!branch || !*branch) return refuse("Name the branch to publish from.");
+    build = "legacy";
+  }
+  puts_(&body, "{");
+  if (build) {
+    add(&body, "\"build_type\":\"%s\"", build);
+    add(&shown, "Built by: %s\n", from_branch ? "GitHub, from a branch" : "a GitHub Actions workflow");
+  }
+  if (from_branch) {
+    puts_(&body, ",\"source\":{\"branch\":");
+    jstr(&body, branch);
+    puts_(&body, ",\"path\":");
+    jstr(&body, folder);
+    puts_(&body, "}");
+    add(&shown, "Branch: %s, folder %s\n", branch, folder);
+  }
+  if (domain) {
+    puts_(&body, body.len > 1 ? ",\"cname\":" : "\"cname\":");
+    if (*domain) jstr(&body, domain);
+    else puts_(&body, "null");
+    add(&shown, "Own domain: %s\n", *domain ? domain : "none");
+  }
+  if (https) {
+    add(&body, "%s\"https_enforced\":%s", body.len > 1 ? "," : "", https->type == J_TRUE ? "true" : "false");
+    add(&shown, "HTTPS enforced: %s\n", https->type == J_TRUE ? "yes" : "no");
+  }
+  puts_(&body, "}");
+  add(&target, "%s of %s", site ? "Change of GitHub Pages" : "New GitHub Pages site", repo);
+  if (preview_mode) {
+    Text t = {0}, old = {0};
+    add(&t, "%s\nhttps://github.com/%s/settings/pages\n", target.s, repo);
+    show_body(&t, "New", shown.s);
+    if (from_branch || !site) {
+      puts_(&t, "What it publishes is public on the web.\n");
+      if (strcmp(json_str(repository, "visibility", ""), "public"))
+        puts_(&t, "Careful: this repository is not public, the site most likely is.\n");
+    }
+    if (https && https->type != J_TRUE) puts_(&t, "Careful: visitors can then come without encryption.\n");
+    if (domain) puts_(&t, "Careful: the address of the site changes; the DNS entry of an own domain must point to GitHub.\n");
+    if (!site) return finish(&t);
+    pages_text(&old, a.json);
+    puts_(&t, "Now:\n");
+    frame(&t, &old);
+    return finish(&t);
+  }
+  return send_change(target.s, repo, "/pages", site ? "PUT" : "POST", body.s, shown.s, PAGES_WRITE, "/settings/pages", NULL);
+}
+
 /* ---- Access: what the token can do, and until when ---- */
 
 static int probe(Text *t, const char *repo, const char *kind, const char *label, const char *right) {
@@ -1771,8 +2299,10 @@ static int32_t access_check(void) {
     puts_(&t, "GitHub names no end date, so the token most likely does not expire; "
               "https://github.com/settings/personal-access-tokens shows it.\n");
   add(&t, "Repositories of this connection (%d):\n%s", repo_count, str(&lines));
-  add(&t, "Dismissing and reopening code scanning alerts: switched %s in the settings.",
+  add(&t, "Dismissing and reopening code scanning alerts: switched %s in the settings.\n",
       allow_alert_changes ? "on" : "off");
+  add(&t, "Changing security features: %s, rulesets: %s, GitHub Pages: %s.", allow_security_changes ? "on" : "off",
+      allow_ruleset_changes ? "on" : "off", allow_pages_changes ? "on" : "off");
   return ok ? finish(&t) : failed(&t);
 }
 
@@ -1795,6 +2325,9 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   tool_name = json_str(call, "tool", "");
   preview_mode = json_true(call, "preview");
   allow_alert_changes = json_true(settings, "allow_alert_changes");
+  allow_security_changes = json_true(settings, "allow_security_changes");
+  allow_ruleset_changes = json_true(settings, "allow_ruleset_changes");
+  allow_pages_changes = json_true(settings, "allow_pages_changes");
   warn_days = number_of(settings, "warn_days", 14);
   token = json_str(settings, "token", "");
   size_t n = strspn(token, " \t\r\n");
@@ -1822,5 +2355,13 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool_name, "advisories.list")) return advisories_list(in);
   if (!strcmp(tool_name, "advisories.get")) return advisories_get(in);
   if (!strcmp(tool_name, "advisories.edit")) return advisories_edit(in);
+  if (!strcmp(tool_name, "security.get")) return security_get(in);
+  if (!strcmp(tool_name, "security.set")) return security_set(in);
+  if (!strcmp(tool_name, "rulesets.list")) return rulesets_list(in);
+  if (!strcmp(tool_name, "rulesets.get")) return rulesets_get(in);
+  if (!strcmp(tool_name, "rulesets.create")) return rulesets_create(in);
+  if (!strcmp(tool_name, "rulesets.edit")) return rulesets_edit(in);
+  if (!strcmp(tool_name, "pages.get")) return pages_get(in);
+  if (!strcmp(tool_name, "pages.set")) return pages_set(in);
   return fail("Unknown tool.");
 }
