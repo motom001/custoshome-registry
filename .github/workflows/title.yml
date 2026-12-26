@@ -14,4 +14,4 @@ concurrency:
 jobs:
   title:
     name: Title
-    uses: motom001/basis-app/.github/workflows/pr-title.yml@main
+    uses: motom001/basis-app/.github/workflows/pr-title.yml@fa2c37c030b31b130c9979cd207ddc4e5c1ae38c # workflows/v2.0.0
