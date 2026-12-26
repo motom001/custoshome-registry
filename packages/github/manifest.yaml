@@ -2,11 +2,11 @@
 schema: 1
 id: github
 name: GitHub
-description: Reads code scanning alerts, Dependabot alerts and discussions of the GitHub repositories you list, with a fine-grained token, and comments in discussions after you confirmed the text. Never reads secret scanning alerts, never deletes.
+description: Reads code scanning alerts, Dependabot alerts and discussions of the GitHub repositories you list, with a fine-grained token, comments in discussions and edits security advisories after you confirmed the text. Never reads secret scanning alerts, never deletes.
 de:
   name: GitHub
-  description: Liest Code-Scanning-Warnungen, Dependabot-Warnungen und Diskussionen der GitHub-Repositorys, die du einträgst, mit einem fein eingestellten Token, und kommentiert in Diskussionen, wenn du den Text bestätigt hast. Liest nie Secret-Scanning-Warnungen, löscht nie.
-version: 0.1.3
+  description: Liest Code-Scanning-Warnungen, Dependabot-Warnungen und Diskussionen der GitHub-Repositorys, die du einträgst, mit einem fein eingestellten Token, kommentiert in Diskussionen und bearbeitet Security Advisories, wenn du den Text bestätigt hast. Liest nie Secret-Scanning-Warnungen, löscht nie.
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -27,10 +27,10 @@ code:
       type: secret
       required: true
       link: https://github.com/settings/personal-access-tokens/new
-      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Discussions: read and write. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
+      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Discussions and Repository security advisories: read and write. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
       de:
         name: Fein eingestellter Token
-        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Discussions: read and write. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
+        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Discussions und Repository security advisories: read and write. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
     - key: repos
       name: Allowed repositories
       type: multiline
@@ -299,4 +299,121 @@ code:
               description: "Why it is dismissed, in plain words. Needed to dismiss.",
             }
         required: [repo, number, action]
+        additionalProperties: false
+    - name: advisories.list
+      title: List security advisories
+      de:
+        title: Security Advisories auflisten
+        description: "Listet die Repository Security Advisories eines oder aller erlaubten Repositorys mit Status, Schwere und Titel. Filter nach Status. Was nicht veröffentlicht ist, steht als vertraulich da."
+      description: "Lists the repository security advisories of one or all allowed repositories with state, severity and title. Filter by state. What is not published is confidential: do not repeat it in discussions, issues, commits or other places others read."
+      kind: read
+      input:
+        type: object
+        properties:
+          repo: *repo
+          state:
+            {
+              type: string,
+              enum: [all, triage, draft, published, closed],
+              description: all unless given.,
+            }
+        additionalProperties: false
+    - name: advisories.get
+      title: Read a security advisory
+      de:
+        title: Security Advisory lesen
+        description: "Zeigt ein Repository Security Advisory: Beschreibung, betroffene Pakete und Versionen, Schwere, CVSS, Schwachstellentypen (CWE), CVE, Mitwirkende und Verlauf."
+      description: "Shows one repository security advisory: description, affected packages and versions, severity, CVSS, weaknesses (CWE), CVE, credits and history. What is not published is confidential: do not repeat it in discussions, issues, commits or other places others read."
+      kind: read
+      input:
+        type: object
+        properties:
+          repo: *one_repo
+          ghsa_id:
+            &ghsa_id {
+              type: string,
+              minLength: 19,
+              maxLength: 19,
+              description: "Its id, GHSA-xxxx-xxxx-xxxx, from github.advisories.list.",
+            }
+        required: [repo, ghsa_id]
+        additionalProperties: false
+    - name: advisories.edit
+      title: Edit a security advisory
+      de:
+        title: Security Advisory bearbeiten
+        description: "Ändert Titel, Beschreibung, Schwere oder CVSS-Vektor, Schwachstellentypen (CWE) und betroffene Pakete mit betroffenen und reparierten Versionen. Du siehst vorher alt und neu; geändert wird erst nach deiner Bestätigung. Veröffentlichen, schließen oder eine CVE anfordern kann es nicht."
+      description: "Changes the title, description, severity or CVSS vector, weaknesses (CWE) and affected packages of a repository security advisory; only the parts given. Read it first: a text or list given here replaces the whole one. The preview shows new and old; show both to the person word for word, and send only after they agreed. It cannot publish, close, or request a CVE."
+      kind: write
+      input:
+        type: object
+        properties:
+          repo: *one_repo
+          ghsa_id: *ghsa_id
+          summary: { type: string, minLength: 1, maxLength: 1024, description: The new title. }
+          description:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 30000,
+              description: "The whole new description, in Markdown.",
+            }
+          severity:
+            {
+              type: string,
+              enum: [low, medium, high, critical],
+              description: Not together with cvss_vector_string.,
+            }
+          cvss_vector_string:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 300,
+              description: "CVSS vector; GitHub works the severity out from it. Not together with severity.",
+            }
+          cwe_ids:
+            type: array
+            maxItems: 50
+            items: { type: string, pattern: "^CWE-[0-9]{1,6}$" }
+            description: "The whole new list, e.g. CWE-79."
+          vulnerabilities:
+            type: array
+            minItems: 1
+            maxItems: 50
+            description: The whole new list of affected packages; name the ones that stay too.
+            items:
+              type: object
+              properties:
+                ecosystem:
+                  type: string
+                  enum:
+                    [
+                      rubygems,
+                      npm,
+                      pip,
+                      maven,
+                      nuget,
+                      composer,
+                      go,
+                      rust,
+                      erlang,
+                      actions,
+                      pub,
+                      swift,
+                      other,
+                    ]
+                name:
+                  { type: string, minLength: 1, maxLength: 300, description: Name of the package. }
+                vulnerable_version_range:
+                  { type: string, maxLength: 300, description: "Affected versions, e.g. < 1.2.3." }
+                patched_versions:
+                  { type: string, maxLength: 300, description: "Fixed versions, e.g. 1.2.3." }
+                vulnerable_functions:
+                  type: array
+                  maxItems: 100
+                  items: { type: string, minLength: 1, maxLength: 300 }
+                  description: Affected functions; name the ones that stay too.
+              required: [ecosystem, name]
+              additionalProperties: false
+        required: [repo, ghsa_id]
         additionalProperties: false

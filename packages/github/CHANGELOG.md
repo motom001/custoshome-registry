@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Repository security advisories: list and read them, and change title, description, severity or CVSS vector, weaknesses and affected packages after a preview with old and new and your confirmation. What is not published is marked as confidential. The token needs the right "Repository security advisories: Read and write".
+- The guide recommends a second connection with its own token for far-reaching rights, and says how to close and open it.
+- When GitHub does not accept a value, the answer names what it says about it.
+
 ## 0.1.3
 
 - Dismissing and reopening code scanning alerts can be allowed now: the tool is locked for AI assistants until its own row under Rights is set. Before, someone who is the only admin could not allow it.

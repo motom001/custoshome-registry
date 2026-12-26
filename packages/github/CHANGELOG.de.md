@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.2.0
+
+- Repository Security Advisories: auflisten und lesen, und Titel, Beschreibung, Schwere oder CVSS-Vektor, Schwachstellentypen und betroffene Pakete ändern, nach einer Vorschau mit Alt und Neu und deiner Bestätigung. Was nicht veröffentlicht ist, steht als vertraulich da. Der Token braucht das Recht „Repository security advisories: Read and write“.
+- Die Anleitung empfiehlt eine zweite Verbindung mit eigenem Token für weitreichende Rechte und sagt, wie du sie schließt und öffnest.
+- Nimmt GitHub einen Wert nicht an, nennt die Antwort, was GitHub dazu sagt.
+
 ## 0.1.3
 
 - Das Schließen und Wiederöffnen von Code-Scanning-Warnungen lässt sich jetzt erlauben: Das Werkzeug ist für KI-Assistenten gesperrt, bis seine eigene Zeile unter Berechtigungen gesetzt ist. Bisher konnte es niemand erlauben, der allein Admin ist.
