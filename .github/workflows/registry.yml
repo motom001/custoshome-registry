@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   registry:
-    uses: motom001/basis-app/.github/workflows/registry.yml@main
+    uses: motom001/basis-app/.github/workflows/registry.yml@fa2c37c030b31b130c9979cd207ddc4e5c1ae38c # workflows/v2.0.0
     with:
       # MCP tools in package code need @basis-app/packages 0.11.1 or newer; cookies within a call (xoro_satip), net_ws (zigbee2mqtt), net_tls (google_cast) and net_header (ugreen) need 0.11.1-next.202612131649; several instances (printer, google_cast and the device packages) need 0.11.1-next.202612131845. The catalogue website in the look of Ablago (icons, logo, links) needs 0.11.1-next.202612140045. Repeated findings named once, with German names, need 0.11.1-next.202612140848. The setting type "ranges" (network packages) needs 0.12.1-next.202612170952.
       tools: "0.12.1-next.202612170952"

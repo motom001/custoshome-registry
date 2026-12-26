@@ -20,7 +20,7 @@ concurrency:
 jobs:
   ci:
     name: CI
-    uses: motom001/basis-app/.github/workflows/node-ci.yml@main
+    uses: motom001/basis-app/.github/workflows/node-ci.yml@fa2c37c030b31b130c9979cd207ddc4e5c1ae38c # workflows/v2.0.0
     with:
       checks-on-draft: false # heavy jobs wait for "Ready for review" (issue lifecycle)
       command: npm run check
