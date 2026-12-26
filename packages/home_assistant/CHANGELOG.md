@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Each action says which rights it needs (create, read, update, delete, execute), so you can allow them one by one under Rights: switching a light needs Execute, a new area Create, deleting an automation Delete. `home_assistant.api.change` can do anything and needs all of them but Read. If an AI assistant may already change something here, you accept this once in the row of the tool.
+
 ## 0.5.0
 
 - Several connections: one installed package reaches several Home Assistants, each with its own name, address and sign-in, and the assistant tells them apart (`instances: many`, ADR 0004 of basis-app). The connection you have keeps its settings.

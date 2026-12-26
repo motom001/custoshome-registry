@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.5
+
+- Jede Aktion sagt, welche Rechte sie braucht (Anlegen, Lesen, Ändern, Löschen, Ausführen), damit du sie unter Berechtigungen einzeln erlauben kannst: „Ausführen“ zum Schalten eines Geräts, „Ändern“ zum Umbenennen, „Anlegen“ für einen neuen Flow. `homey.api.change` mit POST kann alles und braucht alle außer Lesen. Darf ein KI-Assistent hier schon etwas ändern, bestätigst du das einmal in der Zeile des Werkzeugs.
+
 ## 0.3.4
 
 - Der Homey Pro wird an seiner mDNS-Ankündigung (`_homey._tcp`) auf der Seite „Gefunden“ von CustosHome erkannt.

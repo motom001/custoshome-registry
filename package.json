@@ -15,7 +15,7 @@
     "check": "npm run format:check && rm -f packages/*/code/*.wasm && basis-registry check && npm run build:code && node scripts/published-app.mjs && npm test"
   },
   "devDependencies": {
-    "@basis-app/packages": "0.12.1-next.202612170952",
+    "@basis-app/packages": "0.13.1-next.202612260145",
     "@types/node": "^26.6.11",
     "ajv": "^8.20.0",
     "prettier": "^3.6.0",

@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes the network of a TP-Link Oma
 de:
   name: Omada
   description: Liest und ändert, wo du es erlaubst, das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, Clients, WLANs, VLANs, Switch-Ports, Firewall, Firmware und jeder weitere Endpunkt der Open API).
-version: 0.4.0
+version: 0.4.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -279,6 +279,20 @@ code:
         description: "Ändert etwas im Omada-Netz; du siehst vorher, was passieren würde. action: client_block / client_unblock (client), client_rename (client, name), client_reconnect (client, nur WLAN), device_reboot (device), device_locate (device; on false schaltet die LED aus), device_upgrade (device, auf die neueste Firmware), wlan_on / wlan_off (wlan), port_set (device = Switch, port und beliebige von enabled, poe, profile, name), port_power_cycle (device = Switch, port: PoE aus und an, das versorgte Gerät startet neu). Für alles andere: omada.api.change."
       description: "Changes something in the Omada network; you see first what would happen. action: client_block / client_unblock (client), client_rename (client, name), client_reconnect (client, Wi-Fi only), device_reboot (device), device_locate (device; on false stops the LED), device_upgrade (device, to the newest firmware), wlan_on / wlan_off (wlan), port_set (device = switch, port, and any of enabled, poe, profile, name), port_power_cycle (device = switch, port: PoE off and on, the powered device restarts). For anything else: omada.api.change."
       kind: write
+      rights:
+        by: action
+        values:
+          client_block: [U]
+          client_unblock: [U]
+          client_rename: [U]
+          client_reconnect: [X]
+          device_reboot: [X]
+          device_locate: [X]
+          device_upgrade: [U, X]
+          wlan_on: [X]
+          wlan_off: [X]
+          port_set: [U]
+          port_power_cycle: [X]
       input:
         type: object
         properties:
@@ -342,6 +356,13 @@ code:
         description: "Sendet eine Änderung (POST, PUT, PATCH oder DELETE) mit einem JSON-Body an jeden Endpunkt der Open API, wie omada.api.read mit find ihn nennt. Die Vorschau zeigt die Anfrage und, für PUT, PATCH und DELETE, was der Endpunkt jetzt enthält. Nimm omada.network.change, wo es passt. Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
       description: Sends a change (POST, PUT, PATCH or DELETE) to any endpoint of the Open API, as omada.api.read with find names it, with a JSON body. The preview shows the request and, for PUT, PATCH and DELETE, what the endpoint holds now. Use omada.network.change where it fits. Secrets read before are shown as (hidden); never send that text back.
       kind: write
+      rights:
+        by: method
+        values:
+          POST: [C, U, D, X]
+          PUT: [U]
+          PATCH: [U]
+          DELETE: [D]
       input:
         type: object
         properties:

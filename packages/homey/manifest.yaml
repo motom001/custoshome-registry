@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes a Homey Pro or Homey Self-Ho
 de:
   name: Homey
   description: Liest und ändert, wo du es erlaubst, einen Homey Pro oder Homey Self-Hosted Server im Heimnetz über seine lokale Web-API, nie über die Cloud (Räume, Geräte, Flows mit ihren Karten, Stimmungen, Variablen, Benutzer, Insights; Gerätewerte setzen, Flows starten und bearbeiten, Geräte umbenennen und verschieben).
-version: 0.3.4
+version: 0.3.5
 author:
   name: Thomas Meissner
   github: motom001
@@ -219,6 +219,7 @@ code:
         description: "Steuert das Zuhause; du siehst vorher, was passieren würde, vorher und nachher. action: device_set (device, value: ein Standardname wie on_off, level, target_temperature, position oder Homeys eigene Fähigkeit, to: der neue Wert in der Einheit, die devices.get zeigt, z. B. true, 70 für 70 %, 21.5), flow_start (flow: startet ihn jetzt), mood_set (mood: ihre Geräte nehmen die gespeicherten Werte an)."
       description: "Controls the home; you see first what would happen, before and after. action: device_set (device, value: a standard name such as on_off, level, target_temperature, position or Homey's own capability, to: the new value in the unit devices.get shows, e.g. true, 70 for 70 %, 21.5), flow_start (flow: starts it now), mood_set (mood: its devices take the stored values)."
       kind: write
+      rights: [X]
       input:
         type: object
         properties:
@@ -242,6 +243,7 @@ code:
         description: "Ändert, wie das Zuhause eingerichtet ist; du siehst vorher, was sich ändern würde, vorher und nachher. action: device_rename (device, name), device_move (device, room: in einen anderen Raum bzw. eine andere Zone), variable_set (variable, to: der neue Wert einer Logik-Variable; Flows, die darauf reagieren, laufen)."
       description: "Changes how the home is set up; you see first what would change, before and after. action: device_rename (device, name), device_move (device, room: into another room/zone), variable_set (variable, to: the new value of a Logic variable; flows that react to it run)."
       kind: write
+      rights: [U]
       input:
         type: object
         properties:
@@ -275,6 +277,13 @@ code:
         description: "Legt Flows an und ändert sie; du siehst vorher die Karten vorher und nachher. action: flow_on / flow_off (flow), flow_update (flow, changes: nur die zu ändernden Felder; ein Standard-Flow hat name, folder, enabled, trigger, conditions, actions, ein Advanced Flow name, folder, enabled, cards), flow_create (new_flow: ein Standard-Flow {name, trigger: {id, args}, conditions: [{id, args, inverted, group}], actions: [{id, args, group}]} oder ein Advanced Flow {name, cards: {…}}). Karten-IDs und Argumente: homey.home.read mit area flow_cards; ein vorhandener Flow als Beispiel: homey.automations.list mit flow. Flows werden hier nie gelöscht."
       description: "Creates and changes flows; you see first the cards before and after. action: flow_on / flow_off (flow), flow_update (flow, changes: only the fields to change; a standard flow has name, folder, enabled, trigger, conditions, actions, an advanced flow name, folder, enabled, cards), flow_create (new_flow: a standard flow {name, trigger: {id, args}, conditions: [{id, args, inverted, group}], actions: [{id, args, group}]} or an advanced flow {name, cards: {…}}). Card ids and arguments: homey.home.read with area flow_cards; an existing flow as an example: homey.automations.list with flow. Flows are never deleted here."
       kind: write
+      rights:
+        by: action
+        values:
+          flow_on: [U]
+          flow_off: [U]
+          flow_update: [U]
+          flow_create: [C]
       input:
         type: object
         properties:
@@ -292,6 +301,12 @@ code:
         description: "Sendet POST, PUT oder DELETE mit einem JSON-Body an die lokale Web-API von Homey, für das, was die anderen Werkzeuge nicht abdecken (zum Beispiel die Einstellungen eines Geräts oder eine Zone). Nur unter /api/manager/ devices, flow, logic, zones, moods und insights; nie users, system, updates oder apps. Die Vorschau zeigt die Anfrage und, für PUT und DELETE, was der Pfad jetzt enthält. Nimm homey.devices.control, homey.home.change und homey.flows.change, wo sie passen."
       description: "Sends POST, PUT or DELETE to the local Web API of Homey with a JSON body, for what the other tools do not cover (for example a device's settings or a zone). Only below /api/manager/ devices, flow, logic, zones, moods and insights; never users, system, updates or apps. The preview shows the request and, for PUT and DELETE, what the path holds now. Use homey.devices.control, homey.home.change and homey.flows.change where they fit."
       kind: write
+      rights:
+        by: method
+        values:
+          POST: [C, U, D, X]
+          PUT: [U]
+          DELETE: [D]
       input:
         type: object
         properties:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Each action says which rights it needs (create, read, update, delete, execute), so you can allow them one by one under Rights: switching the Wi-Fi or an outlet needs Execute, renaming or blocking a device Update. The action `call` can do anything and needs all of them but Read. If an AI assistant may already change something here, you accept this once in the row of the tool.
+
 ## 0.1.3
 
 - Every tool has a German description too; the German catalogue page shows it instead of the English one.

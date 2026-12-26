@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.4
+
+- Jede Aktion sagt, welche Rechte sie braucht (Anlegen, Lesen, Ändern, Löschen, Ausführen), damit du sie unter Berechtigungen einzeln erlauben kannst: „Ausführen“ zum Schalten des WLANs oder einer Steckdose, „Ändern“ zum Umbenennen oder Sperren eines Geräts. Die Aktion `call` kann alles und braucht alle außer Lesen. Darf ein KI-Assistent hier schon etwas ändern, bestätigst du das einmal in der Zeile des Werkzeugs.
+
 ## 0.1.3
 
 - Jedes Werkzeug hat auch eine deutsche Beschreibung; die deutsche Katalogseite zeigt sie statt der englischen.
