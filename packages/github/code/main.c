@@ -361,8 +361,12 @@ static void problem(Text *t, const Answer *a, const char *right) {
   else if (a->status == 401)
     puts_(t, "GitHub does not accept the token (401). It may have ended or been revoked; enter a new one in the settings of the package");
   else if (a->limited) puts_(t, "the rate limit of GitHub is used up; try again later");
+  else if (a->status == 403 && message && (strstr(message, " disabled ") || strstr(message, " not enabled ")))
+    puts_(t, "switched off in this repository");
   else if (a->status == 403)
     add(t, "GitHub refuses (403): the token lacks the right \"%s\", or this is switched off in the repository", right);
+  else if (a->status == 404 && message && !strcmp(message, "no analysis found"))
+    puts_(t, "no results yet; code scanning has not run in this repository");
   else if (a->status == 404) add(t, "not found (404), or the token has no access to it (right \"%s\")", right);
   else if (a->status >= 300 && a->status < 400)
     puts_(t, "the repository was renamed or moved; enter its new name in the settings of the package");
@@ -1429,7 +1433,7 @@ static int32_t access_check(void) {
       if (json_true(r, "hasDiscussionsEnabled")) {
         puts_(&lines, "can be read");
         ok++;
-      } else puts_(&lines, "switched off in this repository, or no access");
+      } else puts_(&lines, r && r->type == J_OBJECT ? "switched off in this repository" : "the token has no access to this repository");
     }
     puts_(&lines, "\n");
     ok += probe(&lines, repos[i], "code-scanning", "Code scanning alerts", CODE_READ);
@@ -1439,7 +1443,10 @@ static int32_t access_check(void) {
   if (!ok) puts_(&t, "The token can read nothing in the repositories of this connection.\n");
   if (me) add(&t, "Signed in as @%s. ", me);
   if (days_left(&days)) add(&t, "The token ends on %.10s, in %d days.\n", token_ends, days < 0 ? 0 : days);
-  else puts_(&t, "GitHub names no end for the token.\n");
+  else if (*token_ends) add(&t, "The token ends on %s.\n", token_ends);
+  else
+    puts_(&t, "GitHub names no end date, so the token most likely does not expire; "
+              "https://github.com/settings/personal-access-tokens shows it.\n");
   add(&t, "Repositories of this connection (%d):\n%s", repo_count, str(&lines));
   add(&t, "Dismissing and reopening code scanning alerts: switched %s in the settings.",
       allow_alert_changes ? "on" : "off");

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- The connection test names the one reason why something cannot be read: switched off in the repository, no results yet, or a missing right. Without an end date it says that the token most likely does not expire, and where to look.
+- The guide says how to allow writing: new AI assistants only read at first.
+
 ## 0.1.1
 
 - The field "Allowed repositories" shows a whole example and says that the address of a repository works too.

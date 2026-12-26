@@ -34,7 +34,7 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 
 Speichere und klick dann unter den Einstellungen auf **Verbindung testen** (der Knopf erscheint nach dem ersten Speichern). Das zeigt, was der Token in jedem Repository lesen kann und wann er abläuft.
 
-**Mehrere Verbindungen:** Ein fein eingestellter Token gehört zu einem Besitzer. Für einen anderen Besitzer oder für Repositorys mit anderen Rechten legst du im Register „Verbindungen“ eine weitere an. Jede hat ihren eigenen Token, ihre eigene Liste und eigene Rechte unter **Rechte**.
+**Mehrere Verbindungen:** Ein fein eingestellter Token gehört zu einem Besitzer. Für einen anderen Besitzer oder für Repositorys mit anderen Rechten legst du im Register „Verbindungen“ eine weitere an. Jede hat ihren eigenen Token, ihre eigene Liste und eigene Rechte unter **Berechtigungen**.
 
 ## Werkzeuge
 
@@ -57,9 +57,10 @@ Eine Liste liest höchstens 2.000 Warnungen je Aufruf; darüber sagt sie „at l
 
 Jedes Schreibwerkzeug antwortet zuerst mit einer Vorschau: das Ziel, der vollständige Text und beim Bearbeiten der Text, den er ersetzt. Gesendet wird erst beim zweiten Aufruf mit der Bestätigung dieser Vorschau. Sie passt genau zu diesem Text, gilt einmal und endet nach fünf Minuten.
 
-- Lass die Schreibwerkzeuge unter Rechte auf **Schreiben nach Bestätigung**. Bei **Schreiben** sendet CustosHome ohne Vorschau.
+- CustosHome lässt neue KI-Assistenten nur lesen. Wähle unter **Berechtigungen** in der Zeile „GitHub“ und der Spalte deines Assistenten **Schreiben nach Bestätigung**; danach lade in Claude die Werkzeugliste des Connectors neu („Refresh tools list“) und beginne einen neuen Chat.
+- Lass die Schreibwerkzeuge auf **Schreiben nach Bestätigung**. Bei **Schreiben** sendet CustosHome ohne Vorschau.
 - Die Bestätigung kommt über den Assistenten zurück. Damit du auf jeden Fall gefragt wirst, stell die Schreibwerkzeuge dieses Connectors auch in Claude auf „Needs approval“.
-- `github.code_scanning.change` braucht drei Dinge: den Schalter in den Einstellungen, das Werkzeug erlaubt unter Rechte und das Token-Recht **Code scanning alerts: Read and write**.
+- `github.code_scanning.change` braucht drei Dinge: den Schalter in den Einstellungen, das Werkzeug erlaubt unter Berechtigungen und das Token-Recht **Code scanning alerts: Read and write**.
 
 Jede Änderung steht im Protokoll von CustosHome mit Zeit, Person, Ziel und Text; das Protokoll behält die ersten 2.000 Zeichen einer Vorschau. Der vollständige Text steht 30 Tage im Verlauf des Pakets und auf GitHub.
 
