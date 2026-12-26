@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.1
+
+- Jedes Werkzeug, das etwas ändert, sagt, welche Rechte es braucht, damit du sie unter Berechtigungen einzeln erlauben kannst: Kommentieren und ein Ruleset anlegen brauchen „Anlegen“, Bearbeiten und Schalten „Ändern“, GitHub Pages beides. Darf ein KI-Assistent hier schon etwas ändern, bestätigst du das einmal in der Zeile des Werkzeugs.
+
 ## 0.3.0
 
 - Repo-Einstellungen: Sicherheitsfunktionen (Dependabot, private Meldungen, Secret Scanning mit Push Protection, Default Setup von Code Scanning), Rulesets und GitHub Pages eines Repositorys ansehen und ändern. Jeder der drei Bereiche hat einen eigenen Schalter in den Einstellungen der Verbindung, von Haus aus aus, und jede Änderung zeigt vorher den neuen und den alten Wert.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Each tool that changes something says which rights it needs, so you can allow them one by one under Rights: commenting and creating a ruleset need Create, editing and switching Update, GitHub Pages both. If an AI assistant may already change something here, you accept this once in the row of the tool.
+
 ## 0.3.0
 
 - Repository settings: see and change the security features (Dependabot, private vulnerability reporting, secret scanning with push protection, code scanning default setup), rulesets and GitHub Pages of a repository. Each of the three has its own switch in the settings of the connection, off by default, and every change shows the new and the old value first.

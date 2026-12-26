@@ -10,7 +10,7 @@ description: Reads and, where you allow it, changes Home Assistant in the home n
 de:
   name: Home Assistant
   description: Liest und ändert, wo du es erlaubst, Home Assistant im Heimnetz mit wenigen Werkzeugen (Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf, Statistiken) und legt Automationen, Skripte und Szenen an und bearbeitet sie, jede Änderung mit Vorschau und deiner Bestätigung.
-version: 0.5.0
+version: 0.5.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -316,6 +316,17 @@ code:
         description: "Ändert etwas in Home Assistant; du siehst vorher, was passieren würde, mit vorher und nachher. action: call_action (call als domain.action, zum Beispiel light.turn_on, mit target {entity_id, area_id, device_id, label_id} und data; response true für Aktionen, die antworten), entity_update (entity und beliebige von name, area, labels, icon, disabled, hidden, new_entity_id, aliases; ein leerer Name oder Bereich setzt den Standard zurück), device_update (device und beliebige von name, area, labels, disabled), area_create / floor_create / label_create (name; floor und icon für einen Bereich), energy_update (prefs mit ganzen Listen energy_sources, device_consumption oder device_consumption_water), integration_reload (integration: Eintrags-ID, Titel oder Domain). Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
       description: "Changes something in Home Assistant; you see first what would happen, with before and after. action: call_action (call as domain.action, for example light.turn_on, with target {entity_id, area_id, device_id, label_id} and data; response true for actions that answer), entity_update (entity, and any of name, area, labels, icon, disabled, hidden, new_entity_id, aliases; an empty name or area goes back to the default), device_update (device, and any of name, area, labels, disabled), area_create / floor_create / label_create (name; floor and icon for an area), energy_update (prefs with whole lists of energy_sources, device_consumption or device_consumption_water), integration_reload (integration: entry id, title or domain). Secrets read before are shown as (hidden); never send that text back."
       kind: write
+      rights:
+        by: action
+        values:
+          call_action: [X]
+          entity_update: [U]
+          device_update: [U]
+          area_create: [C]
+          floor_create: [C]
+          label_create: [C]
+          energy_update: [U]
+          integration_reload: [X]
       input:
         type: object
         properties:
@@ -405,6 +416,14 @@ code:
         description: "Legt eine Automation (oder mit kind ein Skript oder eine Szene) an, ändert oder löscht sie wie der Editor von Home Assistant, schaltet Automationen an oder aus oder führt sie aus; du siehst vorher die Konfiguration vorher und nachher. action: save (config: die ganze Konfiguration, zum Beispiel {alias, description, triggers, conditions, actions, mode}; mit id ersetzt sie diese, ohne id ist sie neu), delete (id), enable / disable (id, Automationen), run (id: führt eine Automation ohne ihre Bedingungen oder ein Skript aus oder aktiviert eine Szene). Home Assistant prüft die Konfiguration beim Speichern. Was in YAML außerhalb des Editors steht, wird nur gelesen. Geheimnisse, die automations.read als (hidden) zeigt, bleiben, wie sie waren, wenn sie unverändert zurückkommen."
       description: "Creates, changes or deletes an automation (or with kind a script or scene) as the editor of Home Assistant does, and switches automations on or off or runs them; you see first the configuration before and after. action: save (config: the whole configuration, for example {alias, description, triggers, conditions, actions, mode}; with id it replaces that one, without id it is new), delete (id), enable / disable (id, automations), run (id: runs an automation without its conditions, a script, or activates a scene). Home Assistant checks the configuration when it saves. Items defined in YAML outside the editor are only read. Secrets shown as (hidden) by automations.read are kept as they were when sent back unchanged."
       kind: write
+      rights:
+        by: action
+        values:
+          save: [C, U]
+          delete: [D]
+          enable: [U]
+          disable: [U]
+          run: [X]
       input:
         type: object
         properties:

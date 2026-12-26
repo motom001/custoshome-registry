@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.1
+
+- Jede Aktion sagt, welche Rechte sie braucht (Anlegen, Lesen, Ändern, Löschen, Ausführen), damit du sie unter Berechtigungen einzeln erlauben kannst: „Ausführen“ zum Schalten eines Lichts, „Anlegen“ für einen neuen Bereich, „Löschen“ zum Löschen einer Automation. `home_assistant.api.change` kann alles und braucht alle außer Lesen. Darf ein KI-Assistent hier schon etwas ändern, bestätigst du das einmal in der Zeile des Werkzeugs.
+
 ## 0.5.0
 
 - Mehrere Verbindungen: Ein installiertes Paket erreicht mehrere Home Assistants, jede mit eigenem Namen, eigener Adresse und eigener Anmeldung, und der Assistent hält sie auseinander (`instances: many`, ADR 0004 von basis-app). Die Verbindung, die du hast, behält ihre Einstellungen.
