@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Set up a whole home through the assistant: `home_assistant.setup.change` creates, changes and deletes up to 100 floors, areas, labels, categories, helpers, zones, people, tags, dashboards, resources, credentials, blueprints, entities, devices or integrations in one call, with one preview and one confirmation. Nothing is created twice, and one entry that fails does not stop the others.
+- `home_assistant.integrations.change` sets up integrations and the helpers that are integrations (template, group, utility meter …), changes their options and accepts or ignores what Home Assistant found.
+- `home_assistant.dashboards.change` writes what is on a dashboard, whole or view by view.
+- `home_assistant.automations.change` saves or deletes up to 50 automations, scripts and scenes at once with `items`.
+- `home_assistant.setup.read` reads all of this. The new tools are off for an AI assistant until you allow them under Rights; create, change and delete are separate.
+
 ## 0.5.2
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

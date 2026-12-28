@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.6.0
+
+- Ein ganzes Zuhause über den Assistenten einrichten: `home_assistant.setup.change` legt bis zu 100 Stockwerke, Bereiche, Labels, Kategorien, Helfer, Zonen, Personen, Tags, Dashboards, Ressourcen, Zugangsdaten, Blueprints, Entitäten, Geräte oder Integrationen in einem Aufruf an, ändert oder löscht sie, mit einer Vorschau und einer Bestätigung. Nichts entsteht doppelt, und ein Eintrag, der scheitert, hält die anderen nicht auf.
+- `home_assistant.integrations.change` richtet Integrationen ein, auch die Helfer, die Integrationen sind (Template, Gruppe, Verbrauchszähler …), ändert ihre Optionen und nimmt Gefundenes an oder ignoriert es.
+- `home_assistant.dashboards.change` schreibt den Inhalt eines Dashboards, ganz oder Ansicht für Ansicht.
+- `home_assistant.automations.change` speichert oder löscht mit `items` bis zu 50 Automationen, Skripte und Szenen auf einmal.
+- `home_assistant.setup.read` liest das alles. Die neuen Werkzeuge sind für einen KI-Assistenten aus, bis du sie unter Berechtigungen erlaubst; Anlegen, Ändern und Löschen sind getrennt.
+
 ## 0.5.2
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.

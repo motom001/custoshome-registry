@@ -6,11 +6,11 @@
 schema: 1
 id: home_assistant
 name: Home Assistant
-description: Reads and, where you allow it, changes Home Assistant in the home network with few tools (devices, rooms, registries, integrations, repairs, logs, energy, add-ons, history, statistics), and creates and edits automations, scripts and scenes, each change with a preview and your confirmation.
+description: "Reads and, where you allow it, sets up and changes Home Assistant with few tools: devices, areas, helpers, automations, scripts, scenes, dashboards, integrations, history and more, many entries at once, each change with a preview and your confirmation."
 de:
   name: Home Assistant
-  description: Liest und ändert, wo du es erlaubst, Home Assistant im Heimnetz mit wenigen Werkzeugen (Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf, Statistiken) und legt Automationen, Skripte und Szenen an und bearbeitet sie, jede Änderung mit Vorschau und deiner Bestätigung.
-version: 0.5.2
+  description: "Liest Home Assistant und richtet es ein, wo du es erlaubst, mit wenigen Werkzeugen: Geräte, Bereiche, Helfer, Automationen, Skripte, Szenen, Dashboards, Integrationen, Verlauf und mehr, viele Einträge auf einmal, jede Änderung mit Vorschau und deiner Bestätigung."
+version: 0.6.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -413,8 +413,8 @@ code:
       title: Create and edit automations, scripts and scenes
       de:
         title: Automationen, Skripte und Szenen anlegen und bearbeiten
-        description: "Legt eine Automation (oder mit kind ein Skript oder eine Szene) an, ändert oder löscht sie wie der Editor von Home Assistant, schaltet Automationen an oder aus oder führt sie aus; du siehst vorher die Konfiguration vorher und nachher. action: save (config: die ganze Konfiguration, zum Beispiel {alias, description, triggers, conditions, actions, mode}; mit id ersetzt sie diese, ohne id ist sie neu), delete (id), enable / disable (id, Automationen), run (id: führt eine Automation ohne ihre Bedingungen oder ein Skript aus oder aktiviert eine Szene). Home Assistant prüft die Konfiguration beim Speichern. Was in YAML außerhalb des Editors steht, wird nur gelesen. Geheimnisse, die automations.read als (hidden) zeigt, bleiben, wie sie waren, wenn sie unverändert zurückkommen."
-      description: "Creates, changes or deletes an automation (or with kind a script or scene) as the editor of Home Assistant does, and switches automations on or off or runs them; you see first the configuration before and after. action: save (config: the whole configuration, for example {alias, description, triggers, conditions, actions, mode}; with id it replaces that one, without id it is new), delete (id), enable / disable (id, automations), run (id: runs an automation without its conditions, a script, or activates a scene). Home Assistant checks the configuration when it saves. Items defined in YAML outside the editor are only read. Secrets shown as (hidden) by automations.read are kept as they were when sent back unchanged."
+        description: "Legt eine Automation (oder mit kind ein Skript oder eine Szene) an, ändert oder löscht sie wie der Editor von Home Assistant, schaltet Automationen an oder aus oder führt sie aus, mit items mehrere auf einmal; du siehst vorher die Konfiguration vorher und nachher. action: save (config: die ganze Konfiguration, zum Beispiel {alias, description, triggers, conditions, actions, mode}; mit id ersetzt sie diese, ohne id ist sie neu), delete (id), enable / disable (id, Automationen), run (id: führt eine Automation ohne ihre Bedingungen oder ein Skript aus oder aktiviert eine Szene). Home Assistant prüft die Konfiguration beim Speichern. Was in YAML außerhalb des Editors steht, wird nur gelesen. Geheimnisse, die automations.read als (hidden) zeigt, bleiben, wie sie waren, wenn sie unverändert zurückkommen."
+      description: "Creates, changes or deletes an automation (or with kind a script or scene) as the editor of Home Assistant does, and switches automations on or off or runs them, several at once with items; you see first the configuration before and after. action: save (config: the whole configuration, for example {alias, description, triggers, conditions, actions, mode}; with id it replaces that one, without id it is new), delete (id), enable / disable (id, automations), run (id: runs an automation without its conditions, a script, or activates a scene). Home Assistant checks the configuration when it saves. Items defined in YAML outside the editor are only read. Secrets shown as (hidden) by automations.read are kept as they were when sent back unchanged."
       kind: write
       rights:
         by: action
@@ -441,14 +441,223 @@ code:
           config:
             type: object
             description: "save: the whole configuration."
+          items:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items: { type: object }
+            description: "save, delete: several at once instead of id and config, each with id and config as above, and kind if it differs."
+        required: [action]
+        additionalProperties: false
+    - name: setup.read
+      title: Read what is set up
+      de:
+        title: Eingerichtetes lesen
+        description: "Liest, was in Home Assistant eingerichtet ist und setup.change, integrations.change und dashboards.change ändern: Stockwerke, Bereiche, Labels, Kategorien (mit scope), Helfer (input_boolean, input_number, timer, schedule …), Zonen, Personen, Tags, Dashboards, Ressourcen, OAuth-Zugangsdaten, blueprint, dashboard_content (id: das Dashboard, ohne id das Standard-Dashboard; view: nur eine Ansicht), available_integrations (was sich einrichten lässt; mit query eingrenzen) und open_setups (was Home Assistant gefunden hat und welche Einrichtung auf eine Antwort wartet; mit id ihr Formular). id zeigt einen Eintrag ganz. Entitäten, Geräte und Integrationen liest config.read. Geheimnisse werden nie gezeigt."
+      description: "Reads what is set up in Home Assistant and what setup.change, integrations.change and dashboards.change change: floors, areas, labels, categories (with scope), helpers (input_boolean, input_number, timer, schedule …), zones, people, tags, dashboards, resources, OAuth credentials, blueprint, dashboard_content (id: the dashboard, the default one without id; view: only one view), available_integrations (what can be set up; narrow with query) and open_setups (what Home Assistant found and which setup waits for an answer; with id its form). id shows one entry whole. Entities, devices and integrations are read with config.read. Secrets are never shown."
+      kind: read
+      input:
+        type: object
+        properties:
+          what:
+            type: string
+            enum:
+              [
+                floor,
+                area,
+                label,
+                category,
+                input_boolean,
+                input_button,
+                input_datetime,
+                input_number,
+                input_select,
+                input_text,
+                counter,
+                timer,
+                schedule,
+                zone,
+                person,
+                tag,
+                dashboard,
+                resource,
+                credential,
+                blueprint,
+                dashboard_content,
+                available_integrations,
+                open_setups,
+              ]
+          id:
+            type: string
+            maxLength: 200
+            description: "One entry by its id or whole name; dashboard_content: address, id or title of the dashboard; open_setups: the flow."
+          query:
+            type: string
+            maxLength: 120
+            description: Only entries that contain this text.
+          scope:
+            type: string
+            maxLength: 60
+            description: "category: automation (unless given), script, scene or helpers."
+          view:
+            type: string
+            maxLength: 200
+            description: "dashboard_content: one view by path, title or place, 0 is the first."
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 2000
+            description: At most this many rows.
+        required: [what]
+        additionalProperties: false
+    - name: setup.change
+      title: Set up many entries at once
+      de:
+        title: Viele Einträge auf einmal einrichten
+        description: "Legt an, ändert oder löscht bis zu 100 Einträge einer Art mit einer Vorschau. action: create, update, delete; what: die Art; items: die Einträge. update und delete nennen den Eintrag mit id (seine ID oder sein ganzer Name) und geben nur an, was sich ändert; ein leerer Text leert Symbol, Bereich oder Stockwerk. Bereiche, Stockwerke und Labels gehen mit Name oder ID. Was es schon gibt, wird nicht doppelt angelegt; ein Eintrag, der scheitert, hält die anderen nicht auf. Reihenfolge für ein neues Zuhause: Stockwerke, Bereiche, Labels, dann alles Weitere. Die englische Beschreibung nennt die Felder jeder Art. Löschen lässt sich nur über ein Backup rückgängig machen."
+      description: "Creates, changes or deletes up to 100 entries of one kind with one preview. action: create, update, delete; what: the kind; items: the entries. update and delete name the entry with id (its id or whole name) and give only what changes; an empty text clears an icon, area or floor. Areas, floors and labels go by name or id. What exists already is not created twice; an entry that fails does not stop the others. Order for a new home: floors, areas, labels, then the rest. Fields: floor (name, level, icon, aliases), area (name, floor, icon, labels, aliases, picture, temperature_entity_id, humidity_entity_id), label (name, icon, color, description), category (name, icon; with scope), entity (name, area, labels, icon, aliases, disabled, hidden, new_entity_id, device_class, categories as {scope: category_id}, options_domain with options, for example sensor and {display_precision: 1}, or conversation and {should_expose: true}), device (name, area, labels, disabled), integration (name, disabled, pref_disable_new_entities, pref_disable_polling), input_boolean and input_button (name, icon), input_number (name, min, max, step, mode, unit_of_measurement), input_select (name, options), input_text (name, min, max, pattern, mode), input_datetime (name, has_date, has_time), counter (name, initial, step, minimum, maximum), timer (name, duration as 00:05:00, restore), schedule (name, monday to sunday as [{from, to}]), zone (name, latitude, longitude, radius, passive), person (name, device_trackers, user_id), tag (id, name), dashboard (title, url_path with a hyphen, icon, show_in_sidebar, require_admin; its content with dashboards.change), resource (url, type module, js or css), credential (domain, client_id, client_secret), blueprint (create: url, or yaml with domain and path; replace; delete: domain, path). Entities and devices cannot be created here, integrations are set up with integrations.change. Deleting can only be undone with a backup."
+      kind: write
+      rights:
+        by: action
+        values:
+          create: [C]
+          update: [U]
+          delete: [D]
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum: [create, update, delete]
+          what:
+            type: string
+            enum:
+              [
+                floor,
+                area,
+                label,
+                category,
+                entity,
+                device,
+                integration,
+                input_boolean,
+                input_button,
+                input_datetime,
+                input_number,
+                input_select,
+                input_text,
+                counter,
+                timer,
+                schedule,
+                zone,
+                person,
+                tag,
+                dashboard,
+                resource,
+                credential,
+                blueprint,
+              ]
+          items:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { type: object }
+            description: 'The entries, for example [{"name": "Kitchen", "floor": "Ground floor"}] or [{"id": "light.lamp_3", "name": "Desk lamp", "area": "Office"}].'
+          scope:
+            type: string
+            maxLength: 60
+            description: "category: automation (unless given), script, scene or helpers."
+        required: [action, what, items]
+        additionalProperties: false
+    - name: integrations.change
+      title: Set up integrations
+      de:
+        title: Integrationen einrichten
+        description: 'Richtet Integrationen ein, wie es die Oberfläche von Home Assistant tut, auch Helfer, die Integrationen sind (template, group, utility_meter, derivative, threshold …). action: start (integration: die Domain), reconfigure, options, subentry (integration: Eintrags-ID, Titel oder Domain; subentry_type), submit (flow: eine offene oder gefundene Einrichtung beantworten), ignore (Gefundenes nicht mehr anbieten), cancel. steps sind die Antworten der Reihe nach, eine je Schritt; ein Menü beantwortet {"next_step_id": …}. Ohne steps zeigt es, was der nächste Schritt fragt. Bei options und reconfigure ersetzt die Antwort das ganze Formular: auch schicken, was bleiben soll. Eine Anmeldung im Browser zeigt es als Adresse für die Person. Passwörter in steps laufen durch den Chat: Wer das nicht will, richtet diese Integration in Home Assistant selbst ein. Umbenennen, abschalten und löschen kann setup.change, neu laden home.change.'
+      description: 'Sets up integrations the way the interface of Home Assistant does, also the helpers that are integrations (template, group, utility_meter, derivative, threshold …). action: start (integration: the domain), reconfigure, options, subentry (integration: entry id, title or domain; subentry_type), submit (flow: answer an open or discovered setup), ignore (do not offer a discovery again), cancel. steps are the answers in order, one per step; a menu takes {"next_step_id": …}. Without steps it shows what the next step asks for. With options and reconfigure the answer replaces the whole form: also send what should stay, (hidden) for a password that stays. A sign-in in the browser is shown as an address for the person. Passwords in steps pass through the chat: ask the person first whether they would rather set up that integration in Home Assistant itself. Rename, disable and delete with setup.change, reload with home.change.'
+      kind: write
+      rights:
+        by: action
+        values:
+          start: [C]
+          subentry: [C]
+          submit: [C, U]
+          reconfigure: [U]
+          options: [U]
+          ignore: [U]
+          cancel: [U]
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum: [start, reconfigure, options, subentry, submit, ignore, cancel]
+          integration:
+            type: string
+            maxLength: 200
+            description: "start: the domain, for example mqtt; reconfigure, options, subentry: entry id, title or domain."
+          flow:
+            type: string
+            maxLength: 120
+            description: "submit, ignore, cancel: the flow, as the last answer or setup.read open_setups names it."
+          of:
+            type: string
+            enum: [setup, options, subentry]
+            description: "submit, cancel: what the flow belongs to; setup unless given."
+          subentry_type:
+            type: string
+            maxLength: 120
+            description: "subentry: its type, for example device for mqtt."
+          steps:
+            type: array
+            maxItems: 20
+            items: { type: object }
+            description: 'The answers, one object per step, for example [{"next_step_id": "sensor"}, {"name": "Power total", "state": "{{ 1 + 1 }}"}].'
+          title:
+            type: string
+            maxLength: 200
+            description: "ignore: the name it is kept under."
+        required: [action]
+        additionalProperties: false
+    - name: dashboards.change
+      title: Build dashboards
+      de:
+        title: Dashboards gestalten
+        description: "Ändert, was auf einem Dashboard steht; du siehst vorher und nachher. dashboard: Adresse, ID oder Titel, ohne Angabe das Standard-Dashboard. action: save (config: der ganze Inhalt, {views: […]}), view_save (config: eine ganze Ansicht mit title, path, type, sections oder cards; view nennt die, die sie ersetzt, ohne view kommt sie ans Ende), view_delete (view), reset (den eigenen Inhalt löschen, Home Assistant baut das Dashboard wieder selbst). setup.read dashboard_content zeigt den Inhalt. Ein neues Dashboard legt setup.change an."
+      description: "Changes what is on a dashboard, with before and after. dashboard: address, id or title, the default one unless given. action: save (config: the whole content, {views: […]}), view_save (config: one whole view with title, path, type, sections or cards; view names the one it replaces, without view it is added at the end), view_delete (view), reset (delete its own content, Home Assistant builds the dashboard by itself again). setup.read dashboard_content shows the content. A new dashboard is created with setup.change."
+      kind: write
+      rights:
+        by: action
+        values:
+          save: [C, U]
+          view_save: [C, U]
+          view_delete: [D]
+          reset: [D]
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum: [save, view_save, view_delete, reset]
+          dashboard:
+            type: string
+            maxLength: 200
+            description: Address, id or title; the default dashboard unless given.
+          view:
+            type: string
+            maxLength: 200
+            description: "view_save, view_delete: the view by path, title or place, 0 is the first."
+          config:
+            type: object
+            description: "save: the whole content; view_save: the whole view."
         required: [action]
         additionalProperties: false
     - name: api.change
       title: Change through any command
       de:
         title: Über beliebigen Befehl ändern
-        description: "Sendet eine Änderung, die Home Assistant anbietet, die anderen Werkzeuge aber nicht: type mit fields sendet einen Befehl der WebSocket-API (zum Beispiel config/category_registry/create), oder method POST oder DELETE mit path und body eine Anfrage an die REST-API. Die Vorschau zeigt die Anfrage und, für Pfade unter /api/config/, was jetzt dort steht. Nimm home.change oder automations.change, wo sie passen. Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
-      description: "Sends a change Home Assistant offers but the other tools do not: type with fields sends one command of the WebSocket API (for example config/category_registry/create), or method POST or DELETE with path and body one request of the REST API. The preview shows the request and, for paths below /api/config/, what is there now. Use home.change or automations.change where they fit. Secrets read before are shown as (hidden); never send that text back."
+        description: "Sendet eine Änderung, die Home Assistant anbietet, die anderen Werkzeuge aber nicht: type mit fields sendet einen Befehl der WebSocket-API (zum Beispiel config/category_registry/create), oder method POST oder DELETE mit path und body eine Anfrage an die REST-API. Die Vorschau zeigt die Anfrage und, für Pfade unter /api/config/, was jetzt dort steht. Nimm setup.change, integrations.change, dashboards.change, home.change oder automations.change, wo sie passen. Vorher gelesene Geheimnisse erscheinen als (hidden); diesen Text nie zurückschicken."
+      description: "Sends a change Home Assistant offers but the other tools do not: type with fields sends one command of the WebSocket API (for example config/category_registry/create), or method POST or DELETE with path and body one request of the REST API. The preview shows the request and, for paths below /api/config/, what is there now. Use setup.change, integrations.change, dashboards.change, home.change or automations.change where they fit. Secrets read before are shown as (hidden); never send that text back."
       kind: write
       input:
         type: object

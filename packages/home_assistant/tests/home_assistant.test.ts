@@ -25,7 +25,7 @@ describe("home_assistant manifest", () => {
     expect(manifest.code.addresses).toEqual(["url"]);
   });
 
-  it("keeps the tool count small: 14 tools for all of Home Assistant", () => {
-    expect(manifest.code.tools).toHaveLength(14);
+  it("keeps the tool count small: 18 tools for all of Home Assistant", () => {
+    expect(manifest.code.tools).toHaveLength(18);
   });
 });

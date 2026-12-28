@@ -119,9 +119,18 @@ static void jnum(Text *t, double v) {
   else add(t, "%.3g", v);
 }
 
+/* While several items run in one call, their answers are collected here instead of being sent. */
+static Text *capture;
+static int capture_failed;
+
 /* Sends {"text": text, "data": data}. failed: the tool could not do its job, the text says why
  * ("failed": true, ABI of @basis-app/packages). */
 static int32_t send_answer(Text *text, Text *data, int failed) {
+  if (capture) {
+    capture_failed |= failed;
+    add(capture, "%s", text->s ? text->s : "");
+    return 0;
+  }
   if (text->cut) {
     static const char more[] = "\n… (shortened: filter by room, kind or name)";
     text->cut = 0;
@@ -788,6 +797,10 @@ static int32_t finish(Text *t) {
     put(t, more, sizeof more - 1);
   }
   const char *s = t->s ? t->s : "";
+  if (capture) {
+    add(capture, "%s", s);
+    return 0;
+  }
   basis_result(s, (int32_t)strlen(s));
   return 0;
 }
@@ -2171,6 +2184,8 @@ static int32_t api_read(const JValue *input) {
   }
   const char *path = api_path(input);
   if (!path) return say_problem();
+  if (strstr(path, "/config_entries/") && strstr(path, "/flow/"))
+    return say("Read an open setup with setup.read open_setups and its id: passwords in the form stay hidden there.");
   if (strstr(path, "/api/camera_proxy") || strstr(path, "/api/image_proxy"))
     return say("Pictures of cameras are not read here.");
   int32_t status;
@@ -2644,6 +2659,8 @@ static int32_t home_change(const JValue *input) {
   return say("Unknown action.");
 }
 
+#include "setup.h"
+
 /* ---- automations.change ---- */
 
 /* The top-level keys that differ between two configurations. */
@@ -2674,11 +2691,12 @@ static void slug(char out[64], const char *alias) {
   out[n] = 0;
 }
 
-static int32_t automations_change(const JValue *input) {
+static int32_t automation_change(const JValue *input) {
   const char *kind = kind_in(input), *action = json_str(input, "action", "");
   const char *wanted = json_str(input, "id", NULL);
   int32_t status;
-  if (!load(&status)) return explain(status);
+  /* Several items of one call share the states. */
+  if (!(capture && states) && !load(&status)) return explain(status);
   JValue *e = wanted ? find_item(kind, wanted) : NULL;
   const char *eid = e ? json_str(e, "entity_id", "") : NULL;
   const char *cid = e ? config_id_of(e, kind) : NULL;
@@ -2757,9 +2775,12 @@ static int32_t automations_change(const JValue *input) {
         if (domain_is(json_str(x, "entity_id", ""), "script") && is(json_str(x, "entity_id", "") + 7, made))
           return say("A script with this id exists; give another alias or id, or name it with id to change it.");
     } else {
+      static long long last;
       struct timespec ts;
       clock_gettime(CLOCK_REALTIME, &ts);
-      snprintf(made, sizeof made, "%lld", (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+      long long now = (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+      last = now > last ? now : last + 1; /* two of one call never share an id */
+      snprintf(made, sizeof made, "%lld", last);
     }
     cid = made;
   }
@@ -2792,6 +2813,47 @@ static int32_t automations_change(const JValue *input) {
   add(&t, "%s the %s \"%s\" (id %s). Home Assistant reloads it at once; automations.read shows it.\n",
       old ? "Saved" : "Created", kind, label, cid);
   return finish(&t);
+}
+
+/* One item, or with items several, each as if it were called alone; one that fails does not stop the others. */
+static int32_t automations_change(const JValue *input) {
+  JValue *items = json_get(input, "items");
+  if (!items) return automation_change(input);
+  const char *action = json_str(input, "action", "");
+  if (!is(action, "save") && !is(action, "delete")) return say("items goes with save and delete.");
+  if (json_get(input, "id") || json_get(input, "config")) return say("Give either items or one id and config, not both.");
+  int n = 0, failed = 0;
+  for (JValue *i = items->child; i; i = i->next) n++;
+  if (!n || n > 50) return say("items holds 1 to 50 entries.");
+  Text all = {.max = LONG_MAX_TEXT};
+  long begin = seconds_now();
+  capture = &all;
+  for (JValue *i = items->child; i; i = i->next) {
+    if (seconds_now() - begin > 80) {
+      add(&all, "Not reached in time, send again: %s\n", json_str(i, "id", json_str(json_get(i, "config"), "alias", "?")));
+      failed++;
+      continue;
+    }
+    JValue act = {.type = J_STRING, .string = (char *)action, .key = (char *)"action"};
+    JValue kind = {.type = J_STRING, .string = (char *)kind_in(json_get(i, "kind") ? i : input), .key = (char *)"kind"};
+    JValue one = *i;
+    act.next = &kind;
+    kind.next = i->child;
+    one.child = &act;
+    capture_failed = 0;
+    if (capture->len) add(&all, "\n");
+    automation_change(&one);
+    if (capture_failed) {
+      add(&all, " (%s)\n", json_str(i, "id", json_str(json_get(i, "config"), "alias", "?")));
+      failed++;
+    }
+  }
+  capture = NULL;
+  if (preview_mode && all.cut) return say("The preview of so many does not fit into one answer. Send fewer at once.");
+  all.cut = 0;
+  all.max += 200;
+  add(&all, "\n%d of %d %s.\n", n - failed, n, preview_mode ? "would be sent" : "done");
+  return failed == n ? say(all.s) : finish(&all);
 }
 
 /* ---- ABI ---- */
@@ -2834,6 +2896,10 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "api.read")) return api_read(in);
   if (!strcmp(tool, "home.change")) return home_change(in);
   if (!strcmp(tool, "automations.change")) return automations_change(in);
+  if (!strcmp(tool, "setup.read")) return setup_read(in);
+  if (!strcmp(tool, "setup.change")) return setup_change(in);
+  if (!strcmp(tool, "integrations.change")) return integrations_change(in);
+  if (!strcmp(tool, "dashboards.change")) return dashboards_change(in);
   if (!strcmp(tool, "api.change")) return api_change(in);
   return fail("Unknown tool.");
 }
