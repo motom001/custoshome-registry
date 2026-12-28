@@ -14,7 +14,7 @@ Der signierte Paketkatalog von [CustosHome](https://github.com/motom001/custosho
 
 | Paket                                 | Was es liest                                                                                                                                                                     |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docker](packages/docker)             | Container, ihre Logs, Images, Zustand von Docker, über den gemounteten Socket; löscht ungenutzte Images, wenn du es einschaltest                                                 |
+| [docker](packages/docker)             | Container, ihre Logs, Images, Zustand von Docker, über den gemounteten Socket; löscht ungenutzte Images, sobald du es erlaubst                                                   |
 | [adguard_home](packages/adguard_home) | Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients, DNS-Umschreibungen; nur lesend über die lokale API                                                                  |
 | [github](packages/github)             | Code-Scanning-Warnungen, Dependabot-Warnungen, Diskussionen, Security Advisories, Rulesets und Pages der eingetragenen GitHub-Repositorys; schreibt erst nach deiner Bestätigung |
 | [npm](packages/npm)                   | Proxy-Hosts, Weiterleitungen, Streams, Zertifikate, Zugriffslisten von Nginx Proxy Manager; nur lesend                                                                           |

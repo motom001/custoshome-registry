@@ -2,7 +2,8 @@
  * The docker package of CustosHome: reads containers, their logs and resources, compose stacks, volumes, networks,
  * images and the engine's state through a
  * read-only socket proxy. The one change is images.remove (kind "write"): it removes images no container uses, first
- * with "preview": true, where it only says what would go. CustosHome lets it through only when its owner switched it on.
+ * with "preview": true, where it only says what would go. The manifest locks it for AI assistants until the owner of
+ * CustosHome allows it in the tool's own row under Rights.
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
  *   {"action":"tool","tool":"containers.list","input":{...},"preview":false,"settings":{"proxy":"http://127.0.0.1:2375"}}
@@ -23,7 +24,6 @@
 IMPORT("net") int32_t basis_net(const char *json, int32_t len, const char *body, int32_t body_len);
 IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
-IMPORT("net_header") int32_t basis_net_header(const char *name, int32_t len);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -570,10 +570,6 @@ static const char *message_of_body(void) {
   return answer ? json_str(answer, "message", "") : "";
 }
 
-static const char SWITCHED_OFF[] =
-    "Removing images is switched off. Whoever runs CustosHome switches it on in its compose file with "
-    "CUSTOSHOME_DOCKER_REMOVE_IMAGES=on. Nothing was removed.";
-
 /* Removes the images named by id, never one a container uses and never forced. A preview says what would go. */
 static int32_t images_remove(const JValue *input, int preview) {
   Text t = {0}, d = {0}, gone = {0}, kept = {0}, kept_data = {0};
@@ -593,16 +589,6 @@ static int32_t images_remove(const JValue *input, int preview) {
   JValue *containers;
   JValue *list = images_and_containers(&containers, &status);
   if (!list) return explain(&t, status, "list");
-  /* CustosHome says with every answer whether removing is on; the address of another host does not say it. */
-  if (basis_net_header("x-custoshome-remove-images", 26) >= 0) {
-    char state[8] = {0};
-    int32_t n = basis_answer_read(state, sizeof state - 1);
-    if (n == 3 && !strcmp(state, "off")) {
-      add(&t, "%s", SWITCHED_OFF);
-      add(&d, "{}");
-      return send_data(&t, &d, 1);
-    }
-  }
   time_t start = time(NULL);
   int count = 0, left = 0;
   double total = 0;
