@@ -23,6 +23,8 @@ const dir = fileURLToPath(new URL("..", import.meta.url));
 const app = { events: {}, rights: {} };
 const TOKEN = "made-up-token-987";
 const WEBHOOK = "made-up-webhook-secret";
+const FORM_PASSWORD = "made-up-form-password";
+const DASHBOARD_SECRET = "made-up-dashboard-token";
 const at = "2026-12-13T09:15:00+00:00";
 
 const STATES = [
@@ -179,6 +181,19 @@ const ENERGY = {
   device_consumption: [{ stat_consumption: "sensor.washer_energy" }],
 };
 
+/** The form of a made-up setup flow: a password that is already set, as in the options of MQTT. */
+const FORM = {
+  type: "form",
+  flow_id: "f1",
+  handler: "mqtt",
+  step_id: "broker",
+  errors: {},
+  data_schema: [
+    { name: "broker", required: true, selector: { text: {} } },
+    { name: "password", description: { suggested_value: FORM_PASSWORD }, selector: { text: {} } },
+  ],
+};
+
 let server: Server;
 let ha: string;
 let tools: Map<string, PackageToolHandle>;
@@ -270,6 +285,48 @@ function answer(m: Record<string, unknown>): unknown {
           state: "setup_retry",
           reason: "Cannot reach the stick",
           disabled_by: null,
+        },
+      ]);
+    case "config/floor_registry/create":
+      return m.name === "Refused" ? err("Name is in use") : ok({ floor_id: "new", name: m.name });
+    case "config/area_registry/update":
+      return ok({ ...AREAS[0], ...m });
+    case "config/area_registry/delete":
+      return ok("success");
+    case "config/entity_registry/get_entries":
+      return ok(
+        Object.fromEntries(
+          ENTITIES.filter((e) => (m.entity_ids as string[]).includes(e.entity_id)).map((e) => [
+            e.entity_id,
+            { ...e, aliases: [], icon: null, options: { sensor: { display_precision: 2 } } },
+          ]),
+        ),
+      );
+    case "search/related":
+      return ok({ automation: ["automation.lights_off"], entity: ["light.ceiling"] });
+    case "input_number/list":
+      return ok([{ id: "target", name: "Target", min: 5, max: 30, step: 0.5, icon: "mdi:star" }]);
+    case "input_number/update":
+      return ok({ id: "target" });
+    case "lovelace/dashboards/list":
+      return ok([{ id: "house", title: "House", url_path: "my-house" }]);
+    case "lovelace/config":
+      return ok({
+        background: "blue",
+        views: [
+          { title: "Home", path: "home", cards: [{ type: "markdown", token: DASHBOARD_SECRET }] },
+          { title: "Garden", path: "garden", cards: [] },
+        ],
+      });
+    case "lovelace/config/save":
+      return ok(null);
+    case "config_entries/flow/progress":
+      return ok([
+        {
+          handler: "hue",
+          flow_id: "f1",
+          step_id: "link",
+          context: { source: "zeroconf", title_placeholders: { name: "Bridge" } },
         },
       ]);
     case "repairs/list_issues":
@@ -429,6 +486,30 @@ beforeAll(async () => {
         return json([{ entity_id: "light.ceiling", state: "off", attributes: {} }]);
       if (req.method === "POST" && path === "/api/config/config_entries/entry/e2/reload")
         return json({ require_restart: false });
+      const flow = /^\/api\/config\/config_entries\/(options\/)?flow(\/f1)?$/u.exec(path);
+      if (flow && req.method === "DELETE") return json({ message: "Flow aborted" });
+      if (flow && !flow[2]) {
+        const { handler } = JSON.parse(body) as { handler: string };
+        if (handler === "nonsense") return json({ message: "Invalid handler specified" }, 404);
+        return json(
+          handler === "template"
+            ? { type: "menu", flow_id: "f1", handler, step_id: "user", menu_options: ["sensor"] }
+            : FORM,
+        );
+      }
+      if (flow && req.method === "GET") return json(FORM);
+      if (flow) {
+        const answer = JSON.parse(body) as Record<string, string>;
+        if (answer.next_step_id) return json(FORM);
+        if (answer.broker === "bad") return json({ ...FORM, errors: { base: "cannot_connect" } });
+        return json({
+          type: "create_entry",
+          title: "Broker",
+          result: { entry_id: "e9", state: "loaded" },
+        });
+      }
+      if (req.method === "DELETE" && path === "/api/config/config_entries/entry/e1")
+        return json({ require_restart: true });
       if (req.method === "GET" && path === "/api/services")
         return json([
           {
@@ -558,7 +639,7 @@ const preview = async (name: string, input: Record<string, unknown>) => {
 };
 
 describe("home_assistant beyond level 1", () => {
-  it("bundles everything into few tools: four that read, three that change with a preview", () => {
+  it("bundles everything into few tools: five that read, six that change with a preview", () => {
     const more = [...tools.keys()].filter((n) => /\.(read|change)$/u.test(n)).sort();
     expect(more).toEqual([
       "home_assistant.api.change",
@@ -566,10 +647,14 @@ describe("home_assistant beyond level 1", () => {
       "home_assistant.automations.change",
       "home_assistant.automations.read",
       "home_assistant.config.read",
+      "home_assistant.dashboards.change",
       "home_assistant.data.read",
       "home_assistant.home.change",
+      "home_assistant.integrations.change",
+      "home_assistant.setup.change",
+      "home_assistant.setup.read",
     ]);
-    expect(tools.size).toBe(14);
+    expect(tools.size).toBe(18);
     for (const n of more) {
       const write = n.endsWith(".change");
       expect(tools.get(n)!.kind, n).toBe(write ? "write" : "read");
@@ -939,6 +1024,232 @@ describe("home_assistant beyond level 1", () => {
     ).toContain('Now:\n{"id":"1700000000001"');
   });
 
+  it("creates many entries at once, nothing twice, and goes on when one fails", async () => {
+    const items = [
+      { name: "Upper floor", level: 1 },
+      { name: "Ground floor" },
+      { name: "Refused" },
+      ...Array.from({ length: 12 }, (_, i) => ({ name: `Floor ${i}` })),
+    ];
+    const input = { action: "create", what: "floor", items };
+    const p = await preview("setup.change", input);
+    expect(p).toContain('- new floor "Upper floor"\n    level: - → 1\n');
+    expect(p).toContain('floor "Ground floor": already there [ground], stays as it is');
+    expect(commands.filter((c) => String(c.type).endsWith("/create"))).toEqual([]);
+    const done = await run("setup.change", input);
+    expect(done).toContain('- floor "Upper floor": done [new]');
+    expect(done).toContain('- floor "Refused": FAILED: Name is in use');
+    expect(done).toContain('- floor "Floor 11": done [new]');
+    expect(done).toContain("13 done, 1 failed.");
+    expect(commands.filter((c) => c.type === "config/floor_registry/create")).toHaveLength(14);
+  });
+
+  it("changes entries by name, with only what differs before and after", async () => {
+    const input = {
+      action: "update",
+      what: "area",
+      items: [
+        { id: "Garden", floor: "Ground floor", labels: ["Evening"] },
+        { id: "living_room", name: "Living room" },
+        { id: "Cellar", name: "x" },
+        { id: "Living room", floor: "Nowhere" },
+      ],
+    };
+    const p = await preview("setup.change", input);
+    expect(p).toContain(
+      '- area "Garden" [garden]\n    floor_id: - → Ground floor\n    labels: - → Evening\n',
+    );
+    expect(p).toContain('- area "Living room": already so, stays as it is');
+    expect(p).toContain('Cellar: FAILED: There is no area "Cellar".');
+    expect(p).toContain('FAILED: No floor named "Nowhere"');
+    commands.length = 0;
+    await run("setup.change", input);
+    expect(commands.filter((c) => String(c.type).endsWith("/update"))).toEqual([
+      {
+        id: 1,
+        type: "config/area_registry/update",
+        area_id: "garden",
+        floor_id: "ground",
+        labels: ["evening"],
+      },
+    ]);
+  });
+
+  it("keeps the other fields of a helper and clears one with an empty text", async () => {
+    commands.length = 0;
+    await run("setup.change", {
+      action: "update",
+      what: "input_number",
+      items: [{ id: "Target", max: 28, icon: "" }],
+    });
+    expect(commands.at(-1)).toEqual({
+      id: 1,
+      type: "input_number/update",
+      input_number_id: "target",
+      name: "Target",
+      min: 5,
+      max: 28,
+      step: 0.5,
+    });
+  });
+
+  it("changes entities in bulk with their options", async () => {
+    const input = {
+      action: "update",
+      what: "entity",
+      items: [
+        { id: "light.ceiling", name: "", area: "Garden", hidden: true },
+        { id: "Outside", options_domain: "sensor", options: { display_precision: 1 } },
+      ],
+    };
+    const p = await preview("setup.change", input);
+    expect(p).toContain('area_id: Living room → Garden\n    hidden_by: - → "user"');
+    expect(p).toContain('options: {"display_precision":2} → {"display_precision":1}');
+    commands.length = 0;
+    await run("setup.change", input);
+    expect(commands.slice(-2)).toEqual([
+      {
+        id: 1,
+        type: "config/entity_registry/update",
+        entity_id: "light.ceiling",
+        name: null,
+        area_id: "garden",
+        hidden_by: "user",
+      },
+      {
+        id: 2,
+        type: "config/entity_registry/update",
+        entity_id: "sensor.outside",
+        options_domain: "sensor",
+        options: { display_precision: 1 },
+      },
+    ]);
+  });
+
+  it("deletes with a word on what uses it, integrations over REST", async () => {
+    const area = { action: "delete", what: "area", items: [{ id: "Garden" }] };
+    const p = await preview("setup.change", area);
+    expect(p).toContain('- delete area "Garden" [garden]\n    used by: automation.lights_off\n');
+    expect(p).toContain("This cannot be undone here");
+    expect(commands.some((c) => c.type === "config/area_registry/delete")).toBe(false);
+    expect(await run("setup.change", area)).toContain("1 done, 0 failed.");
+    expect(
+      await run("setup.change", {
+        action: "delete",
+        what: "integration",
+        items: [{ id: "Hue Bridge" }],
+      }),
+    ).toContain('"Hue Bridge" [e1]: done, needs a restart');
+    expect(posted.at(-1)).toMatchObject({
+      method: "DELETE",
+      path: "/api/config/config_entries/entry/e1",
+    });
+    const nothing = await tools.get("home_assistant.setup.change")!.run({
+      action: "delete",
+      what: "area",
+      items: [{ id: "Cellar" }],
+    });
+    expect(nothing).toMatchObject({ failed: true });
+  });
+
+  it("sets up an integration step by step or in one go, passwords hidden", async () => {
+    expect(
+      await run("integrations.change", { action: "start", integration: "template" }),
+    ).toContain('Choose with {"next_step_id": …}, one of: sensor');
+    const steps = [{ next_step_id: "sensor" }, { broker: "good", password: "made-up-typed" }];
+    const input = { action: "start", integration: "template", steps };
+    posted.length = 0;
+    expect(await preview("integrations.change", input)).toContain('"password":"(hidden)"');
+    expect(posted).toEqual([]);
+    expect(await run("integrations.change", input)).toContain('Done: "Broker" [e9], loaded.');
+    expect(posted.map((x) => x.body)).toEqual([
+      { handler: "template", show_advanced_options: true },
+      ...steps,
+    ]);
+    const refused = await tools.get("home_assistant.integrations.change")!.run({
+      action: "submit",
+      flow: "f1",
+      steps: [{ broker: "bad" }, { broker: "good" }],
+    });
+    expect(refused).toMatchObject({ failed: true });
+    expect(text(refused)).toContain("cannot_connect");
+    expect(text(refused)).toContain("1 of the answers were not used.");
+    answers.push(text(refused));
+    expect(await run("integrations.change", { action: "start", integration: "nonsense" })).toBe(
+      "Home Assistant knows no such integration or open setup.",
+    );
+  });
+
+  it("puts a password of a form back that came as (hidden)", async () => {
+    expect(await run("setup.read", { what: "open_setups", id: "f1" })).toContain(
+      '- password: {"text":{}}, now "(hidden)"',
+    );
+    await run("integrations.change", {
+      action: "options",
+      integration: "Hue Bridge",
+      steps: [{ broker: "good", password: "(hidden)" }],
+    });
+    expect(posted.at(-1)).toEqual({
+      method: "POST",
+      path: "/api/config/config_entries/options/flow/f1",
+      body: { broker: "good", password: FORM_PASSWORD },
+    });
+    expect(await run("setup.read", { what: "open_setups" })).toContain("- hue, flow f1, step link");
+    expect(await run("api.read", { path: "/api/config/config_entries/options/flow/f1" })).toContain(
+      "setup.read open_setups",
+    );
+  });
+
+  it("changes one view and leaves the rest of the dashboard as it is", async () => {
+    const input = {
+      action: "view_save",
+      dashboard: "House",
+      view: "home",
+      config: { title: "Start", path: "home", cards: [{ type: "markdown", token: "(hidden)" }] },
+    };
+    expect(await preview("dashboards.change", input)).toContain('"token":"(hidden)"');
+    expect(commands.some((c) => c.type === "lovelace/config/save")).toBe(false);
+    await run("dashboards.change", input);
+    expect(commands.at(-1)).toEqual({
+      id: 1,
+      type: "lovelace/config/save",
+      url_path: "my-house",
+      config: {
+        background: "blue",
+        views: [
+          { title: "Start", path: "home", cards: [{ type: "markdown", token: DASHBOARD_SECRET }] },
+          { title: "Garden", path: "garden", cards: [] },
+        ],
+      },
+    });
+    await run("dashboards.change", { action: "view_delete", dashboard: "my-house", view: "0" });
+    expect(commands.at(-1)).toMatchObject({
+      config: { background: "blue", views: [{ title: "Garden", path: "garden", cards: [] }] },
+    });
+    expect(
+      await run("dashboards.change", { action: "view_delete", dashboard: "my-house", view: "9" }),
+    ).toContain("There is no such view");
+  });
+
+  it("saves several automations and scripts in one call", async () => {
+    const items = [
+      { config: { alias: "One", triggers: [], actions: [] } },
+      { config: { alias: "Broken", actions: [] } },
+      { kind: "script", config: { alias: "Good morning", sequence: [] } },
+      { config: { alias: "Two", triggers: [], actions: [] } },
+    ];
+    posted.length = 0;
+    expect(await preview("automations.change", { action: "save", items })).toContain(
+      "4 of 4 would be sent.",
+    );
+    expect(posted).toEqual([]);
+    const done = await run("automations.change", { action: "save", items });
+    expect(done).toContain('Created the script "Good morning" (id good_morning)');
+    expect(done).toContain("required key not provided @ data['triggers'] (Broken)");
+    expect(done).toContain("3 of 4 done.");
+    expect(new Set(posted.map((x) => x.path)).size).toBe(4);
+  });
+
   it("says when the token is wrong", async () => {
     // A runner of its own with a wrong token.
     const manifest = parseManifestText(readFileSync(`${dir}/manifest.yaml`, "utf8")).value;
@@ -978,5 +1289,8 @@ describe("home_assistant beyond level 1", () => {
     expect(all).not.toContain(WEBHOOK);
     expect(all).not.toContain("made-up-camera-token");
     expect(all).not.toContain("made-up-in-log");
+    expect(all).not.toContain(FORM_PASSWORD);
+    expect(all).not.toContain("made-up-typed");
+    expect(all).not.toContain(DASHBOARD_SECRET);
   });
 });
