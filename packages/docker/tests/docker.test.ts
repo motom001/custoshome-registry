@@ -169,8 +169,8 @@ const USERS = [
   { Names: ["/weather"], Image: "example/weather:1.2", ImageID: id("b"), State: "exited" },
 ];
 let manyImages = false;
-/** What the bridge of CustosHome says about removing images; undefined: another proxy that does not say it. */
-let removing: "on" | "off" | undefined;
+/** Whether the proxy lets images be removed, as CustosHome does for this package; others refuse it. */
+let removing = false;
 const deleted: string[] = [];
 
 let server: Server;
@@ -186,8 +186,7 @@ beforeAll(async () => {
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? "/", "http://proxy");
-    if (removing) res.setHeader("x-custoshome-remove-images", removing);
-    if (req.method === "DELETE" && removing === "on") {
+    if (req.method === "DELETE" && removing) {
       if (req.url === `/images/${id("e")}`) {
         res.statusCode = 409;
         return json({ message: "image is being used by a build" });
@@ -195,7 +194,10 @@ beforeAll(async () => {
       deleted.push(req.url ?? "");
       return json([{ Deleted: id("c") }]);
     }
-    if (req.method !== "GET") return void res.writeHead(403).end();
+    if (req.method !== "GET") {
+      res.statusCode = 403;
+      return json({ message: "refused by the proxy" });
+    }
     if (manyImages && url.pathname === "/containers/json") return json(USERS);
     if (manyImages && url.pathname === "/images/json") return json(MANY_IMAGES);
     if (url.pathname === "/containers/json")
@@ -643,12 +645,12 @@ describe("unused images", () => {
     };
   beforeEach(() => {
     manyImages = true;
-    removing = "on";
+    removing = true;
     deleted.length = 0;
   });
   afterAll(() => {
     manyImages = false;
-    removing = undefined;
+    removing = false;
   });
 
   it("names who uses an image, by its id and also when the container is stopped", async () => {
@@ -708,13 +710,16 @@ describe("unused images", () => {
     expect(r.text).toContain("image is being used by a build");
   });
 
-  it("says before the confirmation that it is switched off", async () => {
-    removing = "off";
-    const p = String(await remove().preview!({ images: [id("c")] }));
-    expect(p).toContain("CUSTOSHOME_DOCKER_REMOVE_IMAGES=on");
+  it("is locked for AI assistants until allowed in its own row, and needs only delete", () => {
+    expect(remove().assistant).toBe("none");
+    expect(remove().rights).toEqual(["D"]);
+  });
+
+  it("passes on why a proxy refuses to remove", async () => {
+    removing = false;
     const r = await remove().run({ images: [id("c")] });
     expect(r.failed).toBe(true);
-    expect(deleted).toEqual([]);
+    expect(r.text).toContain("refused by the proxy");
   });
 
   it("asks nothing for a bad id", async () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- `images.remove` is decided in one place, under Rights: locked for AI assistants until you allow **delete** in the row of this tool; allowing the whole package does not open it. The variable `CUSTOSHOME_DOCKER_REMOVE_IMAGES` is gone; it needs the CustosHome image of the same day or newer.
+
 ## 0.7.0
 
 - New tool `images.remove`: removes images no container uses, after a preview with name, age and size of each and your confirmation. Off by default: switch it on with `CUSTOSHOME_DOCKER_REMOVE_IMAGES=on` in the compose file of CustosHome.

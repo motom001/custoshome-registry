@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.1
+
+- Über `images.remove` entscheidet nur noch eine Stelle, die Berechtigungen: für KI-Assistenten gesperrt, bis du in der Zeile dieses Werkzeugs das **Löschen** erlaubst; das ganze Paket zu erlauben öffnet es nicht. Die Variable `CUSTOSHOME_DOCKER_REMOVE_IMAGES` entfällt; nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+
 ## 0.7.0
 
 - Neues Werkzeug `images.remove`: löscht Images, die kein Container nutzt, nach einer Vorschau mit Name, Alter und Größe jedes einzelnen und deiner Bestätigung. Ab Werk aus: Eingeschaltet wird es mit `CUSTOSHOME_DOCKER_REMOVE_IMAGES=on` in der Compose-Datei von CustosHome.

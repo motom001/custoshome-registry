@@ -2,11 +2,11 @@
 schema: 1
 id: docker
 name: Docker
-description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through the reading list of CustosHome. Removes images no container uses, if you switch it on, after your confirmation.
+description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through the reading list of CustosHome. Removes images no container uses, once you allow it under Rights.
 de:
   name: Docker
-  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, wenn du es einschaltest, nach deiner Bestätigung.
-version: 0.7.0
+  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, sobald du es unter Berechtigungen erlaubst.
+version: 0.7.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -155,10 +155,11 @@ code:
       title: Remove unused images
       de:
         title: Ungenutzte Images löschen
-        description: "Löscht die genannten Images endgültig; du siehst vorher Name, Alter und Größe jedes einzelnen. Ein Image, das ein Container nutzt, laufend oder gestoppt, bleibt immer. Ab Werk aus: Wer CustosHome betreibt, schaltet es in der Compose-Datei ein."
-      description: "Removes the given images for good. The preview shows name, age and size of each; show the whole list to the person, and remove only after they agreed. Take the ids from images.list with unused true, and ask about images with a tag, which the person may want to keep. An image a container uses, running or stopped, always stays. Off by default: whoever runs CustosHome switches it on in its compose file."
+        description: "Löscht die genannten Images endgültig; du siehst vorher Name, Alter und Größe jedes einzelnen. Ein Image, das ein Container nutzt, laufend oder gestoppt, bleibt immer. Für KI-Assistenten gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
+      description: "Removes the given images for good. The preview shows name, age and size of each; show the whole list to the person, and remove only after they agreed. Take the ids from images.list with unused true, and ask about images with a tag, which the person may want to keep. An image a container uses, running or stopped, always stays. Locked for AI assistants until the person allows it under Rights, in the row of this tool."
       kind: write
       rights: [D]
+      assistant: none
       input:
         type: object
         properties:
