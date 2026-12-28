@@ -95,10 +95,21 @@ static int32_t finish(Text *t) {
   return 0;
 }
 
+/* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
+static int32_t finish_failed(Text *t) {
+  Text o = {0};
+  add(&o, "{\"text\":");
+  jstr(&o, t->s ? t->s : "");
+  add(&o, ",\"failed\":true}");
+  if (o.cut || !o.s) return finish(t);
+  basis_result(o.s, (int32_t)o.len);
+  return 0;
+}
+
 static int32_t say(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
-  return finish(&t);
+  return finish_failed(&t);
 }
 
 static int32_t fail(const char *message) {

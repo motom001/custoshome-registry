@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.
+
 ## 0.3.0
 
 - Several connections: one installed package reaches several netcup accounts, each with its own name, address and sign-in, and the assistant tells them apart (`instances: many`, ADR 0004 of basis-app). The connection you have keeps its settings.

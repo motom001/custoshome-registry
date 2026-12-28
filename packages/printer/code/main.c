@@ -104,8 +104,9 @@ static void jopt(Text *t, const char *s) {
   else put(t, "null", 4);
 }
 
-/* Sends {"text": text, "data": data}. */
-static int32_t answer(Text *text, Text *data) {
+/* Sends {"text": text, "data": data}. failed: the tool could not do its job, the text says why
+ * ("failed": true, ABI of @basis-app/packages). */
+static int32_t send_answer(Text *text, Text *data, int failed) {
   if (text->cut) {
     static const char more[] = "\n… (shortened: name one printer)";
     text->cut = 0;
@@ -116,19 +117,23 @@ static int32_t answer(Text *text, Text *data) {
   jstr(&escaped, text->s ? text->s : "");
   if (escaped.cut || !escaped.s) return 1;
   int whole = data->s && !data->cut;
-  size_t need = escaped.len + (whole ? data->len : 4) + 32;
+  size_t need = escaped.len + (whole ? data->len : 4) + 48;
   char *s = malloc(need);
   if (!s) return 1;
-  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s}", escaped.s, whole ? data->s : "null");
+  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s%s}", escaped.s, whole ? data->s : "null",
+                   failed ? ",\"failed\":true" : "");
   basis_result(s, n);
   return 0;
 }
 
+static int32_t answer(Text *text, Text *data) { return send_answer(text, data, 0); }
+
+/* Why the tool could not do its job, marked as failed. */
 static int32_t say(const char *message) {
   Text t = {0}, d = {0};
   add(&t, "%s", message);
   put(&d, "null", 4);
-  return answer(&t, &d);
+  return send_answer(&t, &d, 1);
 }
 
 static int32_t fail(const char *message) {
@@ -647,7 +652,7 @@ static int32_t status_get(void) {
       printer_data(&d, p);
       jstr(&d, p->label);
       add(&d, ",\"reachable\":false}]}");
-      return answer(&t, &d);
+      return send_answer(&t, &d, 1);
     }
     const char *name = name_of(&a, p);
     int32_t state = num_of(&a, TAG_PRINTER, 0, "printer-state", 0);
@@ -735,7 +740,7 @@ static int32_t supplies_list(void) {
       problem(&t, status);
       add(&t, ".\n");
       add(&d, "]}");
-      return answer(&t, &d);
+      return send_answer(&t, &d, 1);
     }
     Supply s[32];
     int n = supplies_of(&a, s, 32);
@@ -776,6 +781,7 @@ static const char *const JOB_ATTRIBUTES[] = {
 
 static int32_t jobs_list(const JValue *in) {
   int done = json_true(in, "completed");
+  int failed = 0;
   Text t = {0}, d = {0};
   add(&d, "{\"which\":\"%s\",\"printers\":[", done ? "completed" : "not-completed");
   do {
@@ -786,6 +792,7 @@ static int32_t jobs_list(const JValue *in) {
       add(&t, "%s ", p->label);
       problem(&t, status);
       add(&t, ".\n");
+      failed = 1;
       break;
     }
     const char *name = name_of(&pa, p);
@@ -802,6 +809,7 @@ static int32_t jobs_list(const JValue *in) {
       add(&t, "%s: the queue cannot be read, the printer ", name);
       problem(&t, status);
       add(&t, ".\n");
+      failed = 1;
       break;
     }
     int n = jobs_in(&a);
@@ -843,7 +851,7 @@ static int32_t jobs_list(const JValue *in) {
     add(&d, "]}");
   } while (0);
   add(&d, "]}");
-  return answer(&t, &d);
+  return send_answer(&t, &d, failed);
 }
 
 /* ---- ABI ---- */

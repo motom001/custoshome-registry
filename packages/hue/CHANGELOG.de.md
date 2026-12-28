@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.8
+
+- Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
+
 ## 0.1.7
 
 - Die Netzwerkkarte einer Hue Bridge (Hersteller Philips Lighting, `00:17:88`) ist ein Hinweis auf der Seite „Gefunden“ von CustosHome, wenn Omada oder AdGuard Home sie sieht.

@@ -96,8 +96,9 @@ static void jstr(Text *t, const char *s) {
   put(t, "\"", 1);
 }
 
-/* Sends {"text": text, "data": data}; data is JSON text or NULL. */
-static int32_t answer(Text *text, const char *data) {
+/* Sends {"text": text, "data": data}; data is JSON text or NULL. failed: the tool could not do its job, the text
+ * says why ("failed": true, ABI of @basis-app/packages). */
+static int32_t send_answer(Text *text, const char *data, int failed) {
   if (text->cut) {
     static const char more[] = "\n… (shortened)";
     text->cut = 0;
@@ -108,13 +109,16 @@ static int32_t answer(Text *text, const char *data) {
   jstr(&escaped, text->s ? text->s : "");
   if (escaped.cut || !escaped.s) return 1;
   if (data && strlen(data) > PART_MAX) data = NULL;
-  size_t need = escaped.len + (data ? strlen(data) : 4) + 32;
+  size_t need = escaped.len + (data ? strlen(data) : 4) + 48;
   char *s = malloc(need);
   if (!s) return 1;
-  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s}", escaped.s, data ? data : "null");
+  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s%s}", escaped.s, data ? data : "null",
+                   failed ? ",\"failed\":true" : "");
   basis_result(s, n);
   return 0;
 }
+
+static int32_t answer(Text *text, const char *data) { return send_answer(text, data, 0); }
 
 static int32_t fail(const char *message) {
   basis_log(2, message, (int32_t)strlen(message));
@@ -157,7 +161,7 @@ static int32_t explain(int32_t status, const JValue *a) {
     add(&t, "Not now: %s.", error ? error : "limit reached");
   else
     add(&t, "The search failed (%d): %s.", (int)status, error ? error : "no answer");
-  return answer(&t, last_body && *last_body == '{' ? last_body : NULL);
+  return send_answer(&t, last_body && *last_body == '{' ? last_body : NULL, 1);
 }
 
 static int seconds = 3;

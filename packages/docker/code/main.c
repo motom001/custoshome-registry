@@ -207,19 +207,23 @@ static void jel(Text *d, const char *s) {
   add_json(d, s);
 }
 
-/* The text with its data; plain text alone when both do not fit into one answer. */
-static int32_t finish_data(Text *t, Text *d) {
+/* The text with its data; plain text alone when both do not fit into one answer. failed: the tool could not do its
+ * job, the text says why ("failed": true, ABI of @basis-app/packages). */
+static int32_t send_data(Text *t, Text *d, int failed) {
   if (t->cut || d->cut || !d->s) return finish(t);
+  const char *mark = failed ? ",\"failed\":true" : "";
   Text o = {0};
   add(&o, "{\"text\":");
   add_json(&o, t->s ? t->s : "");
   add(&o, ",\"data\":");
-  if (!o.cut && o.len + d->len + 1 <= RESULT_MAX) add(&o, "%s}", d->s);
+  if (!o.cut && o.len + d->len + strlen(mark) + 1 <= RESULT_MAX) add(&o, "%s%s}", d->s, mark);
   else o.cut = 1;
   if (o.cut) return finish(t);
   basis_result(o.s, (int32_t)o.len);
   return 0;
 }
+
+static int32_t finish_data(Text *t, Text *d) { return send_data(t, d, 0); }
 
 /* Docker's time ("2026-12-12T08:00:00.123Z"); NULL for the zero time Docker uses for "never". */
 static const char *when(const char *s) { return s && *s && strncmp(s, "0001-", 5) ? s : NULL; }
@@ -237,7 +241,7 @@ static int32_t explain(Text *t, int32_t status, const char *what) {
   else jks(&d, "status", NULL);
   jks(&d, "message", t->s ? t->s : "");
   add(&d, "}}");
-  return finish_data(t, &d);
+  return send_data(t, &d, 1);
 }
 
 /* The compose project of a container, or NULL. */

@@ -189,7 +189,25 @@ static int32_t finish(Text *t) {
   return 0;
 }
 
+/* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
+static int32_t finish_failed(Text *t) {
+  Text o = {0};
+  add(&o, "{\"text\":");
+  jstr(&o, t->s ? t->s : "");
+  add(&o, ",\"failed\":true}");
+  if (o.cut || !o.s) return finish(t);
+  basis_result(o.s, (int32_t)o.len);
+  return 0;
+}
+
 static int32_t say(const char *message) {
+  Text t = {0};
+  add(&t, "%s", message);
+  return finish_failed(&t);
+}
+
+/* A good answer with nothing in it. */
+static int32_t none(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
   return finish(&t);
@@ -316,7 +334,7 @@ static int32_t explain(int32_t status, const char *message) {
     add(&t, "InfluxDB answered %d: %.500s", (int)status, message);
   else
     add(&t, "InfluxDB answered %d.", (int)status);
-  return finish(&t);
+  return finish_failed(&t);
 }
 
 /* ---- Which InfluxDB ---- */
@@ -609,7 +627,7 @@ static int32_t no_bucket(const char *bucket) {
   add(&t, "There is no bucket named ");
   jstr(&t, bucket);
   add(&t, ", or the token may not read it. buckets.list shows the buckets.");
-  return finish(&t);
+  return finish_failed(&t);
 }
 
 /* Runs Flux in a bucket's organisation; on an error the answer is already said and the return value is not 200. */
@@ -851,7 +869,7 @@ static int32_t buckets_list(void) {
     if (!v) return explain(status == 200 ? -100 : status, error_message(&b));
     JValue *buckets = json_get(v, "buckets");
     int n = count(buckets);
-    if (!n) return say("The token may read no bucket.");
+    if (!n) return none("The token may read no bucket.");
     add(&t, "%d %s:\n", n, n == 1 ? "bucket" : "buckets");
     for (JValue *x = buckets->child; x; x = x->next) {
       add(&t, "- %s: ", json_str(x, "name", "?"));
@@ -887,7 +905,7 @@ static int32_t buckets_list(void) {
     return explain(status, message);
   else
     return explain(400, json_str(statement(v, 0), "error", NULL));
-  if (!n) return say("There is no database, or the user may read none.");
+  if (!n) return none("There is no database, or the user may read none.");
   add(&t, "%d %s:\n", n, n == 1 ? "database" : "databases");
   /* How long each keeps data: its default retention policy (InfluxDB 1), all at once. */
   JValue *policies = NULL;
@@ -1514,7 +1532,7 @@ static int32_t query_influxql(const JValue *input) {
   int rows = 0;
   for (JValue *x = series && series->type == J_ARRAY ? series->child : NULL; x; x = x->next)
     rows += count(json_get(x, "values"));
-  if (!rows) return say("The statement found nothing.");
+  if (!rows) return none("The statement found nothing.");
   add(&t, "%d %s (times in UTC):\n", rows > max_rows ? max_rows : rows, rows == 1 ? "row" : "rows");
   int shown = 0;
   for (JValue *x = series->child; x && shown < max_rows; x = x->next) {
