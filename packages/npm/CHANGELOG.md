@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Inside, the package is built on the code kit of basis-app instead of helpers of its own. Its tools answer as before; a very long list that has to be shortened now always shows as many entries as fit.
+
 ## 0.3.1
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.
