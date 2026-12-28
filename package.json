@@ -10,12 +10,12 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "build:code": "export WASI_SDK=${WASI_SDK:-$(bash node_modules/@basis-app/packages/scripts/wasi-sdk.sh)} && for p in packages/*/; do if [ -f \"$p/code/build.sh\" ]; then (cd \"$p\" && bash code/build.sh); fi; done",
+    "build:code": "export WASI_SDK=${WASI_SDK:-$(bash node_modules/@basis-app/packages/scripts/wasi-sdk.sh)} BASIS_KIT=\"$PWD/node_modules/@basis-app/packages/kit\" && for p in packages/*/; do if [ -f \"$p/code/build.sh\" ]; then (cd \"$p\" && bash code/build.sh); fi; done",
     "test": "vitest run",
     "check": "npm run format:check && rm -f packages/*/code/*.wasm && basis-registry check && npm run build:code && node scripts/published-app.mjs && npm test"
   },
   "devDependencies": {
-    "@basis-app/packages": "0.13.1-next.202612260145",
+    "@basis-app/packages": "0.15.0",
     "@types/node": "^26.6.11",
     "ajv": "^8.20.0",
     "prettier": "^3.6.0",

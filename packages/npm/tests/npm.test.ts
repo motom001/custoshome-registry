@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The npm package in the real runner of @basis-app/packages, against a made-up Nginx Proxy Manager with the paths of
- * its API. Made-up data only. Needs the module: run code/build.sh first (CI does).
+ * its API. Made-up data only. Needs the module: run npm run build:code first (CI does).
  */
 const dir = fileURLToPath(new URL("..", import.meta.url));
 const app = { events: {}, rights: {} };
@@ -161,6 +161,7 @@ const asked: string[] = [];
 const bodies: string[] = [];
 let tools: Map<string, PackageToolHandle>;
 let password = PASSWORD;
+let proxies: unknown[] = PROXIES;
 const answers: string[] = [];
 
 beforeAll(async () => {
@@ -188,7 +189,7 @@ beforeAll(async () => {
       return json({ status: "OK", setup: true, version: { major: 2, minor: 12, revision: 6 } });
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return json({ error: {} }, 401);
     const p = url.pathname;
-    if (p === "/api/nginx/proxy-hosts") return json(PROXIES);
+    if (p === "/api/nginx/proxy-hosts") return json(proxies);
     if (p === "/api/nginx/redirection-hosts") return json(REDIRECTIONS);
     if (p === "/api/nginx/dead-hosts") return json(DEADS);
     if (p === "/api/nginx/streams") return json(STREAMS);
@@ -207,7 +208,7 @@ beforeAll(async () => {
   try {
     module = readFileSync(`${dir}/code/npm.wasm`);
   } catch {
-    throw new Error("Build the module first: WASI_SDK=… bash code/build.sh in packages/npm");
+    throw new Error("Build the module first: npm run build:code in the registry root");
   }
   const runner = new PackageRunner({
     app,
@@ -332,6 +333,25 @@ describe("npm package", () => {
     const all = answers.join("\n");
     for (const secret of [PASSWORD, TOKEN, "made-up-config-secret"])
       expect(all).not.toContain(secret);
+  });
+
+  it("shortens a very long list, but never drops it", async () => {
+    const many = (length: number) =>
+      Array.from({ length: 1200 }, (_, i) => ({
+        id: 1,
+        domain_names: ["h".repeat(i === 0 ? length : 20)],
+        forward_host: "a",
+        forward_port: 1,
+        enabled: true,
+      }));
+    for (const length of [20, 30, 40, 50, 60]) {
+      proxies = many(length);
+      const text = await run("npm.hosts.list", { kind: "proxy" });
+      expect(text).toMatch(/^1200 hosts:\n- h/);
+      expect(text).toMatch(/\n… \(shortened\)$/);
+      expect(text.length).toBeGreaterThan(59_000);
+    }
+    proxies = PROXIES;
   });
 
   it("explains a wrong password", async () => {

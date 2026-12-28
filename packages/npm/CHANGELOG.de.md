@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.2
+
+- Innen baut das Paket auf dem Baukasten der Basis-App auf statt auf eigenen Hilfen. Seine Werkzeuge antworten wie bisher; eine sehr lange Liste, die gekürzt werden muss, zeigt jetzt immer so viele Einträge, wie hineinpassen.
+
 ## 0.3.1
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.

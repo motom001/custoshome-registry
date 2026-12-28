@@ -7,6 +7,6 @@ not a GET, and that the password, the token, user names of access lists and cust
 an answer.
 
 ```sh
-WASI_SDK=… bash packages/npm/code/build.sh   # in packages/npm
-npm test                                      # in the registry root
+npm run build:code   # in the registry root
+npm test
 ```

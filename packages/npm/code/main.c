@@ -8,180 +8,114 @@
  *    "settings":{"address":"http://192.168.1.3:81","email":"…","password":"…"}}
  * and gets plain text through `result`. Custom Nginx configuration of a host is never read out: it may hold secrets.
  */
-#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
-#include "json.h"
+#include "kit.h"
 
-#define IMPORT(name) __attribute__((import_module("basis"), import_name(name)))
-#define EXPORT(name) __attribute__((export_name(name)))
+/* The app keeps 64,000 characters of a result (KIT_RESULT_MAX); keep room for the closing line. */
+#define ANSWER_MAX 60000
 
-IMPORT("net") int32_t basis_net(const char *json, int32_t len, const char *body, int32_t body_len);
-IMPORT("answer_length") int32_t basis_answer_length(void);
-IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
-IMPORT("result") int32_t basis_result(const char *text, int32_t len);
-IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
+/* ---- Results ---- */
 
-/* The result may hold at most 64,000 characters; keep room for the closing line. */
-#define RESULT_MAX 60000
-
-/* ---- Text built piece by piece ---- */
-
-typedef struct {
-  char *s;
-  size_t len, cap;
-  int cut;
-} Text;
-
-static void put(Text *t, const char *s, size_t n) {
-  if (t->cut) return;
-  if (t->len + n > RESULT_MAX) {
-    t->cut = 1;
-    return;
-  }
-  if (t->len + n + 1 > t->cap) {
-    size_t cap = t->cap ? t->cap * 2 : 4096;
-    while (cap < t->len + n + 1) cap *= 2;
-    char *s2 = realloc(t->s, cap);
-    if (!s2) return;
-    t->s = s2;
-    t->cap = cap;
-  }
-  memcpy(t->s + t->len, s, n);
-  t->len += n;
-  t->s[t->len] = 0;
-}
-
-static void add(Text *t, const char *fmt, ...) {
-  char small[512];
-  va_list ap;
-  va_start(ap, fmt);
-  int n = vsnprintf(small, sizeof small, fmt, ap);
-  va_end(ap);
-  if (n < 0) return;
-  if ((size_t)n < sizeof small) {
-    put(t, small, (size_t)n);
-    return;
-  }
-  char *big = malloc((size_t)n + 1);
-  if (!big) return;
-  va_start(ap, fmt);
-  vsnprintf(big, (size_t)n + 1, fmt, ap);
-  va_end(ap);
-  put(t, big, (size_t)n);
-}
-
-/* A JSON string, escaped. */
-static void jstr(Text *t, const char *s) {
-  put(t, "\"", 1);
-  for (const unsigned char *p = (const unsigned char *)(s ? s : ""); *p; p++) {
-    if (*p == '"' || *p == '\\') {
-      char e[2] = {'\\', (char)*p};
-      put(t, e, 2);
-    } else if (*p < 0x20) {
-      add(t, "\\u%04x", *p);
-    } else {
-      put(t, (const char *)p, 1);
-    }
-  }
-  put(t, "\"", 1);
-}
-
-static int32_t finish(Text *t) {
+static int32_t finish(kit_text *t) {
   if (t->cut) {
-    static const char more[] = "\n… (shortened)";
     t->cut = 0;
-    t->len = t->len > RESULT_MAX - sizeof more ? RESULT_MAX - sizeof more : t->len;
-    put(t, more, sizeof more - 1);
+    t->max = KIT_RESULT_MAX;
+    kit_add(t, "\n… (shortened)");
   }
-  basis_result(t->s ? t->s : "", (int32_t)t->len);
+  kit_result(t->data);
   return 0;
 }
 
-/* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
-static int32_t finish_failed(Text *t) {
-  Text o = {0};
-  add(&o, "{\"text\":");
-  jstr(&o, t->s ? t->s : "");
-  add(&o, ",\"failed\":true}");
-  if (o.cut || !o.s) return finish(t);
-  basis_result(o.s, (int32_t)o.len);
-  return 0;
-}
-
+/* Why the tool could not do its job: {"text": message, "failed": true} (ABI of @basis-app/packages). */
 static int32_t say(const char *message) {
-  Text t = {0};
-  add(&t, "%s", message);
-  return finish_failed(&t);
+  kit_text t = kit_text_new(KIT_RESULT_MAX);
+  kit_add(&t, "{\"text\":");
+  kit_add_quoted(&t, message);
+  kit_add(&t, ",\"failed\":true}");
+  kit_result(t.data);
+  return 0;
 }
 
 /* A good answer with nothing in it. */
 static int32_t none(const char *message) {
-  Text t = {0};
-  add(&t, "%s", message);
-  return finish(&t);
+  kit_result(message);
+  return 0;
 }
 
-static int32_t fail(const char *message) {
-  basis_log(2, message, (int32_t)strlen(message));
-  return 1;
+/* ---- Members of an object ---- */
+
+static const char *json_str(const kit_json *object, const char *key, const char *otherwise) {
+  return kit_json_text(kit_json_get(object, key), otherwise);
 }
 
+static double json_num(const kit_json *object, const char *key, double otherwise) {
+  return kit_json_number(kit_json_get(object, key), otherwise);
+}
+
+static int on(const kit_json *object, const char *key) { return kit_json_bool(kit_json_get(object, key), 0); }
+
+static int is_object(const kit_json *j) { return kit_json_kind_of(j) == KIT_JSON_OBJECT; }
+
+/* The first entry of a list; NULL when it is empty or no list. */
+static const kit_json *first_of(const kit_json *list) {
+  return kit_json_kind_of(list) == KIT_JSON_LIST ? kit_json_first(list) : NULL;
+}
+
+static int count(const kit_json *list) {
+  return kit_json_kind_of(list) == KIT_JSON_LIST ? (int)kit_json_count(list) : 0;
+}
 
 /* ---- The API of Nginx Proxy Manager ---- */
 
 static const char *address;
-static char *token;
+static int address_length; /* without slashes at the end */
+static const char *token;
 
 /* A request to <address>/api<path>; the parsed answer, or NULL with *status set (-100: not JSON). */
-static JValue *call_api(const char *method, const char *path, const char *body, int32_t *status) {
-  Text url = {0};
-  add(&url, "%s/api%s", address, path);
-  Text request = {0};
-  add(&request, "{\"url\":");
-  jstr(&request, url.s);
-  add(&request, ",\"method\":\"%s\",\"headers\":{\"Accept\":\"application/json\"", method);
-  if (body) add(&request, ",\"Content-Type\":\"application/json\"");
+static const kit_json *call_api(const char *method, const char *path, const char *body, int32_t *status) {
+  kit_text url = kit_text_new(SIZE_MAX);
+  kit_addf(&url, "%.*s/api%s", address_length, address, path);
+  kit_text request = kit_text_new(SIZE_MAX);
+  kit_add(&request, "{\"url\":");
+  kit_add_quoted(&request, url.data);
+  kit_addf(&request, ",\"method\":\"%s\",\"headers\":{\"Accept\":\"application/json\"", method);
+  if (body) kit_add(&request, ",\"Content-Type\":\"application/json\"");
   if (token) {
-    Text bearer = {0};
-    add(&bearer, "Bearer %s", token);
-    add(&request, ",\"Authorization\":");
-    jstr(&request, bearer.s);
+    kit_text bearer = kit_text_new(SIZE_MAX);
+    kit_addf(&bearer, "Bearer %s", token);
+    kit_add(&request, ",\"Authorization\":");
+    kit_add_quoted(&request, bearer.data);
   }
-  add(&request, "}}");
-  *status = basis_net(request.s, (int32_t)request.len, body, body ? (int32_t)strlen(body) : 0);
+  kit_add(&request, "}}");
+  *status = basis_net(request.data, request.len, body, body ? strlen(body) : 0);
   if (*status != 200) return NULL;
-  int32_t len = basis_answer_length();
-  char *answer = malloc((size_t)len + 1);
-  if (!answer) return NULL;
-  size_t got = (size_t)basis_answer_read(answer, len);
-  answer[got] = 0;
-  JValue *v = json_parse(answer, got);
-  if (!v) *status = -100;
-  return v;
+  const kit_json *answer = kit_answer_json();
+  if (!answer) *status = -100;
+  return answer;
 }
 
-static JValue *get(const char *path, int32_t *status) { return call_api("GET", path, NULL, status); }
+static const kit_json *get(const char *path, int32_t *status) { return call_api("GET", path, NULL, status); }
 
 /* Signs in with e-mail and password; 0, or the status to explain (-3: the user needs a second factor). */
 static int32_t sign_in(const char *email, const char *password) {
-  Text body = {0};
-  add(&body, "{\"identity\":");
-  jstr(&body, email);
-  add(&body, ",\"secret\":");
-  jstr(&body, password);
-  add(&body, "}");
+  kit_text body = kit_text_new(SIZE_MAX);
+  kit_add(&body, "{\"identity\":");
+  kit_add_quoted(&body, email);
+  kit_add(&body, ",\"secret\":");
+  kit_add_quoted(&body, password);
+  kit_add(&body, "}");
   int32_t status;
-  JValue *answer = call_api("POST", "/tokens", body.s, &status);
+  const kit_json *answer = call_api("POST", "/tokens", body.data, &status);
   if (!answer) return status;
-  if (json_true(answer, "requires_2fa")) return -3;
+  if (on(answer, "requires_2fa")) return -3;
   const char *t = json_str(answer, "token", NULL);
   if (!t || !*t) return -100;
-  token = (char *)t;
+  token = t;
   return 0;
 }
 
@@ -209,23 +143,15 @@ static int32_t explain(int32_t status) {
 
 /* ---- Helpers ---- */
 
-static int on(const JValue *object, const char *key) { return json_true(object, key); }
-
-static int count(const JValue *array) {
-  int n = 0;
-  for (JValue *v = array && array->type == J_ARRAY ? array->child : NULL; v; v = v->next) n++;
-  return n;
-}
-
-static void domains_text(Text *t, const JValue *object) {
-  JValue *names = json_get(object, "domain_names");
+static void domains_text(kit_text *t, const kit_json *object) {
   int first = 1;
-  for (JValue *d = names && names->type == J_ARRAY ? names->child : NULL; d; d = d->next) {
-    if (d->type != J_STRING) continue;
-    add(t, first ? "%s" : ", %s", d->string);
+  for (const kit_json *d = first_of(kit_json_get(object, "domain_names")); d; d = kit_json_next(d)) {
+    const char *name = kit_json_text(d, NULL);
+    if (!name) continue;
+    kit_addf(t, first ? "%s" : ", %s", name);
     first = 0;
   }
-  if (first) add(t, "(no domain)");
+  if (first) kit_add(t, "(no domain)");
 }
 
 /* Lower-case ASCII copy, for comparing names. */
@@ -238,11 +164,11 @@ static char *lower(const char *s) {
 }
 
 /* 1 if a domain of the object equals (exact) or contains q (lower case). */
-static int domain_fits(const JValue *object, const char *q, int exact) {
-  JValue *names = json_get(object, "domain_names");
-  for (JValue *d = names && names->type == J_ARRAY ? names->child : NULL; d; d = d->next) {
-    if (d->type != J_STRING) continue;
-    char *l = lower(d->string);
+static int domain_fits(const kit_json *object, const char *q, int exact) {
+  for (const kit_json *d = first_of(kit_json_get(object, "domain_names")); d; d = kit_json_next(d)) {
+    const char *name = kit_json_text(d, NULL);
+    if (!name) continue;
+    char *l = lower(name);
     if (exact ? !strcmp(l, q) : strstr(l, q) != NULL) return 1;
   }
   return 0;
@@ -272,54 +198,53 @@ static long long now(void) {
 }
 
 /* "runs out 2027-01-20, in 38 days" with a warning when it is soon or past. */
-static void expiry_text(Text *t, const JValue *cert) {
+static void expiry_text(kit_text *t, const kit_json *cert) {
   const char *expires = json_str(cert, "expires_on", "");
   long long at = parse_time(expires);
   if (at < 0) {
-    add(t, "runs out ?");
+    kit_add(t, "runs out ?");
     return;
   }
   long long days = (at - now()) / 86400;
-  if (at < now()) add(t, "RAN OUT on %.10s", expires);
-  else if (days < 30) add(t, "runs out %.10s, in %lld %s: SOON", expires, days, days == 1 ? "day" : "days");
-  else add(t, "runs out %.10s, in %lld days", expires, days);
+  if (at < now()) kit_addf(t, "RAN OUT on %.10s", expires);
+  else if (days < 30) kit_addf(t, "runs out %.10s, in %lld %s: SOON", expires, days, days == 1 ? "day" : "days");
+  else kit_addf(t, "runs out %.10s, in %lld days", expires, days);
 }
 
-static const char *provider_text(const JValue *cert) {
+static const char *provider_text(const kit_json *cert) {
   const char *p = json_str(cert, "provider", "");
   return !strcmp(p, "letsencrypt") ? "Let's Encrypt" : !strcmp(p, "other") ? "own certificate" : p;
 }
 
-static const char *cert_name(const JValue *cert) {
+static const char *cert_name(const kit_json *cert) {
   const char *n = json_str(cert, "nice_name", "");
   if (*n) return n;
-  JValue *names = json_get(cert, "domain_names");
-  return names && names->child && names->child->type == J_STRING ? names->child->string : "?";
+  return kit_json_text(kit_json_first(kit_json_get(cert, "domain_names")), "?");
 }
 
 /* "https forced, certificate X" / "http only" */
-static void tls_text(Text *t, const JValue *host) {
-  JValue *cert = json_get(host, "certificate");
+static void tls_text(kit_text *t, const kit_json *host) {
+  const kit_json *cert = kit_json_get(host, "certificate");
   if (json_num(host, "certificate_id", 0) <= 0) {
-    add(t, "http only");
+    kit_add(t, "http only");
     return;
   }
-  add(t, on(host, "ssl_forced") ? "https forced" : "https and http");
-  if (cert && cert->type == J_OBJECT) add(t, " (certificate %s)", cert_name(cert));
+  kit_addf(t, on(host, "ssl_forced") ? "https forced" : "https and http");
+  if (is_object(cert)) kit_addf(t, " (certificate %s)", cert_name(cert));
 }
 
-static void state_text(Text *t, const JValue *host) {
+static void state_text(kit_text *t, const kit_json *host) {
   if (!on(host, "enabled")) {
-    add(t, ", off");
+    kit_add(t, ", off");
     return;
   }
-  JValue *meta = json_get(host, "meta");
-  if (meta && json_get(meta, "nginx_online") && !on(meta, "nginx_online")) add(t, ", OFFLINE: Nginx refuses it");
+  const kit_json *meta = kit_json_get(host, "meta");
+  if (kit_json_get(meta, "nginx_online") && !on(meta, "nginx_online")) kit_add(t, ", OFFLINE: Nginx refuses it");
 }
 
 /* ---- Tools ---- */
 
-static JValue *proxies, *redirections, *deads, *streams, *certificates;
+static const kit_json *proxies, *redirections, *deads, *streams, *certificates;
 
 static int32_t load(int which) {
   int32_t status = 200;
@@ -331,53 +256,53 @@ static int32_t load(int which) {
   return 0;
 }
 
-static void proxy_line(Text *t, const JValue *h) {
-  add(t, "- ");
+static void proxy_line(kit_text *t, const kit_json *h) {
+  kit_add(t, "- ");
   domains_text(t, h);
-  add(t, ": proxy to %s://%s:%.0f, ", json_str(h, "forward_scheme", "http"), json_str(h, "forward_host", "?"),
+  kit_addf(t, ": proxy to %s://%s:%.0f, ", json_str(h, "forward_scheme", "http"), json_str(h, "forward_host", "?"),
       json_num(h, "forward_port", 0));
   tls_text(t, h);
-  JValue *list = json_get(h, "access_list");
-  if (list && list->type == J_OBJECT) add(t, ", access list %s", json_str(list, "name", "?"));
+  const kit_json *list = kit_json_get(h, "access_list");
+  if (is_object(list)) kit_addf(t, ", access list %s", json_str(list, "name", "?"));
   state_text(t, h);
-  add(t, " (id %.0f)\n", json_num(h, "id", 0));
+  kit_addf(t, " (id %.0f)\n", json_num(h, "id", 0));
 }
 
 /* The target of a redirection; scheme "auto" keeps the scheme of the request. */
-static void target_text(Text *t, const JValue *h) {
+static void target_text(kit_text *t, const kit_json *h) {
   const char *scheme = json_str(h, "forward_scheme", "auto");
-  if (!strcmp(scheme, "auto")) add(t, "%s (same scheme)", json_str(h, "forward_domain_name", "?"));
-  else add(t, "%s://%s", scheme, json_str(h, "forward_domain_name", "?"));
+  if (!strcmp(scheme, "auto")) kit_addf(t, "%s (same scheme)", json_str(h, "forward_domain_name", "?"));
+  else kit_addf(t, "%s://%s", scheme, json_str(h, "forward_domain_name", "?"));
 }
 
-static void redirection_line(Text *t, const JValue *h) {
-  add(t, "- ");
+static void redirection_line(kit_text *t, const kit_json *h) {
+  kit_add(t, "- ");
   domains_text(t, h);
-  add(t, ": redirects (%.0f) to ", json_num(h, "forward_http_code", 301));
+  kit_addf(t, ": redirects (%.0f) to ", json_num(h, "forward_http_code", 301));
   target_text(t, h);
-  add(t, "%s, ", on(h, "preserve_path") ? " keeping the path" : "");
+  kit_addf(t, "%s, ", on(h, "preserve_path") ? " keeping the path" : "");
   tls_text(t, h);
   state_text(t, h);
-  add(t, " (id %.0f)\n", json_num(h, "id", 0));
+  kit_addf(t, " (id %.0f)\n", json_num(h, "id", 0));
 }
 
-static void dead_line(Text *t, const JValue *h) {
-  add(t, "- ");
+static void dead_line(kit_text *t, const kit_json *h) {
+  kit_add(t, "- ");
   domains_text(t, h);
-  add(t, ": answers 404, ");
+  kit_add(t, ": answers 404, ");
   tls_text(t, h);
   state_text(t, h);
-  add(t, " (id %.0f)\n", json_num(h, "id", 0));
+  kit_addf(t, " (id %.0f)\n", json_num(h, "id", 0));
 }
 
-static int host_fits(const JValue *h, const char *q) {
+static int host_fits(const kit_json *h, const char *q) {
   if (!q) return 1;
   if (domain_fits(h, q, 0)) return 1;
   const char *target = json_str(h, "forward_host", json_str(h, "forward_domain_name", ""));
   return strstr(lower(target), q) != NULL;
 }
 
-static int32_t hosts_list(const JValue *input) {
+static int32_t hosts_list(const kit_json *input) {
   const char *kind = json_str(input, "kind", "all");
   const char *query = json_str(input, "query", "");
   char *q = *query ? lower(query) : NULL;
@@ -385,12 +310,12 @@ static int32_t hosts_list(const JValue *input) {
   int which = all ? 7 : !strcmp(kind, "proxy") ? 1 : !strcmp(kind, "redirection") ? 2 : 4;
   int32_t status = load(which);
   if (status) return explain(status);
-  Text lines = {0};
+  kit_text lines = kit_text_new(ANSWER_MAX);
   int n = 0;
-  JValue *groups[] = {proxies, redirections, deads};
+  const kit_json *groups[] = {proxies, redirections, deads};
   for (int g = 0; g < 3; g++) {
-    if (!(which & (1 << g)) || !groups[g] || groups[g]->type != J_ARRAY) continue;
-    for (JValue *h = groups[g]->child; h; h = h->next) {
+    if (!(which & (1 << g))) continue;
+    for (const kit_json *h = first_of(groups[g]); h; h = kit_json_next(h)) {
       if (!host_fits(h, q)) continue;
       n++;
       if (g == 0) proxy_line(&lines, h);
@@ -399,49 +324,49 @@ static int32_t hosts_list(const JValue *input) {
     }
   }
   if (!n) return none(q ? "No host fits." : "No hosts.");
-  Text t = {0};
-  add(&t, "%d %s:\n", n, n == 1 ? "host" : "hosts");
-  put(&t, lines.s, lines.len);
+  kit_text t = kit_text_new(ANSWER_MAX);
+  kit_addf(&t, "%d %s:\n", n, n == 1 ? "host" : "hosts");
+  kit_add(&t, lines.data);
   t.cut |= lines.cut;
   return finish(&t);
 }
 
-static const JValue *find_host(const JValue *list, const char *q, double id) {
-  for (JValue *h = list && list->type == J_ARRAY ? list->child : NULL; h; h = h->next)
+static const kit_json *find_host(const kit_json *list, const char *q, double id) {
+  for (const kit_json *h = first_of(list); h; h = kit_json_next(h))
     if ((id > 0 && json_num(h, "id", 0) == id) || (id <= 0 && domain_fits(h, q, 1))) return h;
   if (id > 0) return NULL;
-  for (JValue *h = list && list->type == J_ARRAY ? list->child : NULL; h; h = h->next)
+  for (const kit_json *h = first_of(list); h; h = kit_json_next(h))
     if (domain_fits(h, q, 0)) return h;
   return NULL;
 }
 
-static void common_text(Text *t, const JValue *h) {
-  JValue *meta = json_get(h, "meta");
-  add(t, "State: %s", on(h, "enabled") ? "on" : "off");
-  if (meta && json_get(meta, "nginx_online"))
-    add(t, on(meta, "nginx_online") ? ", Nginx online" : ", OFFLINE: Nginx refuses its configuration");
-  add(t, "\n");
+static void common_text(kit_text *t, const kit_json *h) {
+  const kit_json *meta = kit_json_get(h, "meta");
+  kit_addf(t, "State: %s", on(h, "enabled") ? "on" : "off");
+  if (meta && kit_json_get(meta, "nginx_online"))
+    kit_addf(t, on(meta, "nginx_online") ? ", Nginx online" : ", OFFLINE: Nginx refuses its configuration");
+  kit_add(t, "\n");
   const char *err = json_str(meta, "nginx_err", "");
-  if (*err) add(t, "Nginx error: %.300s\n", err);
-  JValue *cert = json_get(h, "certificate");
-  if (cert && cert->type == J_OBJECT) {
-    add(t, "Certificate: %s (%s), ", cert_name(cert), provider_text(cert));
+  if (*err) kit_addf(t, "Nginx error: %.300s\n", err);
+  const kit_json *cert = kit_json_get(h, "certificate");
+  if (is_object(cert)) {
+    kit_addf(t, "Certificate: %s (%s), ", cert_name(cert), provider_text(cert));
     expiry_text(t, cert);
-    add(t, "\n");
-    add(t, "HTTPS forced: %s; HTTP/2: %s; HSTS: %s%s\n", on(h, "ssl_forced") ? "yes" : "no",
+    kit_add(t, "\n");
+    kit_addf(t, "HTTPS forced: %s; HTTP/2: %s; HSTS: %s%s\n", on(h, "ssl_forced") ? "yes" : "no",
         on(h, "http2_support") ? "yes" : "no", on(h, "hsts_enabled") ? "yes" : "no",
         on(h, "hsts_subdomains") ? " with subdomains" : "");
   } else {
-    add(t, "Certificate: none, http only\n");
+    kit_add(t, "Certificate: none, http only\n");
   }
 }
 
-static void advanced_text(Text *t, const JValue *h) {
+static void advanced_text(kit_text *t, const kit_json *h) {
   /* The custom configuration may hold passwords or tokens: only say that there is one. */
-  if (*json_str(h, "advanced_config", "")) add(t, "Custom Nginx configuration: yes (not shown)\n");
+  if (*json_str(h, "advanced_config", "")) kit_add(t, "Custom Nginx configuration: yes (not shown)\n");
 }
 
-static int32_t hosts_get(const JValue *input) {
+static int32_t hosts_get(const kit_json *input) {
   const char *host = json_str(input, "host", "");
   if (!*host) return say("Give a domain of the host or its id from hosts.list.");
   char *end = NULL;
@@ -450,43 +375,43 @@ static int32_t hosts_get(const JValue *input) {
   char *q = lower(host);
   int32_t status = load(7);
   if (status) return explain(status);
-  Text t = {0};
-  const JValue *h;
+  kit_text t = kit_text_new(ANSWER_MAX);
+  const kit_json *h;
   if ((h = find_host(proxies, q, id))) {
-    add(&t, "Proxy host ");
+    kit_add(&t, "Proxy host ");
     domains_text(&t, h);
-    add(&t, " (id %.0f)\n", json_num(h, "id", 0));
+    kit_addf(&t, " (id %.0f)\n", json_num(h, "id", 0));
     common_text(&t, h);
-    add(&t, "Forwards to: %s://%s:%.0f\n", json_str(h, "forward_scheme", "http"), json_str(h, "forward_host", "?"),
+    kit_addf(&t, "Forwards to: %s://%s:%.0f\n", json_str(h, "forward_scheme", "http"), json_str(h, "forward_host", "?"),
         json_num(h, "forward_port", 0));
-    add(&t, "Websockets: %s; block common exploits: %s; cache assets: %s\n",
+    kit_addf(&t, "Websockets: %s; block common exploits: %s; cache assets: %s\n",
         on(h, "allow_websocket_upgrade") ? "yes" : "no", on(h, "block_exploits") ? "yes" : "no",
         on(h, "caching_enabled") ? "yes" : "no");
-    JValue *list = json_get(h, "access_list");
-    if (list && list->type == J_OBJECT) add(&t, "Access list: %s\n", json_str(list, "name", "?"));
-    else add(&t, "Access list: none, open to everyone who reaches it\n");
-    JValue *locations = json_get(h, "locations");
+    const kit_json *list = kit_json_get(h, "access_list");
+    if (is_object(list)) kit_addf(&t, "Access list: %s\n", json_str(list, "name", "?"));
+    else kit_add(&t, "Access list: none, open to everyone who reaches it\n");
+    const kit_json *locations = kit_json_get(h, "locations");
     int n = count(locations);
     if (n) {
-      add(&t, "Custom locations (%d):\n", n);
-      for (JValue *l = locations->child; l; l = l->next)
-        add(&t, "- %s → %s://%s:%.0f\n", json_str(l, "path", "?"), json_str(l, "forward_scheme", "http"),
+      kit_addf(&t, "Custom locations (%d):\n", n);
+      for (const kit_json *l = kit_json_first(locations); l; l = kit_json_next(l))
+        kit_addf(&t, "- %s → %s://%s:%.0f\n", json_str(l, "path", "?"), json_str(l, "forward_scheme", "http"),
             json_str(l, "forward_host", "?"), json_num(l, "forward_port", 0));
     }
     advanced_text(&t, h);
   } else if ((h = find_host(redirections, q, id))) {
-    add(&t, "Redirection host ");
+    kit_add(&t, "Redirection host ");
     domains_text(&t, h);
-    add(&t, " (id %.0f)\n", json_num(h, "id", 0));
+    kit_addf(&t, " (id %.0f)\n", json_num(h, "id", 0));
     common_text(&t, h);
-    add(&t, "Redirects with %.0f to ", json_num(h, "forward_http_code", 301));
+    kit_addf(&t, "Redirects with %.0f to ", json_num(h, "forward_http_code", 301));
     target_text(&t, h);
-    add(&t, ", %s\n", on(h, "preserve_path") ? "keeping the path" : "without the path");
+    kit_addf(&t, ", %s\n", on(h, "preserve_path") ? "keeping the path" : "without the path");
     advanced_text(&t, h);
   } else if ((h = find_host(deads, q, id))) {
-    add(&t, "404 host ");
+    kit_add(&t, "404 host ");
     domains_text(&t, h);
-    add(&t, " (id %.0f)\n", json_num(h, "id", 0));
+    kit_addf(&t, " (id %.0f)\n", json_num(h, "id", 0));
     common_text(&t, h);
     advanced_text(&t, h);
   } else {
@@ -500,22 +425,22 @@ static int32_t streams_list(void) {
   if (status) return explain(status);
   int n = count(streams);
   if (!n) return none("No streams.");
-  Text t = {0};
-  add(&t, "%d %s:\n", n, n == 1 ? "stream" : "streams");
-  for (JValue *s = streams->child; s; s = s->next) {
+  kit_text t = kit_text_new(ANSWER_MAX);
+  kit_addf(&t, "%d %s:\n", n, n == 1 ? "stream" : "streams");
+  for (const kit_json *s = kit_json_first(streams); s; s = kit_json_next(s)) {
     int tcp = on(s, "tcp_forwarding"), udp = on(s, "udp_forwarding");
-    add(&t, "- port %.0f (%s) → %s:%.0f", json_num(s, "incoming_port", 0),
+    kit_addf(&t, "- port %.0f (%s) → %s:%.0f", json_num(s, "incoming_port", 0),
         tcp && udp ? "TCP and UDP" : tcp ? "TCP" : udp ? "UDP" : "nothing forwarded", json_str(s, "forwarding_host", "?"),
         json_num(s, "forwarding_port", 0));
     state_text(&t, s);
-    add(&t, "\n");
+    kit_add(&t, "\n");
   }
   return finish(&t);
 }
 
-static int uses(const JValue *list, double id) {
+static int uses(const kit_json *list, double id) {
   int n = 0;
-  for (JValue *h = list && list->type == J_ARRAY ? list->child : NULL; h; h = h->next)
+  for (const kit_json *h = first_of(list); h; h = kit_json_next(h))
     if (json_num(h, "certificate_id", 0) == id) n++;
   return n;
 }
@@ -526,10 +451,10 @@ static int32_t certificates_list(void) {
   int n = count(certificates);
   if (!n) return none("No certificates.");
   /* Soonest to run out first. */
-  JValue **sorted = calloc((size_t)n, sizeof *sorted);
-  if (!sorted) return fail("Out of memory.");
+  const kit_json **sorted = calloc((size_t)n, sizeof *sorted);
+  if (!sorted) return kit_fail(1, "Out of memory.");
   int k = 0;
-  for (JValue *c = certificates->child; c; c = c->next) {
+  for (const kit_json *c = kit_json_first(certificates); c; c = kit_json_next(c)) {
     int i = k++;
     long long at = parse_time(json_str(c, "expires_on", ""));
     while (i > 0 && parse_time(json_str(sorted[i - 1], "expires_on", "")) > at) {
@@ -538,90 +463,91 @@ static int32_t certificates_list(void) {
     }
     sorted[i] = c;
   }
-  Text t = {0};
-  add(&t, "%d %s, soonest to run out first:\n", n, n == 1 ? "certificate" : "certificates");
+  kit_text t = kit_text_new(ANSWER_MAX);
+  kit_addf(&t, "%d %s, soonest to run out first:\n", n, n == 1 ? "certificate" : "certificates");
   for (int i = 0; i < n; i++) {
-    JValue *c = sorted[i];
+    const kit_json *c = sorted[i];
     double id = json_num(c, "id", 0);
-    add(&t, "- %s (%s; ", cert_name(c), provider_text(c));
+    kit_addf(&t, "- %s (%s; ", cert_name(c), provider_text(c));
     domains_text(&t, c);
-    add(&t, "): ");
+    kit_add(&t, "): ");
     expiry_text(&t, c);
     int used = uses(proxies, id) + uses(redirections, id) + uses(deads, id) + uses(streams, id);
-    add(&t, used ? "; used by %d %s" : "; not used", used, used == 1 ? "host" : "hosts");
-    add(&t, " (id %.0f)\n", id);
+    if (used) kit_addf(&t, "; used by %d %s", used, used == 1 ? "host" : "hosts");
+    else kit_add(&t, "; not used");
+    kit_addf(&t, " (id %.0f)\n", id);
   }
   return finish(&t);
 }
 
 static int32_t access_lists_list(void) {
   int32_t status;
-  JValue *lists = get("/nginx/access-lists?expand=items,clients", &status);
+  const kit_json *lists = get("/nginx/access-lists?expand=items,clients", &status);
   if (!lists) return explain(status);
   int n = count(lists);
   if (!n) return none("No access lists: every proxy host is open to everyone who reaches it.");
-  Text t = {0};
-  add(&t, "%d access %s:\n", n, n == 1 ? "list" : "lists");
-  for (JValue *l = lists->child; l; l = l->next) {
-    int users = count(json_get(l, "items"));
-    add(&t, "- %s: %d %s with password, ", json_str(l, "name", "?"), users, users == 1 ? "user" : "users");
-    JValue *clients = json_get(l, "clients");
+  kit_text t = kit_text_new(ANSWER_MAX);
+  kit_addf(&t, "%d access %s:\n", n, n == 1 ? "list" : "lists");
+  for (const kit_json *l = kit_json_first(lists); l; l = kit_json_next(l)) {
+    int users = count(kit_json_get(l, "items"));
+    kit_addf(&t, "- %s: %d %s with password, ", json_str(l, "name", "?"), users, users == 1 ? "user" : "users");
+    const kit_json *clients = kit_json_get(l, "clients");
     int rules = count(clients);
     if (rules) {
-      add(&t, "addresses");
+      kit_add(&t, "addresses");
       int first = 1;
-      for (JValue *c = clients->child; c; c = c->next) {
-        add(&t, first ? " %s %s" : ", %s %s", json_str(c, "directive", "?"), json_str(c, "address", "?"));
+      for (const kit_json *c = kit_json_first(clients); c; c = kit_json_next(c)) {
+        kit_addf(&t, first ? " %s %s" : ", %s %s", json_str(c, "directive", "?"), json_str(c, "address", "?"));
         first = 0;
       }
     } else {
-      add(&t, "no address rules");
+      kit_add(&t, "no address rules");
     }
-    add(&t, "; %s must fit", on(l, "satisfy_any") ? "one of both" : "both");
-    if (on(l, "pass_auth")) add(&t, "; passes the sign-in on to the service");
+    kit_addf(&t, "; %s must fit", on(l, "satisfy_any") ? "one of both" : "both");
+    if (on(l, "pass_auth")) kit_add(&t, "; passes the sign-in on to the service");
     double used = json_num(l, "proxy_host_count", -1);
-    if (used >= 0) add(&t, "; used by %.0f %s", used, used == 1 ? "host" : "hosts");
-    add(&t, "\n");
+    if (used >= 0) kit_addf(&t, "; used by %.0f %s", used, used == 1 ? "host" : "hosts");
+    kit_add(&t, "\n");
   }
   return finish(&t);
 }
 
-static void tally(Text *t, const char *what, const JValue *list) {
+static void tally(kit_text *t, const char *what, const kit_json *list) {
   int n = count(list), off = 0, offline = 0;
-  for (JValue *h = n ? list->child : NULL; h; h = h->next) {
+  for (const kit_json *h = n ? kit_json_first(list) : NULL; h; h = kit_json_next(h)) {
     if (!on(h, "enabled")) off++;
     else {
-      JValue *meta = json_get(h, "meta");
-      if (meta && json_get(meta, "nginx_online") && !on(meta, "nginx_online")) offline++;
+      const kit_json *meta = kit_json_get(h, "meta");
+      if (meta && kit_json_get(meta, "nginx_online") && !on(meta, "nginx_online")) offline++;
     }
   }
-  add(t, "%s: %d", what, n);
-  if (off) add(t, ", %d off", off);
-  if (offline) add(t, ", %d OFFLINE", offline);
-  add(t, "\n");
+  kit_addf(t, "%s: %d", what, n);
+  if (off) kit_addf(t, ", %d off", off);
+  if (offline) kit_addf(t, ", %d OFFLINE", offline);
+  kit_add(t, "\n");
 }
 
 static int32_t system_info(void) {
   int32_t status;
-  char *saved = token;
+  const char *saved = token;
   token = NULL; /* the health answer needs no sign-in */
-  JValue *health = get("/", &status);
+  const kit_json *health = get("/", &status);
   token = saved;
   if (!health) return explain(status);
   status = load(31);
   if (status) return explain(status);
-  Text t = {0};
-  JValue *v = json_get(health, "version");
-  add(&t, "Nginx Proxy Manager %.0f.%.0f.%.0f, %s.\n", json_num(v, "major", 0), json_num(v, "minor", 0),
+  kit_text t = kit_text_new(ANSWER_MAX);
+  const kit_json *v = kit_json_get(health, "version");
+  kit_addf(&t, "Nginx Proxy Manager %.0f.%.0f.%.0f, %s.\n", json_num(v, "major", 0), json_num(v, "minor", 0),
       json_num(v, "revision", 0), strcmp(json_str(health, "status", ""), "OK") ? "not healthy" : "healthy");
   tally(&t, "Proxy hosts", proxies);
   tally(&t, "Redirections", redirections);
   tally(&t, "404 hosts", deads);
   tally(&t, "Streams", streams);
   int certs = count(certificates), soon = 0, past = 0;
-  const JValue *next = NULL;
+  const kit_json *next = NULL;
   long long next_at = 0;
-  for (JValue *c = certs ? certificates->child : NULL; c; c = c->next) {
+  for (const kit_json *c = certs ? kit_json_first(certificates) : NULL; c; c = kit_json_next(c)) {
     long long at = parse_time(json_str(c, "expires_on", ""));
     if (at < 0) continue;
     if (at < now()) past++;
@@ -631,34 +557,32 @@ static int32_t system_info(void) {
       next_at = at;
     }
   }
-  add(&t, "Certificates: %d", certs);
-  if (past) add(&t, ", %d RAN OUT", past);
-  if (soon) add(&t, ", %d run out within 30 days", soon);
-  add(&t, "\n");
+  kit_addf(&t, "Certificates: %d", certs);
+  if (past) kit_addf(&t, ", %d RAN OUT", past);
+  if (soon) kit_addf(&t, ", %d run out within 30 days", soon);
+  kit_add(&t, "\n");
   if (next) {
-    add(&t, "Next to run out: %s, ", cert_name(next));
+    kit_addf(&t, "Next to run out: %s, ", cert_name(next));
     expiry_text(&t, next);
-    add(&t, "\n");
+    kit_add(&t, "\n");
   }
   return finish(&t);
 }
 
 /* ---- ABI ---- */
 
-EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
-
 /* The package reacts to no event of the app. */
-EXPORT("event") int32_t event(char *input, int32_t len) {
-  (void)input;
+KIT_EVENT(json, len) {
+  (void)json;
   (void)len;
   return 0;
 }
 
-EXPORT("action") int32_t action(char *input, int32_t len) {
-  JValue *call = json_parse(input, (size_t)len);
-  if (!call) return fail("The call is not JSON.");
-  if (strcmp(json_str(call, "action", ""), "tool") != 0) return fail("Unknown action.");
-  JValue *settings = json_get(call, "settings");
+KIT_ACTION(json, len) {
+  const kit_json *call = kit_json_read(json, len);
+  if (!call) return kit_fail(1, "The call is not JSON.");
+  if (strcmp(json_str(call, "action", ""), "tool") != 0) return kit_fail(1, "Unknown action.");
+  const kit_json *settings = kit_json_get(call, "settings");
   address = json_str(settings, "address", NULL);
   const char *email = json_str(settings, "email", NULL);
   const char *password = json_str(settings, "password", NULL);
@@ -666,11 +590,11 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
     return say("The address of Nginx Proxy Manager is missing in the settings of the package.");
   if (!email || !*email || !password || !*password)
     return say("E-mail address and password of Nginx Proxy Manager are missing in the settings of the package.");
-  size_t n = strlen(address);
-  while (n && address[n - 1] == '/') ((char *)address)[--n] = 0;
+  address_length = (int)strlen(address);
+  while (address_length && address[address_length - 1] == '/') address_length--;
 
   const char *tool = json_str(call, "tool", "");
-  const JValue *in = json_get(call, "input");
+  const kit_json *in = kit_json_get(call, "input");
   int32_t status = sign_in(email, password);
   if (status) return explain(status);
   if (!strcmp(tool, "hosts.list")) return hosts_list(in);
@@ -679,5 +603,5 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "certificates.list")) return certificates_list();
   if (!strcmp(tool, "access_lists.list")) return access_lists_list();
   if (!strcmp(tool, "system.info")) return system_info();
-  return fail("Unknown tool.");
+  return kit_fail(1, "Unknown tool.");
 }
