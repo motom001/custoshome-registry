@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.
+
 ## 0.3.0
 
 - Every tool answers with structured data beside its text (MCP `structuredContent`), taken field by field from the API of AdGuard Home: counts as numbers, times in ISO 8601, durations in milliseconds, each query with client, question, what happened (`action`), the deciding rules with their list, answer, upstream, cache and DNSSEC. A list that does not fit into one answer is cut by whole entries and says so with `truncated` and `total`; a refusal comes as `error` with `code`, `status` and `message`.

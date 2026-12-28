@@ -107,7 +107,25 @@ static int32_t finish(Text *t) {
   return 0;
 }
 
+/* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
+static int32_t finish_failed(Text *t) {
+  Text o = {0};
+  add(&o, "{\"text\":");
+  jstr(&o, t->s ? t->s : "");
+  add(&o, ",\"failed\":true}");
+  if (o.cut || !o.s) return finish(t);
+  basis_result(o.s, (int32_t)o.len);
+  return 0;
+}
+
 static int32_t say(const char *message) {
+  Text t = {0};
+  add(&t, "%s", message);
+  return finish_failed(&t);
+}
+
+/* A good answer with nothing in it. */
+static int32_t none(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
   return finish(&t);
@@ -960,7 +978,7 @@ static int32_t devices_list(const JValue *input) {
   const char *query = json_str(input, "query", "");
   int all = json_true(input, "all");
   Hosts h = load_hosts();
-  if (!h.n) return say(*problem ? problem : "The FRITZ!Box lists no devices.");
+  if (!h.n) return *problem ? say(problem) : none("The FRITZ!Box lists no devices.");
   Text t = {0};
   if (*device) {
     XNode *x = find_host(&h, device);

@@ -599,6 +599,7 @@ describe("adguard_home package", () => {
     expect(await call("adguard_home.system.info")).toEqual({
       text: message,
       data: { error: { code: "unauthorized", status: 401, message } },
+      failed: true,
     });
     password = PASSWORD;
   });

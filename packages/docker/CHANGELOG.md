@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.
+
 ## 0.6.0
 
 - New tool `projects.compose`: the compose file of a stack, rebuilt from its containers (image, state, restart policy, depends_on, networks, ports, volumes, names of environment variables; never their values), with the path of the original file on the Docker host.

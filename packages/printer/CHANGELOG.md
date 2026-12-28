@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.
+
 ## 0.1.3
 
 - Printers are recognised by their mDNS announcement (`_ipp._tcp`, `_ipps._tcp`) on the page "Found" of CustosHome, with the IPP address filled in.

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.2.3
+
+- Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
+
 ## 0.2.2
 
 - Ein SAT>IP-Server wird an seiner SSDP-Antwort (`urn:ses-com:device:SatIPServer:1`) auf der Seite „Gefunden“ von CustosHome erkannt. Andere SAT>IP-Server antworten genauso; das Paket liest nur den Xoro.

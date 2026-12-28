@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.2
+
+- Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
+
 ## 0.4.1
 
 - Jede Aktion sagt, welche Rechte sie braucht (Anlegen, Lesen, Ändern, Löschen, Ausführen), damit du sie unter Berechtigungen einzeln erlauben kannst: „Ändern“ zum Umbenennen oder Sperren eines Clients, „Ausführen“ für einen Neustart oder das Schalten eines WLANs. `omada.api.change` mit POST kann alles und braucht alle außer Lesen. Darf ein KI-Assistent hier schon etwas ändern, bestätigst du das einmal in der Zeile des Werkzeugs.

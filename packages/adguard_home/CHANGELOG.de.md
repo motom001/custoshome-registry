@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.1
+
+- Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
+
 ## 0.3.0
 
 - Jedes Werkzeug antwortet neben dem Text mit strukturierten Daten (MCP `structuredContent`), Feld für Feld aus der API von AdGuard Home: Zahlen als Zahlen, Zeiten in ISO 8601, Dauern in Millisekunden, jede Anfrage mit Client, Frage, was geschah (`action`), den entscheidenden Regeln mit ihrer Liste, Antwort, Upstream, Cache und DNSSEC. Eine Liste, die nicht in eine Antwort passt, wird nach ganzen Einträgen gekürzt und sagt das mit `truncated` und `total`; eine Ablehnung kommt als `error` mit `code`, `status` und `message`.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.
+
 ## 0.4.1
 
 - Each action says which rights it needs (create, read, update, delete, execute), so you can allow them one by one under Rights: renaming or blocking a client needs Update, a restart or switching a Wi-Fi network Execute. `omada.api.change` with POST can do anything and needs all of them but Read. If an AI assistant may already change something here, you accept this once in the row of the tool.

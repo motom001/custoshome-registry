@@ -6,7 +6,7 @@ description: Shows which devices of the home network announce themselves over mD
 de:
   name: Netzwerksuche
   description: Zeigt, welche Geräte im Heimnetz sich über mDNS (Bonjour) und SSDP (UPnP) melden, mit Adresse, Port und Modell, und sagt der Seite „Gefunden“ von CustosHome, welche Pakete zu ihnen passen. Braucht CustosHome im Netz des Hosts. Ändert nichts.
-version: 0.1.2
+version: 0.1.3
 author:
   name: Thomas Meissner
   github: motom001

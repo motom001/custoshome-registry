@@ -6,7 +6,7 @@ description: Reads the TLS certificates of services in the home network (NAS, ro
 de:
   name: Zertifikatsprüfung
   description: Liest die TLS-Zertifikate von Diensten im Heimnetz (NAS, Router, Reverse Proxy, Mailserver) und sagt, ob sie vertrauenswürdig sind, zum Namen passen und wie lange sie noch gelten. HTTPS, reines TLS oder STARTTLS für SMTP, IMAP, POP3, FTP und LDAP. Ändert nichts.
-version: 0.2.1
+version: 0.2.2
 author:
   name: Thomas Meissner
   github: motom001

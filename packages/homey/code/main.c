@@ -108,8 +108,9 @@ static void jnum(Text *t, double v) {
   else add(t, "%.3g", v);
 }
 
-/* Sends {"text": text, "data": data}. */
-static int32_t answer(Text *text, Text *data) {
+/* Sends {"text": text, "data": data}. failed: the tool could not do its job, the text says why
+ * ("failed": true, ABI of @basis-app/packages). */
+static int32_t send_answer(Text *text, Text *data, int failed) {
   if (text->cut) {
     static const char more[] = "\n… (shortened: filter by room, kind or name)";
     text->cut = 0;
@@ -120,19 +121,23 @@ static int32_t answer(Text *text, Text *data) {
   jstr(&escaped, text->s ? text->s : "");
   if (escaped.cut || !escaped.s) return 1;
   int whole = data->s && !data->cut;
-  size_t need = escaped.len + (whole ? data->len : 4) + 32;
+  size_t need = escaped.len + (whole ? data->len : 4) + 48;
   char *s = malloc(need);
   if (!s) return 1;
-  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s}", escaped.s, whole ? data->s : "null");
+  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s%s}", escaped.s, whole ? data->s : "null",
+                   failed ? ",\"failed\":true" : "");
   basis_result(s, n);
   return 0;
 }
 
+static int32_t answer(Text *text, Text *data) { return send_answer(text, data, 0); }
+
+/* Why the tool could not do its job, marked as failed. */
 static int32_t say(const char *message) {
   Text t = {0}, d = {0};
   add(&t, "%s", message);
   put(&d, "null", 4);
-  return answer(&t, &d);
+  return send_answer(&t, &d, 1);
 }
 
 static int32_t fail(const char *message) {

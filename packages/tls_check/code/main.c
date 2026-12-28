@@ -96,8 +96,9 @@ static void jstr(Text *t, const char *s) {
   put(t, "\"", 1);
 }
 
-/* Sends {"text": text, "data": data}; data is JSON text or NULL. */
-static int32_t answer(Text *text, const char *data) {
+/* Sends {"text": text, "data": data}; data is JSON text or NULL. failed: the tool could not do its job, the text
+ * says why ("failed": true, ABI of @basis-app/packages). */
+static int32_t send_answer(Text *text, const char *data, int failed) {
   if (text->cut) {
     static const char more[] = "\n… (shortened)";
     text->cut = 0;
@@ -108,18 +109,22 @@ static int32_t answer(Text *text, const char *data) {
   jstr(&escaped, text->s ? text->s : "");
   if (escaped.cut || !escaped.s) return 1;
   if (data && strlen(data) > PART_MAX) data = NULL;
-  size_t need = escaped.len + (data ? strlen(data) : 4) + 32;
+  size_t need = escaped.len + (data ? strlen(data) : 4) + 48;
   char *s = malloc(need);
   if (!s) return 1;
-  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s}", escaped.s, data ? data : "null");
+  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s%s}", escaped.s, data ? data : "null",
+                   failed ? ",\"failed\":true" : "");
   basis_result(s, n);
   return 0;
 }
 
+static int32_t answer(Text *text, const char *data) { return send_answer(text, data, 0); }
+
+/* Why the tool could not do its job, marked as failed. */
 static int32_t say(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
-  return answer(&t, NULL);
+  return send_answer(&t, NULL, 1);
 }
 
 static int32_t fail(const char *message) {
@@ -367,7 +372,7 @@ static int32_t certificate_check(const JValue *in) {
   Text t = {0};
   if (status != 200 || !a) {
     explain_line(&t, status, a, x.host);
-    return answer(&t, last_body && *last_body == '{' ? last_body : NULL);
+    return send_answer(&t, last_body && *last_body == '{' ? last_body : NULL, 1);
   }
   summary_line(&t, a, x.host, x.address);
   add(&t, "\n");
@@ -438,7 +443,7 @@ static int32_t certificates_check(const JValue *in) {
   add(&t, ". Attention means: not trusted, or ending within %d days.\n", warn_days);
   for (int v = 2; v >= 0; v--)
     if (lines[v].s) put(&t, lines[v].s, lines[v].len);
-  return answer(&t, data.cut ? NULL : data.s);
+  return send_answer(&t, data.cut ? NULL : data.s, failed && !(counts[0] + counts[1] + counts[2]));
 }
 
 /* ---- ABI ---- */

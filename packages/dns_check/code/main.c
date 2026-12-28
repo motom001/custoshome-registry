@@ -98,8 +98,9 @@ static void jstr(Text *t, const char *s) {
   put(t, "\"", 1);
 }
 
-/* Sends {"text": text, "data": data}; data is JSON text or NULL. */
-static int32_t answer(Text *text, const char *data) {
+/* Sends {"text": text, "data": data}; data is JSON text or NULL. failed: the tool could not do its job, the text
+ * says why ("failed": true, ABI of @basis-app/packages). */
+static int32_t send_answer(Text *text, const char *data, int failed) {
   if (text->cut) {
     static const char more[] = "\n… (shortened)";
     text->cut = 0;
@@ -110,18 +111,22 @@ static int32_t answer(Text *text, const char *data) {
   jstr(&escaped, text->s ? text->s : "");
   if (escaped.cut || !escaped.s) return 1;
   if (data && strlen(data) > PART_MAX) data = NULL;
-  size_t need = escaped.len + (data ? strlen(data) : 4) + 32;
+  size_t need = escaped.len + (data ? strlen(data) : 4) + 48;
   char *s = malloc(need);
   if (!s) return 1;
-  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s}", escaped.s, data ? data : "null");
+  int n = snprintf(s, need, "{\"text\":%s,\"data\":%s%s}", escaped.s, data ? data : "null",
+                   failed ? ",\"failed\":true" : "");
   basis_result(s, n);
   return 0;
 }
 
+static int32_t answer(Text *text, const char *data) { return send_answer(text, data, 0); }
+
+/* Why the tool could not do its job, marked as failed. */
 static int32_t say(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
-  return answer(&t, NULL);
+  return send_answer(&t, NULL, 1);
 }
 
 static int32_t fail(const char *message) {
@@ -189,7 +194,7 @@ static int32_t explain(int32_t status, const JValue *a) {
     add(&t, "Too many lookups: %s. Try again in a minute.", error ? error : "limit reached");
   else
     add(&t, "The check failed (%d): %s.", (int)status, error ? error : "no answer");
-  return answer(&t, last_body && *last_body == '{' ? last_body : NULL);
+  return send_answer(&t, last_body && *last_body == '{' ? last_body : NULL, 1);
 }
 
 /* ---- Servers ---- */
@@ -322,7 +327,7 @@ static int32_t dns_query(const JValue *in) {
   add(&t, "%s %s at %s (%s): ", name, type, s.server, transport_name(s.transport));
   if (error) {
     add(&t, "no answer, %s.", error);
-    return answer(&t, last_body);
+    return send_answer(&t, last_body, 1);
   }
   const JValue *answers = json_get(a, "answers");
   add(&t, "%s, %d %s, %.0f ms", json_str(a, "rcode", "?"), count(answers), count(answers) == 1 ? "record" : "records",
@@ -416,7 +421,7 @@ static int32_t dns_compare(const JValue *in) {
   else if (same) add(&t, "those that answered agree.\n");
   else add(&t, "the answers differ.\n");
   if (lines.s) put(&t, lines.s, lines.len);
-  return answer(&t, last_body);
+  return send_answer(&t, last_body, !answered);
 }
 
 static int32_t adblock_test(const JValue *in) {
@@ -446,8 +451,10 @@ static int32_t adblock_test(const JValue *in) {
       of);
   add(&t, blocked == of ? ", it works.\n" : blocked == 0 ? ", it does not block.\n" : ".\n");
   const JValue *results = json_get(a, "results");
+  int answered = 0;
   for (const JValue *r = results ? results->child : NULL; r; r = r->next) {
     const char *error = json_str(r, "error", NULL);
+    if (!error) answered++;
     const char *how = json_str(r, "blocked", NULL);
     add(&t, "  %s: ", json_str(r, "name", "?"));
     if (error) add(&t, "no answer, %s\n", error);
@@ -458,7 +465,7 @@ static int32_t adblock_test(const JValue *in) {
       add(&t, ")\n");
     }
   }
-  return answer(&t, last_body);
+  return send_answer(&t, last_body, !answered);
 }
 
 /* ---- ABI ---- */

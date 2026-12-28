@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.
+
 ## 0.2.4
 
 - Descriptions of tool inputs with a comma are no longer cut at it; the cut-off part had added unknown keys to the input schema.

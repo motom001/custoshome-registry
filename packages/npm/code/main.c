@@ -102,7 +102,25 @@ static int32_t finish(Text *t) {
   return 0;
 }
 
+/* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
+static int32_t finish_failed(Text *t) {
+  Text o = {0};
+  add(&o, "{\"text\":");
+  jstr(&o, t->s ? t->s : "");
+  add(&o, ",\"failed\":true}");
+  if (o.cut || !o.s) return finish(t);
+  basis_result(o.s, (int32_t)o.len);
+  return 0;
+}
+
 static int32_t say(const char *message) {
+  Text t = {0};
+  add(&t, "%s", message);
+  return finish_failed(&t);
+}
+
+/* A good answer with nothing in it. */
+static int32_t none(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
   return finish(&t);
@@ -380,7 +398,7 @@ static int32_t hosts_list(const JValue *input) {
       else dead_line(&lines, h);
     }
   }
-  if (!n) return say(q ? "No host fits." : "No hosts.");
+  if (!n) return none(q ? "No host fits." : "No hosts.");
   Text t = {0};
   add(&t, "%d %s:\n", n, n == 1 ? "host" : "hosts");
   put(&t, lines.s, lines.len);
@@ -481,7 +499,7 @@ static int32_t streams_list(void) {
   int32_t status = load(8);
   if (status) return explain(status);
   int n = count(streams);
-  if (!n) return say("No streams.");
+  if (!n) return none("No streams.");
   Text t = {0};
   add(&t, "%d %s:\n", n, n == 1 ? "stream" : "streams");
   for (JValue *s = streams->child; s; s = s->next) {
@@ -506,7 +524,7 @@ static int32_t certificates_list(void) {
   int32_t status = load(31);
   if (status) return explain(status);
   int n = count(certificates);
-  if (!n) return say("No certificates.");
+  if (!n) return none("No certificates.");
   /* Soonest to run out first. */
   JValue **sorted = calloc((size_t)n, sizeof *sorted);
   if (!sorted) return fail("Out of memory.");
@@ -541,7 +559,7 @@ static int32_t access_lists_list(void) {
   JValue *lists = get("/nginx/access-lists?expand=items,clients", &status);
   if (!lists) return explain(status);
   int n = count(lists);
-  if (!n) return say("No access lists: every proxy host is open to everyone who reaches it.");
+  if (!n) return none("No access lists: every proxy host is open to everyone who reaches it.");
   Text t = {0};
   add(&t, "%d access %s:\n", n, n == 1 ? "list" : "lists");
   for (JValue *l = lists->child; l; l = l->next) {

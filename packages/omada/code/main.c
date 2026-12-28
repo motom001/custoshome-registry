@@ -101,7 +101,25 @@ static int32_t finish(Text *t) {
   return 0;
 }
 
+/* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
+static int32_t finish_failed(Text *t) {
+  Text o = {0};
+  add(&o, "{\"text\":");
+  jstr(&o, t->s ? t->s : "");
+  add(&o, ",\"failed\":true}");
+  if (o.cut || !o.s) return finish(t);
+  basis_result(o.s, (int32_t)o.len);
+  return 0;
+}
+
 static int32_t say(const char *message) {
+  Text t = {0};
+  add(&t, "%s", message);
+  return finish_failed(&t);
+}
+
+/* A good answer with nothing in it. */
+static int32_t none(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
   return finish(&t);
@@ -492,7 +510,7 @@ static int32_t devices_list(const JValue *input) {
       add(&t, "\n");
     }
   }
-  if (!count && !t.len) return say("No network device fits.");
+  if (!count && !t.len) return none("No network device fits.");
   Text head = {0};
   add(&head, "%d network %s:\n", count, count == 1 ? "device" : "devices");
   add(&head, "%s", t.s ? t.s : "");
@@ -553,7 +571,7 @@ static int32_t clients_list(const JValue *input) {
       add(&t, "\n");
     }
   }
-  if (!count && !t.len) return say("No connected client fits.");
+  if (!count && !t.len) return none("No connected client fits.");
   Text head = {0};
   add(&head, "%d connected %s:\n", count, count == 1 ? "client" : "clients");
   add(&head, "%s", t.s ? t.s : "");
@@ -1073,7 +1091,7 @@ static int32_t wlans_list(const JValue *input) {
   if (!load_sites() || !count_sites(wanted)) return say(problem);
   Text t = {0};
   each_ssid(wanted, ssid_line, &t, &t);
-  if (!t.len) return say("No Wi-Fi network (SSID) is set up.");
+  if (!t.len) return none("No Wi-Fi network (SSID) is set up.");
   return finish(&t);
 }
 
@@ -1231,7 +1249,7 @@ static int32_t ports_list(const JValue *input) {
       add(&t, "\n");
     }
   }
-  if (!count && !t.len) return say("No switch port fits.");
+  if (!count && !t.len) return none("No switch port fits.");
   Text head = {0};
   add(&head, "%d switch %s:\n%s", count, count == 1 ? "port" : "ports", t.s ? t.s : "");
   head.cut |= t.cut;
@@ -1292,7 +1310,7 @@ static int32_t clients_known(const JValue *input) {
       add(&t, "\n");
     }
   }
-  if (!count && !t.len) return say("No known client fits.");
+  if (!count && !t.len) return none("No known client fits.");
   Text head = {0};
   add(&head, "%d known %s (online and offline, newest first):\n%s", count, count == 1 ? "client" : "clients",
       t.s ? t.s : "");
@@ -1448,7 +1466,7 @@ static int32_t firmware_list(const JValue *input) {
       add(&t, "\n");
     }
   }
-  if (!count) return say("No network device.");
+  if (!count) return none("No network device.");
   Text head = {0};
   add(&head, "%d of %d network devices have a newer firmware:\n%s", newer, count, t.s ? t.s : "");
   head.cut |= t.cut;
@@ -1574,7 +1592,7 @@ static int32_t api_find(const JValue *input) {
       }
     }
   }
-  if (!total) return say("No endpoint of the Open API fits. Try fewer or other words (English, as in the API).");
+  if (!total) return none("No endpoint of the Open API fits. Try fewer or other words (English, as in the API).");
   if (n <= 5) details = 1;
   Text t = {0};
   add(&t, "%d %s of the Open API fit%s:\n", total, total == 1 ? "endpoint" : "endpoints",

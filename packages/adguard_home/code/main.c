@@ -253,8 +253,9 @@ static int fits(Mark m) {
 
 /* ---- The answer ---- */
 
-/* {"text": text, "data": data}; the text is cut at a line when both do not fit. */
-static int32_t answer(Text *text) {
+/* {"text": text, "data": data}; the text is cut at a line when both do not fit. failed: the tool could not do its
+ * job, the text says why ("failed": true, ABI of @basis-app/packages). */
+static int32_t send_answer(Text *text, int failed) {
   Text out = {0};
   put(&out, "{\"text\":", 8);
   size_t room = RESULT_MAX - data.t.len - 40;
@@ -284,10 +285,13 @@ static int32_t answer(Text *text) {
   }
   put(&out, "\",\"data\":", 9);
   put(&out, data.t.s ? data.t.s : "{}", data.t.s ? data.t.len : 2);
+  if (failed) put(&out, ",\"failed\":true", 14);
   put(&out, "}", 1);
   basis_result(out.s ? out.s : "", (int32_t)out.len);
   return 0;
 }
+
+static int32_t answer(Text *text) { return send_answer(text, 0); }
 
 /* A refusal or a problem: the message as text, and as data {"error": {"code", "status", "message"}}. */
 static int32_t problem(const char *code, int32_t status, const char *message) {
@@ -304,7 +308,7 @@ static int32_t problem(const char *code, int32_t status, const char *message) {
   end_obj();
   Text t = {0};
   add(&t, "%s", message);
-  return answer(&t);
+  return send_answer(&t, 1);
 }
 
 /* Starts the data of a tool: an object, open. */

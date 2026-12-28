@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.1
+
+- Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
+
 ## 0.6.0
 
 - Neues Werkzeug `projects.compose`: die Compose-Datei eines Stacks, aus seinen Containern nachgebaut (Image, Zustand, Neustart-Regel, depends_on, Netzwerke, Ports, Volumes, Namen der Umgebungsvariablen, nie ihre Werte), mit dem Pfad der Originaldatei auf dem Docker-Host.
