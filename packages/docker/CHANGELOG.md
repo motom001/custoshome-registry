@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- New tool `images.remove`: removes images no container uses, after a preview with name, age and size of each and your confirmation. Off by default: switch it on with `CUSTOSHOME_DOCKER_REMOVE_IMAGES=on` in the compose file of CustosHome.
+- `images.list` names the containers that use an image, running or stopped, says how much the unused ones take together, and lists only those with `unused: true`. An image without a tag names the repository it came from.
+
 ## 0.6.1
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

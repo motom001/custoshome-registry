@@ -1,7 +1,8 @@
 /*
  * The docker package of CustosHome: reads containers, their logs and resources, compose stacks, volumes, networks,
  * images and the engine's state through a
- * read-only socket proxy. Changes nothing; every tool is kind "read".
+ * read-only socket proxy. The one change is images.remove (kind "write"): it removes images no container uses, first
+ * with "preview": true, where it only says what would go. CustosHome lets it through only when its owner switched it on.
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
  *   {"action":"tool","tool":"containers.list","input":{...},"preview":false,"settings":{"proxy":"http://127.0.0.1:2375"}}
@@ -22,6 +23,7 @@
 IMPORT("net") int32_t basis_net(const char *json, int32_t len, const char *body, int32_t body_len);
 IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
+IMPORT("net_header") int32_t basis_net_header(const char *name, int32_t len);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -86,14 +88,14 @@ static const char *proxy;
 static char *body;
 static size_t body_len;
 
-/* GET <proxy><path>; the answer ends up in body. Returns the HTTP status, or < 0. */
-static int32_t get(const char *path) {
+/* <method> <proxy><path>; the answer ends up in body. Returns the HTTP status, or < 0. */
+static int32_t ask(const char *method, const char *path) {
   char url[512];
   int n = snprintf(url, sizeof url, "%s%s", proxy, path);
   if (n < 0 || (size_t)n >= sizeof url) return -1;
   char request[700];
   /* The URL holds only the confirmed address and checked parts: no quotes or backslashes. */
-  n = snprintf(request, sizeof request, "{\"url\":\"%s\",\"method\":\"GET\",\"headers\":{}}", url);
+  n = snprintf(request, sizeof request, "{\"url\":\"%s\",\"method\":\"%s\",\"headers\":{}}", url, method);
   if (n < 0 || (size_t)n >= sizeof request) return -1;
   int32_t status = basis_net(request, n, NULL, 0);
   int32_t len = basis_answer_length();
@@ -103,6 +105,8 @@ static int32_t get(const char *path) {
   body[body_len] = 0;
   return status;
 }
+
+static int32_t get(const char *path) { return ask("GET", path); }
 
 static JValue *get_json(const char *path, int32_t *status) {
   *status = get(path);
@@ -415,48 +419,262 @@ static int32_t containers_logs(const JValue *input) {
   return finish(&t);
 }
 
-static int32_t images_list(void) {
+/* ---- Images ---- */
+
+static const char *image_id(const JValue *i) {
+  const char *id = json_str(i, "Id", "");
+  return strncmp(id, "sha256:", 7) ? id : id + 7;
+}
+
+/* Whether a container uses this image, running or stopped: by the image's id, else (an older proxy) by its name. */
+static int uses(const JValue *c, const JValue *image) {
+  const char *id = json_str(c, "ImageID", NULL);
+  if (id) return !strcmp(id, json_str(image, "Id", ""));
+  const char *name = json_str(c, "Image", "");
+  JValue *tags = json_get(image, "RepoTags");
+  for (JValue *t = tags && tags->type == J_ARRAY ? tags->child : NULL; t; t = t->next) {
+    if (t->type != J_STRING) continue;
+    size_t n = strlen(name);
+    if (!strcmp(t->string, name) || (!strncmp(t->string, name, n) && !strcmp(t->string + n, ":latest"))) return 1;
+  }
+  return 0;
+}
+
+static int in_use(const JValue *containers, const JValue *image) {
+  for (const JValue *c = containers->child; c; c = c->next)
+    if (uses(c, image)) return 1;
+  return 0;
+}
+
+/* Docker removes an image with several tags by its id only when forced, and nothing here is ever forced. */
+static int tag_count(const JValue *i) {
+  int n = 0;
+  JValue *tags = json_get(i, "RepoTags");
+  for (JValue *x = tags && tags->type == J_ARRAY ? tags->child : NULL; x; x = x->next) n += x->type == J_STRING;
+  return n;
+}
+
+/* The tags of an image; without one "<none>" and the repository it came from, which its digest still names. */
+static void image_name(Text *t, const JValue *i) {
+  JValue *tags = json_get(i, "RepoTags");
+  int any = 0;
+  for (JValue *x = tags && tags->type == J_ARRAY ? tags->child : NULL; x; x = x->next)
+    if (x->type == J_STRING && strcmp(x->string, "<none>:<none>")) add(t, "%s%s", any++ ? ", " : "", x->string);
+  if (any) return;
+  add(t, "<none>");
+  JValue *digests = json_get(i, "RepoDigests");
+  JValue *first = digests && digests->type == J_ARRAY ? digests->child : NULL;
+  const char *at = first && first->type == J_STRING ? strchr(first->string, '@') : NULL;
+  if (at && strncmp(first->string, "<none>", 6)) add(t, " from %.*s", (int)(at - first->string), first->string);
+}
+
+/* "postgres:17, id 0123456789ab, 450.0 MB, created 2025-12-06" */
+static void image_line(Text *t, const JValue *i) {
+  image_name(t, i);
+  if (*image_id(i)) add(t, ", id %.12s", image_id(i));
+  add(t, ", ");
+  size_text(t, json_num(i, "Size", 0));
+  add(t, ", created ");
+  date_text(t, json_num(i, "Created", 0));
+}
+
+/* The members of an image as data; the object stays open. */
+static void image_data(Text *d, const JValue *i) {
+  jopen(d, NULL, "{");
+  jks(d, "id", *image_id(i) ? image_id(i) : NULL);
+  jopen(d, "tags", "[");
+  JValue *tags = json_get(i, "RepoTags");
+  for (JValue *x = tags && tags->type == J_ARRAY ? tags->child : NULL; x; x = x->next)
+    if (x->type == J_STRING) jel(d, x->string);
+  add(d, "]");
+  jkn(d, "size_bytes", json_num(i, "Size", 0));
+  jkey(d, "created");
+  iso_time(d, json_num(i, "Created", 0));
+}
+
+/* The names of the containers that use an image, as text and as data. */
+static void image_users(Text *t, Text *d, const JValue *containers, const JValue *image) {
+  int any = 0;
+  if (d) jopen(d, "used_by", "[");
+  for (const JValue *c = containers->child; c; c = c->next) {
+    if (!uses(c, image)) continue;
+    add(t, "%s%s", any++ ? ", " : "used by ", first_name(c));
+    if (d) jel(d, first_name(c));
+  }
+  if (d) add(d, "]");
+  if (!any) add(t, "unused");
+}
+
+/* All images and all containers; NULL with the status when Docker does not answer. */
+static JValue *images_and_containers(JValue **containers, int32_t *status) {
+  *containers = get_json("/containers/json?all=1", status);
+  if (!*containers || (*containers)->type != J_ARRAY) return NULL;
+  JValue *images = get_json("/images/json", status);
+  return images && images->type == J_ARRAY ? images : NULL;
+}
+
+static int32_t images_list(const JValue *input) {
   Text t = {0}, d = {0};
   int32_t status;
-  JValue *list = get_json("/images/json", &status);
-  if (!list || list->type != J_ARRAY) return explain(&t, status, "list");
-  int count = 0;
-  double total = 0;
+  JValue *containers;
+  JValue *list = images_and_containers(&containers, &status);
+  if (!list) return explain(&t, status, "list");
+  int only_unused = json_true(input, "unused");
+  int count = 0, unused = 0;
+  double total = 0, unused_total = 0;
   for (JValue *i = list->child; i; i = i->next) {
     count++;
     total += json_num(i, "Size", 0);
+    if (in_use(containers, i)) continue;
+    unused++;
+    unused_total += json_num(i, "Size", 0);
   }
   add(&t, "%d %s, ", count, count == 1 ? "image" : "images");
   size_text(&t, total);
-  add(&t, " together:\n");
+  add(&t, " together; %d unused by any container, ", unused);
+  size_text(&t, unused_total);
+  add(&t, " (less on disk: images share layers):\n");
   add(&d, "{");
   jkn(&d, "size_bytes", total);
+  jkn(&d, "unused", unused);
+  jkn(&d, "unused_size_bytes", unused_total);
   jopen(&d, "images", "[");
   for (JValue *i = list->child; i; i = i->next) {
-    JValue *tags = json_get(i, "RepoTags");
-    const char *tag = tags && tags->child && tags->child->type == J_STRING ? tags->child->string
-                                                                           : "<none>";
-    add(&t, "- %s, ", tag);
-    size_text(&t, json_num(i, "Size", 0));
-    add(&t, ", created ");
-    date_text(&t, json_num(i, "Created", 0));
+    if (only_unused && in_use(containers, i)) continue;
+    add(&t, "- ");
+    image_line(&t, i);
+    add(&t, ", ");
+    image_data(&d, i);
+    image_users(&t, &d, containers, i);
     add(&t, "\n");
-    char id[20];
-    const char *full = json_str(i, "Id", "");
-    snprintf(id, sizeof id, "%s", strncmp(full, "sha256:", 7) ? full : full + 7);
-    jopen(&d, NULL, "{");
-    jks(&d, "id", *id ? id : NULL);
-    jopen(&d, "tags", "[");
-    for (JValue *x = tags && tags->type == J_ARRAY ? tags->child : NULL; x; x = x->next)
-      if (x->type == J_STRING) jel(&d, x->string);
-    add(&d, "]");
-    jkn(&d, "size_bytes", json_num(i, "Size", 0));
-    jkey(&d, "created");
-    iso_time(&d, json_num(i, "Created", 0));
     add(&d, "}");
   }
   add(&d, "]}");
   return finish_data(&t, &d);
+}
+
+/* At most this many images in one call, and no new one after this many seconds: a call may take 120 s. */
+#define REMOVE_MAX 100
+#define REMOVE_SECONDS 60
+
+/* An id as images.list names it: 12 to 64 hex digits, with or without "sha256:". Returns the digits, or NULL. */
+static const char *hex_id(const char *s) {
+  if (!strncmp(s, "sha256:", 7)) s += 7;
+  size_t n = strspn(s, "0123456789abcdef");
+  return s[n] || n < 12 || n > 64 ? NULL : s;
+}
+
+/* What CustosHome or Docker said about a refused request. */
+static const char *message_of_body(void) {
+  JValue *answer = json_parse(body, body_len);
+  return answer ? json_str(answer, "message", "") : "";
+}
+
+static const char SWITCHED_OFF[] =
+    "Removing images is switched off. Whoever runs CustosHome switches it on in its compose file with "
+    "CUSTOSHOME_DOCKER_REMOVE_IMAGES=on. Nothing was removed.";
+
+/* Removes the images named by id, never one a container uses and never forced. A preview says what would go. */
+static int32_t images_remove(const JValue *input, int preview) {
+  Text t = {0}, d = {0}, gone = {0}, kept = {0}, kept_data = {0};
+  JValue *ids = json_get(input, "images");
+  int wanted = 0;
+  for (JValue *x = ids && ids->type == J_ARRAY ? ids->child : NULL; x; x = x->next) {
+    wanted++;
+    if (x->type != J_STRING || !hex_id(x->string)) wanted = REMOVE_MAX + 1;
+    if (wanted > REMOVE_MAX) break;
+  }
+  if (!wanted || wanted > REMOVE_MAX) {
+    add(&t, "Give 1 to %d ids of images, as images.list names them.", REMOVE_MAX);
+    add(&d, "{}");
+    return send_data(&t, &d, 1);
+  }
+  int32_t status;
+  JValue *containers;
+  JValue *list = images_and_containers(&containers, &status);
+  if (!list) return explain(&t, status, "list");
+  /* CustosHome says with every answer whether removing is on; the address of another host does not say it. */
+  if (basis_net_header("x-custoshome-remove-images", 26) >= 0) {
+    char state[8] = {0};
+    int32_t n = basis_answer_read(state, sizeof state - 1);
+    if (n == 3 && !strcmp(state, "off")) {
+      add(&t, "%s", SWITCHED_OFF);
+      add(&d, "{}");
+      return send_data(&t, &d, 1);
+    }
+  }
+  time_t start = time(NULL);
+  int count = 0, left = 0;
+  double total = 0;
+  const JValue *seen[REMOVE_MAX];
+  add(&d, "{");
+  jopen(&d, preview ? "would_remove" : "removed", "[");
+  for (JValue *x = ids->child; x; x = x->next) {
+    const char *id = hex_id(x->string);
+    JValue *image = NULL;
+    int matches = 0, twice = 0;
+    for (JValue *i = list->child; i; i = i->next)
+      if (!strncmp(image_id(i), id, strlen(id))) {
+        image = i;
+        matches++;
+      }
+    for (int k = 0; matches == 1 && k < count; k++) twice |= seen[k] == image;
+    if (twice) continue;
+    Text why = {0};
+    if (!matches) add(&why, "no image with this id");
+    else if (matches > 1) add(&why, "more than one image starts with this id");
+    else if (strlen(image_id(image)) != 64) add(&why, "Docker names no full id for it");
+    else if (in_use(containers, image)) image_users(&why, NULL, containers, image);
+    else if (tag_count(image) > 1) add(&why, "has several tags; Docker removes it only when forced");
+    else if (!preview) {
+      if (time(NULL) - start >= REMOVE_SECONDS) {
+        left++;
+        add(&why, "not reached in this call");
+      } else {
+        char path[100];
+        snprintf(path, sizeof path, "/images/sha256:%s", image_id(image));
+        status = ask("DELETE", path);
+        if (status == 404) add(&why, "already gone");
+        else if (status != 200) {
+          const char *said = status > 0 ? message_of_body() : "Docker did not answer";
+          add(&why, "%s", *said ? said : "Docker refused");
+        }
+      }
+    }
+    if (why.len) {
+      add(&kept, "- ");
+      if (matches == 1) image_line(&kept, image);
+      else add(&kept, "%.12s", id);
+      add(&kept, ": %s\n", why.s);
+      jopen(&kept_data, NULL, "{");
+      jks(&kept_data, "id", matches == 1 ? image_id(image) : id);
+      jks(&kept_data, "reason", why.s);
+      add(&kept_data, "}");
+      continue;
+    }
+    seen[count++] = image;
+    total += json_num(image, "Size", 0);
+    add(&gone, "- ");
+    image_line(&gone, image);
+    add(&gone, "\n");
+    image_data(&d, image);
+    add(&d, "}");
+  }
+  add(&d, "],\"kept\":[%s]", kept_data.len ? kept_data.s : "");
+  jkn(&d, "size_bytes", total);
+  add(&d, "}");
+  if (count) {
+    add(&t, preview ? "Would remove %d %s for good, up to " : "Removed %d %s, up to ", count,
+        count == 1 ? "image" : "images");
+    size_text(&t, total);
+    add(&t, " (less on disk: images share layers):\n%s", gone.s);
+    if (preview)
+      add(&t, "An image with a tag can usually be pulled again. One built here, or an old version without a tag, may "
+              "not come back.\n");
+  } else add(&t, preview ? "Nothing would be removed.\n" : "Nothing was removed.\n");
+  if (kept.len) add(&t, preview ? "Would stay:\n%s" : "Not removed:\n%s", kept.s);
+  if (left) add(&t, "The time for one call is over: call again with the %d not reached.\n", left);
+  return send_data(&t, &d, !count);
 }
 
 static int32_t system_info(void) {
@@ -1188,7 +1406,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "projects.compose")) return projects_compose(in);
   if (!strcmp(tool, "volumes.list")) return volumes_list();
   if (!strcmp(tool, "networks.list")) return networks_list();
-  if (!strcmp(tool, "images.list")) return images_list();
+  if (!strcmp(tool, "images.list")) return images_list(in);
+  if (!strcmp(tool, "images.remove")) return images_remove(in, json_true(call, "preview"));
   if (!strcmp(tool, "system.info")) return system_info();
   if (!strcmp(tool, "discovery.findings")) return discovery_findings();
   return fail("Unknown tool.");

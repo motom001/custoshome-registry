@@ -1,8 +1,8 @@
 # Docker
 
-Lässt deinen Assistenten lesen, was Docker zu Hause laufen lässt: welche Container laufen, warum einer stehen geblieben ist, was in seinem Log steht, welcher wie viel Speicher und CPU braucht, ob jeder Compose-Stack vollständig läuft und welche Images wie viel Platz brauchen. Es ändert nichts: Jedes Werkzeug liest nur.
+Lässt deinen Assistenten lesen, was Docker zu Hause laufen lässt: welche Container laufen, warum einer stehen geblieben ist, was in seinem Log steht, welcher wie viel Speicher und CPU braucht, ob jeder Compose-Stack vollständig läuft und welche Images wie viel Platz brauchen. Es liest nur, mit einer Ausnahme, die aus ist, bis du sie einschaltest: Images löschen, die kein Container nutzt.
 
-CustosHome mountet den Docker-Socket und reicht diesem Paket nur eine feste Liste lesender Anfragen weiter (siehe [docs/deploy.de.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.de.md) von CustosHome); das Paket selbst bekommt den Socket nie. Einzutragen ist nichts.
+CustosHome mountet den Docker-Socket und reicht diesem Paket nur eine feste Liste von Anfragen weiter (siehe [docs/deploy.de.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.de.md) von CustosHome); das Paket selbst bekommt den Socket nie. Einzutragen ist nichts.
 
 ## Einstellung
 
@@ -24,11 +24,20 @@ Jeder Docker-Host ist eine eigene Verbindung (das Paket hat mehrere Instanzen): 
 | `docker.projects.compose`   | die Compose-Datei eines Stacks, aus seinen Containern nachgebaut; von Umgebungsvariablen nur die Namen                                              |
 | `docker.volumes.list`       | Volumes, ihr Treiber und die Container, die sie nutzen                                                                                              |
 | `docker.networks.list`      | Netzwerke mit Treiber, Subnetz und ihren laufenden Containern                                                                                       |
-| `docker.images.list`        | Images mit Tag, Größe und Datum                                                                                                                     |
+| `docker.images.list`        | Images mit Tag, Kennung, Größe, Datum und den Containern, die sie nutzen; mit `unused: true` nur die ungenutzten                                    |
+| `docker.images.remove`      | löscht Images, die kein Container nutzt, nach Vorschau und deiner Bestätigung; ab Werk aus                                                          |
 | `docker.system.info`        | Docker-Version, Container laufend/pausiert/gestoppt, Images, CPUs, Speicher                                                                         |
 | `docker.discovery.findings` | laufende Container mit Image, Ports, Adressen in den Docker-Netzen und Namen, die wie eine Domain aussehen, für die Seite „Gefunden“ von CustosHome |
 
 Jedes Werkzeug außer `containers.logs` antwortet auch als strukturiertes JSON (`data`, in MCP `structuredContent`): dieselben Angaben wie der Text, Größen in Bytes, für Programme, die damit weiterarbeiten.
+
+## Ungenutzte Images löschen
+
+Mit jedem Update bleiben alte Stände liegen. Damit dein Assistent sie aufräumen kann, setze `CUSTOSHOME_DOCKER_REMOVE_IMAGES=on` in der Compose-Datei von CustosHome und erlaube unter **Berechtigungen** das **Löschen** für `docker.images.remove`. Dann frag zum Beispiel: „Welche Docker-Images nutzt nichts mehr? Lösch die ohne Namen.“
+
+Die Vorschau nennt jedes Image mit Name, Alter und Größe, und die Bestätigung löscht genau diese Liste, höchstens 100 auf einmal. Das Image eines Containers, laufend oder gestoppt, bleibt immer: Das Paket lässt es aus, CustosHome weist es ab, und erzwungen wird nie etwas. Deshalb bleibt auch ein Image mit mehreren Tags. Ein Image mit Tag lässt sich meist neu laden; ein selbst gebautes oder ein alter Stand ohne Tag kann endgültig weg sein. Frei wird weniger als die Größen zusammen, weil sich Images Schichten teilen.
+
+## Gut zu wissen
 
 CustosHome erreicht Docker nur über seine API, nicht über die Dateien des Hosts. Darum baut `projects.compose` die Datei aus dem nach, was Docker über jeden Container weiß; die Originaldatei bleibt auf dem Host, die Antwort nennt ihren Pfad.
 

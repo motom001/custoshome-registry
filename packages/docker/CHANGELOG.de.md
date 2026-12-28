@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.7.0
+
+- Neues Werkzeug `images.remove`: löscht Images, die kein Container nutzt, nach einer Vorschau mit Name, Alter und Größe jedes einzelnen und deiner Bestätigung. Ab Werk aus: Eingeschaltet wird es mit `CUSTOSHOME_DOCKER_REMOVE_IMAGES=on` in der Compose-Datei von CustosHome.
+- `images.list` nennt die Container, die ein Image nutzen, laufend oder gestoppt, sagt, wie viel die ungenutzten zusammen belegen, und listet mit `unused: true` nur diese. Ein Image ohne Tag nennt das Repository, aus dem es kam.
+
 ## 0.6.1
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
