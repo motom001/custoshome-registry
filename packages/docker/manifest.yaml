@@ -2,11 +2,11 @@
 schema: 1
 id: docker
 name: Docker
-description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through the reading list of CustosHome. Changes nothing.
+description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through the reading list of CustosHome. Removes images no container uses, if you switch it on, after your confirmation.
 de:
   name: Docker
-  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Ändert nichts.
-version: 0.6.1
+  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, wenn du es einschaltest, nach deiner Bestätigung.
+version: 0.7.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -143,10 +143,33 @@ code:
       title: List images
       de:
         title: Images auflisten
-        description: "Listet die Images mit Tag, Größe und Datum und ihre Größe zusammen."
-      description: Lists the images with tag, size and date, and their size together.
+        description: "Listet die Images mit Tag, Kennung, Größe und Datum und den Containern, die sie nutzen, laufend oder gestoppt; ungenutzte sagen es. Mit unused true nur die ungenutzten."
+      description: Lists the images with tag, id, size and date and the containers that use them, running or stopped; unused ones say so. With unused true only the unused ones.
       kind: read
-      input: { type: object, properties: {}, additionalProperties: false }
+      input:
+        type: object
+        properties:
+          unused: { type: boolean, description: Only images no container uses. }
+        additionalProperties: false
+    - name: images.remove
+      title: Remove unused images
+      de:
+        title: Ungenutzte Images löschen
+        description: "Löscht die genannten Images endgültig; du siehst vorher Name, Alter und Größe jedes einzelnen. Ein Image, das ein Container nutzt, laufend oder gestoppt, bleibt immer. Ab Werk aus: Wer CustosHome betreibt, schaltet es in der Compose-Datei ein."
+      description: "Removes the given images for good. The preview shows name, age and size of each; show the whole list to the person, and remove only after they agreed. Take the ids from images.list with unused true, and ask about images with a tag, which the person may want to keep. An image a container uses, running or stopped, always stays. Off by default: whoever runs CustosHome switches it on in its compose file."
+      kind: write
+      rights: [D]
+      input:
+        type: object
+        properties:
+          images:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { type: string, pattern: "^(sha256:)?[0-9a-f]{12,64}$" }
+            description: Ids of the images, as images.list names them.
+        required: [images]
+        additionalProperties: false
     - name: system.info
       title: Docker overview
       de:

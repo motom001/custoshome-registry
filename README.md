@@ -14,7 +14,7 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 
 | Package                               | What it reads                                                                                                                                                          |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docker](packages/docker)             | containers, their logs, images, Docker's state; read-only through the mounted socket                                                                                   |
+| [docker](packages/docker)             | containers, their logs, images, Docker's state, through the mounted socket; removes unused images if you switch it on                                                  |
 | [adguard_home](packages/adguard_home) | state, statistics, query log, filter lists, clients, DNS rewrites; read-only through the local API                                                                     |
 | [github](packages/github)             | code scanning alerts, Dependabot alerts, discussions, security advisories, rulesets and Pages of the GitHub repositories you list; writes only after your confirmation |
 | [npm](packages/npm)                   | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only                                                                       |

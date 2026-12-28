@@ -10,7 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
  * The docker package in the real runner of @basis-app/packages, against a made-up Docker API. Made-up data only.
@@ -147,6 +147,32 @@ const frame = (stream: number, text: string) => {
   return Buffer.concat([head, data]);
 };
 
+// Images of a made-up server: one in use by its id only (its tag moved on), one of a stopped container, three unused.
+const id = (c: string) => `sha256:${c.repeat(64)}`;
+const image = (c: string, tags: string[], more: object = {}) => ({
+  Id: id(c),
+  RepoTags: tags,
+  Size: 100_000_000,
+  Created: 1_765_000_000,
+  ...more,
+});
+const MANY_IMAGES = [
+  image("a", [], { RepoDigests: ["ghcr.io/example/garden@sha256:0"] }),
+  image("b", ["example/weather:1.2"]),
+  image("c", [], { RepoDigests: ["ghcr.io/example/garden@sha256:1"] }),
+  image("d", ["example/old:1"]),
+  image("e", ["example/refused:1"]),
+  image("f", ["example/two:1", "example/two:latest"]),
+];
+const USERS = [
+  { Names: ["/garden"], Image: id("a"), ImageID: id("a"), State: "running" },
+  { Names: ["/weather"], Image: "example/weather:1.2", ImageID: id("b"), State: "exited" },
+];
+let manyImages = false;
+/** What the bridge of CustosHome says about removing images; undefined: another proxy that does not say it. */
+let removing: "on" | "off" | undefined;
+const deleted: string[] = [];
+
 let server: Server;
 let proxy: string;
 const asked: string[] = [];
@@ -160,7 +186,18 @@ beforeAll(async () => {
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? "/", "http://proxy");
+    if (removing) res.setHeader("x-custoshome-remove-images", removing);
+    if (req.method === "DELETE" && removing === "on") {
+      if (req.url === `/images/${id("e")}`) {
+        res.statusCode = 409;
+        return json({ message: "image is being used by a build" });
+      }
+      deleted.push(req.url ?? "");
+      return json([{ Deleted: id("c") }]);
+    }
     if (req.method !== "GET") return void res.writeHead(403).end();
+    if (manyImages && url.pathname === "/containers/json") return json(USERS);
+    if (manyImages && url.pathname === "/images/json") return json(MANY_IMAGES);
     if (url.pathname === "/containers/json")
       return json(
         url.searchParams.get("all") === "1"
@@ -247,7 +284,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await tools.get(name)!.run(input)).text;
 
 describe("docker package", () => {
-  it("offers eleven tools, all read-only", () => {
+  it("offers twelve tools, only images.remove changes something", () => {
     expect([...tools.keys()].sort()).toEqual([
       "docker.containers.inspect",
       "docker.containers.list",
@@ -255,13 +292,17 @@ describe("docker package", () => {
       "docker.containers.stats",
       "docker.discovery.findings",
       "docker.images.list",
+      "docker.images.remove",
       "docker.networks.list",
       "docker.projects.compose",
       "docker.projects.list",
       "docker.system.info",
       "docker.volumes.list",
     ]);
-    expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+    for (const [name, t] of tools) {
+      expect(t.kind, name).toBe(name === "docker.images.remove" ? "write" : "read");
+      expect(Boolean(t.preview), name).toBe(name === "docker.images.remove");
+    }
   });
 
   it("names running containers as findings for the page Found", async () => {
@@ -351,7 +392,7 @@ describe("docker package", () => {
 
   it("lists images and gives an overview", async () => {
     expect(await run("docker.images.list")).toBe(
-      "1 image, 450.0 MB together:\n- postgres:17, 450.0 MB, created 2025-12-06\n",
+      "1 image, 450.0 MB together; 0 unused by any container, 0 B (less on disk: images share layers):\n- postgres:17, 450.0 MB, created 2025-12-06, used by garden-db\n",
     );
     const info = await run("docker.system.info");
     expect(info).toContain("Docker 29.0.0 on Made-up Linux (x86_64)");
@@ -484,12 +525,15 @@ describe("docker package", () => {
     });
     expect(await data("docker.images.list")).toEqual({
       size_bytes: 450_000_000,
+      unused: 0,
+      unused_size_bytes: 0,
       images: [
         {
           id: null,
           tags: ["postgres:17"],
           size_bytes: 450_000_000,
           created: "2025-12-06T05:46:40Z",
+          used_by: ["garden-db"],
         },
       ],
     });
@@ -587,5 +631,96 @@ describe("docker package", () => {
     expect(await run("docker.projects.compose", { project: "nothing" })).toBe(
       "No compose stack named nothing.",
     );
+  });
+});
+
+describe("unused images", () => {
+  const remove = () => tools.get("docker.images.remove")!;
+  const list = async (input: Record<string, unknown> = {}) =>
+    (await tools.get("docker.images.list")!.run(input)) as {
+      text: string;
+      data: { unused: number; images: Array<{ id: string; used_by: string[] }> };
+    };
+  beforeEach(() => {
+    manyImages = true;
+    removing = "on";
+    deleted.length = 0;
+  });
+  afterAll(() => {
+    manyImages = false;
+    removing = undefined;
+  });
+
+  it("names who uses an image, by its id and also when the container is stopped", async () => {
+    const all = await list();
+    expect(all.data.images.map((i) => i.used_by)).toEqual([
+      ["garden"],
+      ["weather"],
+      [],
+      [],
+      [],
+      [],
+    ]);
+    expect(all.text).toContain("4 unused by any container, 400.0 MB");
+    expect(all.text).toContain(
+      "- <none> from ghcr.io/example/garden, id aaaaaaaaaaaa, 100.0 MB, created 2025-12-06, used by garden\n",
+    );
+  });
+
+  it("lists only the unused ones", async () => {
+    const unused = await list({ unused: true });
+    expect(unused.data.images.map((i) => i.id[0])).toEqual(["c", "d", "e", "f"]);
+    expect(unused.text).not.toContain("used by garden");
+  });
+
+  it("previews without removing, and keeps what is in use", async () => {
+    const p = String(
+      await remove().preview!({ images: ["c".repeat(12), id("d"), id("a"), id("b")] }),
+    );
+    expect(p).toContain("Would remove 2 images for good, up to 200.0 MB");
+    expect(p).toContain("- example/old:1, id dddddddddddd");
+    expect(p).toMatch(/Would stay:\n.*used by garden\n.*used by weather\n/);
+    expect(deleted).toEqual([]);
+  });
+
+  it("removes exactly the given unused images, by full id, each once", async () => {
+    const r = await remove().run({ images: ["c".repeat(12), id("c"), id("a"), id("b"), id("9")] });
+    expect(deleted).toEqual([`/images/${id("c")}`]);
+    expect(r.text).toContain("Removed 1 image, up to 100.0 MB");
+    expect(r.text).toContain("999999999999: no image with this id");
+    expect(r.data).toMatchObject({
+      removed: [{ id: "c".repeat(64) }],
+      kept: [{ id: "a".repeat(64) }, { id: "b".repeat(64) }, { id: "9".repeat(64) }],
+    });
+  });
+
+  it("keeps an image with several tags, which Docker removes only when forced", async () => {
+    const r = await remove().run({ images: [id("f")] });
+    expect(r.text).toContain("example/two:1, example/two:latest, id ffffffffffff");
+    expect(r.text).toContain("has several tags");
+    expect(deleted).toEqual([]);
+  });
+
+  it("says why Docker refused an image", async () => {
+    const r = await remove().run({ images: [id("e")] });
+    expect(r.failed).toBe(true);
+    expect(r.text).toContain("Nothing was removed.");
+    expect(r.text).toContain("image is being used by a build");
+  });
+
+  it("says before the confirmation that it is switched off", async () => {
+    removing = "off";
+    const p = String(await remove().preview!({ images: [id("c")] }));
+    expect(p).toContain("CUSTOSHOME_DOCKER_REMOVE_IMAGES=on");
+    const r = await remove().run({ images: [id("c")] });
+    expect(r.failed).toBe(true);
+    expect(deleted).toEqual([]);
+  });
+
+  it("asks nothing for a bad id", async () => {
+    const before = asked.length;
+    const r = await remove().run({ images: ["../containers/garden"] });
+    expect(r.failed).toBe(true);
+    expect(asked.length).toBe(before);
   });
 });

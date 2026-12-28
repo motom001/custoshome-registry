@@ -1,8 +1,8 @@
 # Docker
 
-Lets your assistant read what Docker runs at home: which containers are up, why one stopped, what its log says, which uses how much memory and CPU, whether every compose stack runs complete, which images take how much room. It changes nothing: every tool only reads.
+Lets your assistant read what Docker runs at home: which containers are up, why one stopped, what its log says, which uses how much memory and CPU, whether every compose stack runs complete, which images take how much room. It only reads, with one exception that is off until you switch it on: removing images no container uses.
 
-CustosHome mounts the Docker socket and passes this package only a fixed list of reading requests (see [docs/deploy.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.md) of CustosHome); the package itself never gets the socket. There is nothing to enter.
+CustosHome mounts the Docker socket and passes this package only a fixed list of requests (see [docs/deploy.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.md) of CustosHome); the package itself never gets the socket. There is nothing to enter.
 
 ## Setting
 
@@ -24,11 +24,20 @@ Each Docker host is a connection of its own (the package has several instances):
 | `docker.projects.compose`   | the compose file of one stack, rebuilt from its containers; names of environment variables only              |
 | `docker.volumes.list`       | volumes, their driver and the containers that use them                                                       |
 | `docker.networks.list`      | networks with driver, subnet and their running containers                                                    |
-| `docker.images.list`        | images with tag, size and date                                                                               |
+| `docker.images.list`        | images with tag, id, size, date and the containers that use them; only the unused ones with `unused: true`   |
+| `docker.images.remove`      | removes images no container uses, after a preview and your confirmation; off by default                      |
 | `docker.system.info`        | Docker version, containers running/paused/stopped, images, CPUs, memory                                      |
 | `docker.discovery.findings` | running containers with image, ports, network addresses and domain-like names, for CustosHome's page "Found" |
 
 Every tool but `containers.logs` also answers as structured JSON (`data`, the MCP `structuredContent`): the same facts as the text, with sizes in bytes, for programs that work on with them.
+
+## Remove unused images
+
+Old versions pile up with every update. To let your assistant clear them, set `CUSTOSHOME_DOCKER_REMOVE_IMAGES=on` in the compose file of CustosHome and allow **delete** for `docker.images.remove` under **Rights**. Then ask, for example: "Which Docker images does nothing use any more? Remove the ones without a name."
+
+The preview lists every image with name, age and size, and the confirmation removes exactly this list, at most 100 at once. An image of a container, running or stopped, always stays: the package leaves it out, CustosHome refuses it, and nothing is ever forced. That is also why an image with several tags stays. An image with a tag can usually be pulled again; one you built yourself, or an old version without a tag, may be gone for good. The freed space is less than the sizes together, because images share layers.
+
+## Good to know
 
 CustosHome reaches Docker only through its API, not the host's files, so `projects.compose` rebuilds the file from what Docker knows of each container; the original file stays on the host, and the answer names its path.
 
