@@ -187,7 +187,30 @@ const char *account_name(const row *account);
 int contains(const char *text, const char *part); /* case does not matter, nor for umlauts */
 int same_name(const char *a, const char *b);
 
-/* ---- main.c, read.c, write.c ---- */
+/* ---- dates.c: what repeats ---- */
+
+/* The value of a date condition: a day, or a rhythm (RecurConfig of Actual). */
+int next_date_of(const kit_json *value, int from); /* as getNextDateFrom of Actual; 0 when there is none */
+int last_date_of(const kit_json *value);           /* 0 when it goes on without end */
+int is_date_of(const kit_json *value, int date);   /* before weekends are moved */
+void add_rhythm(kit_text *t, const kit_json *value); /* in words */
+int day_add(int date, int days);
+
+/* ---- write.c: for all tools that change something ---- */
+
+extern kit_text lines;      /* what is done, one line each */
+extern const char *problem; /* why nothing can be changed; NULL while all is well */
+int wrong(const char *text); /* sets the problem; always 0 */
+int32_t done(const char *after);
+const char *plural(int n);
+int has(const kit_json *in, const char *key);
+int read_amount(const kit_json *in, const char *key, int64_t *to);
+row *read_row(const kit_json *in, const char *key, table_id t);
+const char *read_name(const kit_json *in, const char *key);
+int read_payee(const kit_json *in, const char **id);
+const char *transfer_payee(const row *account);
+
+/* ---- main.c, read.c, write.c, rules.c ---- */
 
 /* A value of an object; `otherwise` when it is missing. */
 const char *in_text(const kit_json *in, const char *key, const char *otherwise);
@@ -200,5 +223,9 @@ int32_t refuse(const char *format, ...) __attribute__((format(printf, 1, 2))); /
 int32_t finish(kit_text *t);
 int32_t read_tool(const char *tool, const kit_json *in, int *known);
 int32_t write_tool(const char *tool, const kit_json *in, int preview, int *known);
+int32_t rules_list(const kit_json *in);
+int32_t schedules_list(const kit_json *in);
+int32_t rules_change(const kit_json *in);
+int32_t schedules_change(const kit_json *in);
 void add_transaction_line(kit_text *t, const transaction *x);
 #endif

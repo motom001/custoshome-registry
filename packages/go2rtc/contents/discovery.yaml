@@ -1,0 +1,9 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; values: patterns for settings, filled from the finding ({host}, {port}).
+# go2rtc often runs in the network mode host, where no port is published: the address names its default port.
+- key: "docker.image:alexxit/go2rtc"
+  name: go2rtc container
+  values: { address: "http://{host}:1984" }
+- key: "docker.image:ghcr.io/alexxit/go2rtc"
+  name: go2rtc container
+  values: { address: "http://{host}:1984" }

@@ -22,4 +22,12 @@ Alle Werkzeuge lesen nur. Eine neue Verbindung sieht sie; die Rechte-Matrix ents
 | `ablago.documents.text` | den Text eines Dokuments, in Stücken zu 20.000 Zeichen                                                     |
 | `ablago.types.list`     | die Mappentypen mit ihren Feldern                                                                          |
 
+`ablago.documents.text` mit `compact: true` passt zu Kontoauszügen, deren Text überwiegend aus Leerzeichen besteht. Die Zahl der `|` vor einem Betrag nennt seine Spalte:
+
+```text
+Datum  Text  | Ausgaben | Einnahmen | Saldo
+24.01  Einkauf  | 5,99 | | 863,52
+29.01  Gehalt  | | 150,00 | 1.013,52
+```
+
 Passwortfelder verlassen Ablago nie: Das Paket fragt nie danach und lässt sie aus jeder Antwort weg. Den Volltext eines Dokuments bekommt der Assistent, wenn er danach fragt; gib den Schlüssel einem Konto, das nur liest, was der Assistent sehen darf.

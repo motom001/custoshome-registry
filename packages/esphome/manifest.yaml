@@ -1,0 +1,386 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: esphome
+name: ESPHome
+description: Reads devices, configurations, live logs and firmware jobs of ESPHome in the home network, edits configurations and installs firmware. Every change shows a preview first; passwords and keys in configurations stay hidden.
+de:
+  name: ESPHome
+  description: Liest Geräte, Konfigurationen, Live-Protokolle und Firmware-Aufträge von ESPHome im Heimnetz, bearbeitet Konfigurationen und installiert Firmware. Jede Änderung zeigt zuerst eine Vorschau; Passwörter und Schlüssel in Konfigurationen bleiben verborgen.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: cpu
+dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
+code:
+  module: code/esphome.wasm
+  instances: many
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of ESPHome
+      type: address
+      required: true
+      example: http://192.168.1.50:6052
+      help: The address you open ESPHome Device Builder with, usually port 6052. It needs ESPHome 2026.12 or newer.
+      de:
+        name: Adresse von ESPHome
+        help: Die Adresse, unter der du den ESPHome Device Builder öffnest, meist Port 6052. Nötig ist ESPHome 2026.12 oder neuer.
+    - key: username
+      name: User name
+      type: text
+      maxLength: 200
+      help: Only if ESPHome asks for a sign-in (ESPHOME_USERNAME of the container).
+      de:
+        name: Benutzername
+        help: Nur, wenn ESPHome eine Anmeldung verlangt (ESPHOME_USERNAME des Containers).
+    - key: password
+      name: Password
+      type: secret
+      help: Only if ESPHome asks for a sign-in (ESPHOME_PASSWORD of the container). CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort
+        help: Nur, wenn ESPHome eine Anmeldung verlangt (ESPHOME_PASSWORD des Containers). CustosHome hält es versiegelt, der Assistent sieht es nie.
+  tools:
+    - name: system.info
+      title: ESPHome overview
+      de:
+        title: ESPHome-Überblick
+        description: "Zeigt die Version von ESPHome, wie viele Geräte online oder offline sind oder ein Update oder Änderungen offen haben, die laufenden Firmware-Aufträge und die Namen in secrets.yaml (nie die Werte)."
+      description: "Shows the version of ESPHome, how many devices are online, offline or have an update or changes open, the running firmware jobs and the names in secrets.yaml (never the values)."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: devices.list
+      title: List devices
+      de:
+        title: Geräte auflisten
+        description: "Listet die ESPHome-Geräte mit Datei, Zustand, Bereich, IP-Adresse, Plattform, Firmware-Version und dem, was offen ist: ein Update, nicht installierte Änderungen, eine kaputte Konfiguration. Nennt auch neue Geräte im Netz, die ESPHome noch nicht übernommen hat."
+      description: "Lists the ESPHome devices with file, state, area, IP address, platform, firmware version and what is open: an update, changes not installed, a broken configuration. Also names new devices in the network that ESPHome has not taken over."
+      kind: read
+      input:
+        type: object
+        properties:
+          query:
+            {
+              type: string,
+              maxLength: 80,
+              description: "Part of name, file, area, comment or platform.",
+            }
+          state: { type: string, enum: [online, offline, unknown] }
+          updates:
+            { type: boolean, description: Only devices with an update or changes to install. }
+        additionalProperties: false
+    - name: devices.get
+      title: Show a device
+      de:
+        title: Gerät anzeigen
+        description: "Zeigt ein Gerät: Zustand und seit wann, Adressen, Board, Firmware auf dem Gerät und hier, Verschlüsselung, Komponenten und seine letzten Firmware-Aufträge."
+      description: "Shows one device: state and since when, addresses, board, firmware on the device and here, encryption, components and its last firmware jobs."
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "File (kitchen.yaml), host name or name of the device.",
+            }
+        required: [device]
+        additionalProperties: false
+    - name: devices.logs
+      title: Read live logs
+      de:
+        title: Live-Protokoll lesen
+        description: "Hört ein paar Sekunden dem Live-Protokoll eines Geräts zu und zeigt die Zeilen, auf Wunsch nach Stufe und Tag gefiltert. Antwortet das Gerät nicht, steht da, was ESPHome zur Verbindung meldet. Ältere Zeilen gibt es nicht, ESPHome hebt keine auf."
+      description: "Listens to the live log of a device for some seconds and shows the lines, also filtered by level and tag. When the device does not answer, says what ESPHome reports about the connection. Older lines do not exist; ESPHome keeps none."
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "File (kitchen.yaml), host name or name of the device.",
+            }
+          seconds:
+            {
+              type: integer,
+              minimum: 3,
+              maximum: 20,
+              description: How long to listen; 8 unless given.,
+            }
+          level:
+            {
+              type: string,
+              enum: [ERROR, WARN, INFO, CONFIG, DEBUG, VERBOSE, VERY_VERBOSE],
+              description: This level and the more severe ones.,
+            }
+          tags:
+            {
+              type: array,
+              maxItems: 20,
+              items: { type: string, minLength: 1, maxLength: 80 },
+              description: "Only these log tags, such as wifi or sensor.",
+            }
+        required: [device]
+        additionalProperties: false
+    - name: configs.read
+      title: Read a configuration
+      de:
+        title: Konfiguration lesen
+        description: "Zeigt die YAML-Konfiguration eines Geräts oder eine frühere Version davon. Passwörter und Schlüssel darin erscheinen als <hidden>; Namen hinter !secret bleiben sichtbar."
+      description: "Shows the YAML configuration of a device, or an earlier version of it. Passwords and keys written in it appear as <hidden>; !secret names stay visible."
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "File (kitchen.yaml), host name or name of the device.",
+            }
+          version:
+            {
+              type: string,
+              pattern: "^[0-9a-f]{7,40}$",
+              description: A version from configs.history instead of the current one.,
+            }
+          from_line: { type: integer, minimum: 1, description: Start here in a long file. }
+        required: [device]
+        additionalProperties: false
+    - name: configs.history
+      title: List earlier versions
+      de:
+        title: Frühere Versionen auflisten
+        description: "Listet die Versionen, die ESPHome von einer Konfiguration aufhebt, mit Zeit und was getan wurde."
+      description: "Lists the versions ESPHome keeps of a configuration, with time and what was done."
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "File (kitchen.yaml), host name or name of the device.",
+            }
+        required: [device]
+        additionalProperties: false
+    - name: configs.search
+      title: Search configurations
+      de:
+        title: Konfigurationen durchsuchen
+        description: "Durchsucht die Konfigurationen aller Geräte nach einem Text und zeigt die Zeilen. Ausgeblendete Passwörter und Schlüssel werden nicht durchsucht."
+      description: "Searches the configurations of all devices for a text and shows the lines. Hidden passwords and keys are not searched."
+      kind: read
+      input:
+        type: object
+        properties:
+          query: { type: string, minLength: 2, maxLength: 200 }
+        required: [query]
+        additionalProperties: false
+    - name: configs.validate
+      title: Validate a configuration
+      de:
+        title: Konfiguration prüfen
+        description: "Lässt ESPHome die gespeicherte Konfiguration eines Geräts prüfen und zeigt Fehler und Warnungen. Ändert und baut nichts."
+      description: "Lets ESPHome check the saved configuration of a device and shows errors and warnings. Changes and builds nothing."
+      kind: read
+      input:
+        type: object
+        properties:
+          device:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "File (kitchen.yaml), host name or name of the device.",
+            }
+        required: [device]
+        additionalProperties: false
+    - name: jobs.list
+      title: List firmware jobs
+      de:
+        title: Firmware-Aufträge auflisten
+        description: "Listet die Firmware-Aufträge (bauen, installieren, aufräumen), neueste zuerst, mit Zustand, Zeiten und Fehler."
+      description: "Lists the firmware jobs (compile, install, clean), newest first, with state, times and error."
+      kind: read
+      input:
+        type: object
+        properties:
+          device: { type: string, maxLength: 200, description: "Only jobs of this device." }
+          status: { type: string, enum: [queued, running, completed, failed, cancelled] }
+        additionalProperties: false
+    - name: jobs.get
+      title: Show a firmware job
+      de:
+        title: Firmware-Auftrag anzeigen
+        description: "Zeigt Zustand, Fortschritt und die letzten Zeilen eines Firmware-Auftrags, bei einer Installation auch den Auftrag, der auf das Gerät schreibt."
+      description: "Shows state, progress and the last lines of a firmware job, and for an install the job that writes to the device."
+      kind: read
+      input:
+        type: object
+        properties:
+          job:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 60,
+              description: The id from jobs.list or firmware.run.,
+            }
+          lines:
+            {
+              type: integer,
+              minimum: 0,
+              maximum: 500,
+              description: Last lines of the output; 40 unless given.,
+            }
+        required: [job]
+        additionalProperties: false
+    - name: catalog.search
+      title: Search boards and components
+      de:
+        title: Boards und Komponenten suchen
+        description: "Durchsucht den Katalog von ESPHome nach Boards oder Komponenten, etwa einem Sensor, nach Name oder Stichwort."
+      description: "Searches the catalogue of ESPHome for boards or components, such as a sensor, by name or keyword."
+      kind: read
+      input:
+        type: object
+        properties:
+          kind: { type: string, enum: [components, boards] }
+          query: { type: string, minLength: 1, maxLength: 100 }
+        required: [kind, query]
+        additionalProperties: false
+    - name: catalog.component
+      title: Explain a component
+      de:
+        title: Komponente erklären
+        description: "Zeigt die Felder einer Komponente mit Typ, Standard, erlaubten Werten und ob sie nötig sind, so wie diese Version von ESPHome sie kennt. Ein Blick hierher lohnt sich, bevor YAML geschrieben wird."
+      description: "Shows the fields of a component with type, default, allowed values and whether they are required, as this version of ESPHome knows them. Look here before writing YAML."
+      kind: read
+      input:
+        type: object
+        properties:
+          component:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 100,
+              description: "Id from catalog.search, such as sensor.dht.",
+            }
+          board: { type: string, maxLength: 100, description: "Id of a board, for its defaults." }
+          advanced: { type: boolean, description: Show rare fields too. }
+        required: [component]
+        additionalProperties: false
+    - name: configs.change
+      title: Change configurations
+      de:
+        title: Konfigurationen ändern
+        description: "Ändert die Konfiguration eines Geräts; du siehst vorher, was passieren würde und ob ESPHome das Ergebnis gültig findet. action: edit (device, edits), create (name, dazu board und friendly_name für eine Grundkonfiguration, oder yaml für eine ganze), friendly_name (device, friendly_name), restore (device, version aus configs.history), archive (device), unarchive (device). Nur die Datei ändert sich; das Gerät bekommt sie mit firmware.run. Passwörter gehören als !secret <Name> hinein."
+      description: "Changes the configuration of a device; you see first what would happen, and whether ESPHome finds the result valid. action: edit (device, edits), create (name, then board and friendly_name for a basic configuration, or yaml for a whole one), friendly_name (device, friendly_name), restore (device, version from configs.history), archive (device), unarchive (device). Only the file changes; the device gets it with firmware.run. Write passwords as !secret <name>."
+      kind: write
+      rights:
+        by: action
+        values:
+          edit: [U]
+          create: [C]
+          friendly_name: [U]
+          restore: [U]
+          archive: [D]
+          unarchive: [C]
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum: [edit, create, friendly_name, restore, archive, unarchive]
+          device:
+            {
+              type: string,
+              maxLength: 200,
+              description: "For all but create: file, host name or name.",
+            }
+          edits:
+            type: array
+            maxItems: 50
+            description: "edit: the replacements, in order."
+            items:
+              type: object
+              properties:
+                old_text:
+                  {
+                    type: string,
+                    minLength: 1,
+                    maxLength: 20000,
+                    description: "The exact text from configs.read, with enough around it to occur once; without <hidden>.",
+                  }
+                new_text:
+                  {
+                    type: string,
+                    maxLength: 60000,
+                    description: What stands there instead; empty deletes.,
+                  }
+              required: [old_text, new_text]
+              additionalProperties: false
+          name:
+            {
+              type: string,
+              maxLength: 31,
+              description: "create: the host name, such as living-room-sensor.",
+            }
+          friendly_name:
+            {
+              type: string,
+              maxLength: 120,
+              description: "create and friendly_name: the name people see.",
+            }
+          board:
+            { type: string, maxLength: 100, description: "create: a board id from catalog.search." }
+          yaml:
+            {
+              type: string,
+              maxLength: 200000,
+              description: "create: the whole configuration instead of a board.",
+            }
+          version:
+            {
+              type: string,
+              pattern: "^[0-9a-f]{7,40}$",
+              description: "restore: from configs.history.",
+            }
+        required: [action]
+        additionalProperties: false
+    - name: firmware.run
+      title: Build and install firmware
+      de:
+        title: Firmware bauen und installieren
+        description: "Baut und installiert Firmware; du siehst vorher, welche Geräte es betrifft, von welcher Version auf welche. action: install (devices; baut und schreibt sie über Funk, ein Gerät, das offline ist, bekommt sie, wenn es zurück ist), compile (devices; baut nur), cancel (job), clean (devices; löscht das Gebaute), drop_waiting (devices; ein Update, das auf ein Gerät wartet). Läuft minutenlang; jobs.get zeigt den Fortschritt."
+      description: "Builds and installs firmware; you see first which devices are concerned, from which version to which. action: install (devices; builds and writes it over the air, an offline device gets it when it is back), compile (devices; only builds), cancel (job), clean (devices; deletes what was built), drop_waiting (devices; an update waiting for an offline device). Runs for minutes; jobs.get shows the progress."
+      kind: write
+      rights: [X]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [install, compile, cancel, clean, drop_waiting] }
+          devices:
+            {
+              type: array,
+              maxItems: 50,
+              items: { type: string, minLength: 1, maxLength: 200 },
+              description: "Files, host names or names.",
+            }
+          job: { type: string, maxLength: 60, description: "cancel: the id from jobs.list." }
+        required: [action]
+        additionalProperties: false

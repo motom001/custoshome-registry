@@ -6,7 +6,7 @@ description: Reads folders, their fields and documents, open tasks and deadlines
 de:
   name: Ablago
   description: Liest Mappen, ihre Angaben und Dokumente, offene Aufgaben und Fristen und den Text von Dokumenten aus Ablago, der Dokumentenablage des Zuhauses, über seine Schnittstelle mit einem Schlüssel „nur lesen“. Ändert nichts.
-version: 0.3.1
+version: 0.4.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -140,8 +140,8 @@ code:
       title: Read the text of a document
       de:
         title: Text eines Dokuments lesen
-        description: "Liefert den Text eines Dokuments (Textebene des PDFs oder Texterkennung) in Stücken von bis zu 20.000 Zeichen. Die IDs kommen von folders.get."
-      description: Returns the text of one document (text layer of the PDF or text recognition), in pieces of up to 20,000 characters. Ids come from folders.get.
+        description: "Liefert den Text eines Dokuments (Textebene des PDFs oder Texterkennung) in Stücken von bis zu 20.000 Zeichen. Mit compact ohne die Leerzeichen des Seitenlayouts, zum Beispiel für Kontoauszüge. Die IDs kommen von folders.get."
+      description: Returns the text of one document (text layer of the PDF or text recognition), in pieces of up to 20,000 characters. Use compact for bank statements and other tables, it needs far fewer calls. Ids come from folders.get.
       kind: read
       input:
         type: object
@@ -157,7 +157,12 @@ code:
             {
               type: integer,
               minimum: 0,
-              description: "Start at this character; 0 unless given. data.next of the answer says where to go on.",
+              description: "Start at this character; 0 unless given. data.next of the answer says where to go on, with the same compact.",
+            }
+          compact:
+            {
+              type: boolean,
+              description: "true: without the spaces of the page layout and without empty lines. Every column of amounts then starts with |, an empty one too, so the number of | before an amount says its column, in the order of the header. Where the columns are not clear, the lines stay aligned instead.",
             }
         required: [document]
         additionalProperties: false

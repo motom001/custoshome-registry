@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- InfluxDB 1 can be changed, each time with a preview: `data.write` writes and corrects readings and shows the old value, `data.delete` deletes readings of a period and counts them first, `setup.change` sets up databases, retention policies and continuous queries and deletes measurements. Your sign-in needs more rights for this (see the readme); with a read-only user everything stays as it was.
+- `data.query` reads from a chosen retention policy (`retention`), and `buckets.list` shows every retention policy and continuous query of InfluxDB 1.
+- CustosHome recognises the container `influxdb` on its page "Found".
+- Checked against InfluxDB 1.13.2. A user who lacks a right is told so, instead of hearing that the password is wrong.
+- A range or `LIMIT` beyond the settings is marked as failed too.
+
 ## 0.2.1
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

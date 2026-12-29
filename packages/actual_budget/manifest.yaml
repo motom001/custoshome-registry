@@ -6,7 +6,7 @@ description: Reads and keeps a budget of Actual Budget over the sync protocol of
 de:
   name: Actual Budget
   description: Liest und pflegt ein Budget von Actual Budget über das Sync-Protokoll deines eigenen Actual-Servers, ohne weiteren Container. Konten, Buchungen, Budgets, Auswertungen; jede Änderung zeigt zuerst eine Vorschau.
-version: 0.1.0
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -201,8 +201,8 @@ code:
       title: List rules
       de:
         title: Regeln auflisten
-        description: "Listet die Regeln, nach denen Actual neue Buchungen einordnet, mit Bedingungen und Aktionen in Worten."
-      description: Lists the rules by which Actual sorts new transactions, with conditions and actions in words.
+        description: "Listet die Regeln, nach denen Actual neue Buchungen einordnet, mit id, Bedingungen und Aktionen in Worten, und sagt, welche zu einem Terminplan gehören."
+      description: Lists the rules by which Actual sorts new transactions, with id, conditions and actions in words, and says which belong to a schedule.
       kind: read
       input:
         type: object
@@ -224,9 +224,9 @@ code:
     - name: schedules.list
       title: List schedules
       de:
-        title: Terminbuchungen auflisten
-        description: "Listet geplante und wiederkehrende Buchungen, die nächste zuerst, mit Betrag, Empfänger, Konto und was überfällig ist."
-      description: Lists planned and recurring transactions, the next one first, with amount, payee, account and what is overdue.
+        title: Terminpläne auflisten
+        description: "Listet geplante und wiederkehrende Buchungen, die nächste zuerst, mit id, Betrag, Empfänger, Konto, Rhythmus, Ende und was überfällig ist."
+      description: Lists planned and recurring transactions, the next one first, with id, amount, payee, account, rhythm, end and what is overdue.
       kind: read
       input:
         type: object
@@ -428,5 +428,295 @@ code:
               maxLength: 5000,
               description: "note_set: the whole note, Markdown; empty clears it.",
             }
+        required: [action]
+        additionalProperties: false
+    - name: schedules.change
+      title: Change schedules
+      de:
+        title: Terminpläne ändern
+        description: "Legt bis zu 100 Terminpläne (geplante und wiederkehrende Buchungen) auf einmal an, ändert oder löscht sie; du siehst vorher jeden mit Vorher und Nachher. add: date (erster oder einziger Tag), amount (Geld hinaus ist negativ), dazu name, payee oder transfer_account, account; mit frequency wiederholt er sich, mit interval, patterns (Tage im Monat), weekend und einem Ende (end: never oder ein Datum, oder occurrences: Anzahl). update: id aus schedules.list (oder der Name) und nur, was anders werden soll; alles andere bleibt. date ist dort der nächste Tag, von dem an der Rhythmus weiterläuft. delete: ids; Buchungen bleiben. Passt ein Eintrag nicht, wird nichts geändert."
+      description: "Adds, changes or deletes up to 100 schedules (planned and recurring transactions) at once; you see each one first with before and after. add: date (first or only day), amount (money going out is negative), also name, payee or transfer_account, account; with frequency it repeats, with interval, patterns (days of the month), weekend and an end (end: never or a date, or occurrences: a number of times). update: id from schedules.list (or the name) and only what should differ; everything else stays. There date is the next day, from which the rhythm goes on. delete: ids; transactions stay. If one entry does not fit, nothing is changed."
+      kind: write
+      rights:
+        by: action
+        values:
+          add: [C]
+          update: [U]
+          delete: [D]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [add, update, delete] }
+          schedules:
+            type: array
+            maxItems: 100
+            description: "add and update: the schedules."
+            items:
+              type: object
+              properties:
+                id:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "update: the id from schedules.list, or the name.",
+                  }
+                name:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: The name; only one schedule can have it.,
+                  }
+                date:
+                  {
+                    type: string,
+                    maxLength: 10,
+                    description: "YYYY-MM-DD. add: the first or only day. update: the next day.",
+                  }
+                amount:
+                  {
+                    type: number,
+                    description: "In the budget's currency, such as -12.34; money going out is negative. For a range one end of it.",
+                  }
+                amount_to: { type: number, description: The other end of a range. }
+                amount_type:
+                  {
+                    type: string,
+                    enum: [exact, about, range],
+                    description: "exact unless given, or a range when amount_to is given.",
+                  }
+                payee:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "Name or id; a new name creates the payee, an empty text takes it away.",
+                  }
+                transfer_account:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "Instead of a payee: the other account of a transfer.",
+                  }
+                account:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "Name or id of the account; an empty text takes it away.",
+                  }
+                frequency:
+                  {
+                    type: string,
+                    enum: [once, daily, weekly, monthly, yearly],
+                    description: "add: once unless given.",
+                  }
+                interval:
+                  {
+                    type: integer,
+                    minimum: 1,
+                    maximum: 1000,
+                    description: "Every how many days, weeks, months or years.",
+                  }
+                patterns:
+                  type: array
+                  maxItems: 35
+                  description: "Only monthly: the days, for example the 15th and the last Friday; an empty list means the day of the date."
+                  items:
+                    type: object
+                    properties:
+                      type: { type: string, enum: [day, MO, TU, WE, TH, FR, SA, SU] }
+                      value:
+                        {
+                          type: integer,
+                          minimum: -1,
+                          maximum: 31,
+                          description: "The day of the month, or which such weekday of the month (1 to 5); -1 is the last.",
+                        }
+                    required: [type, value]
+                    additionalProperties: false
+                weekend:
+                  {
+                    type: string,
+                    enum: [stay, before, after],
+                    description: "What happens on a weekend: it stays, moves to the Friday before or to the Monday after.",
+                  }
+                end:
+                  {
+                    type: string,
+                    maxLength: 10,
+                    description: "never or the last possible day, YYYY-MM-DD.",
+                  }
+                occurrences:
+                  {
+                    type: integer,
+                    minimum: 1,
+                    maximum: 10000,
+                    description: "Instead of end: how many times in all, counted from the first day.",
+                  }
+                enters_itself:
+                  {
+                    type: boolean,
+                    description: Actual enters the transaction itself on the day; needs an account.,
+                  }
+                completed:
+                  {
+                    type: boolean,
+                    description: "update: true finishes the schedule, false starts it again.",
+                  }
+              additionalProperties: false
+          ids:
+            type: array
+            maxItems: 100
+            description: "delete: the ids from schedules.list."
+            items: { type: string, maxLength: 200 }
+        required: [action]
+        additionalProperties: false
+    - name: rules.change
+      title: Change rules
+      de:
+        title: Regeln ändern
+        description: "Legt bis zu 100 Regeln, nach denen Actual neue Buchungen einordnet, auf einmal an, ändert oder löscht sie; du siehst vorher jede mit Vorher und Nachher. add: conditions und actions, dazu match (all oder any) und stage. update: id aus rules.list und nur, was anders werden soll; conditions und actions ersetzen jeweils die ganze Liste. delete: ids. Regeln, die zu einem Terminplan gehören, bleiben, wie sie sind; dafür gibt es schedules.change. Vorhandene Buchungen ändern sich nicht. Passt ein Eintrag nicht, wird nichts geändert."
+      description: "Adds, changes or deletes up to 100 of the rules by which Actual sorts new transactions at once; you see each one first with before and after. add: conditions and actions, also match (all or any) and stage. update: id from rules.list and only what should differ; conditions and actions each replace the whole list. delete: ids. Rules that belong to a schedule stay as they are; schedules.change is for those. Transactions that are there do not change. If one entry does not fit, nothing is changed."
+      kind: write
+      rights:
+        by: action
+        values:
+          add: [C]
+          update: [U]
+          delete: [D]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [add, update, delete] }
+          rules:
+            type: array
+            maxItems: 100
+            description: "add and update: the rules."
+            items:
+              type: object
+              properties:
+                id: { type: string, maxLength: 60, description: "update: the id from rules.list." }
+                match:
+                  {
+                    type: string,
+                    enum: [all, any],
+                    description: "Whether all conditions must fit or any one; all unless given.",
+                  }
+                stage:
+                  {
+                    type: string,
+                    enum: [pre, default, post],
+                    description: "When it runs: before the others, normally or after them.",
+                  }
+                conditions:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    properties:
+                      field:
+                        {
+                          type: string,
+                          enum:
+                            [
+                              payee,
+                              imported_payee,
+                              account,
+                              category,
+                              category_group,
+                              notes,
+                              amount,
+                              date,
+                              cleared,
+                            ],
+                        }
+                      op:
+                        {
+                          type: string,
+                          enum:
+                            [
+                              is,
+                              isNot,
+                              oneOf,
+                              notOneOf,
+                              contains,
+                              doesNotContain,
+                              matches,
+                              hasTags,
+                              hasAnyTag,
+                              onBudget,
+                              offBudget,
+                              isapprox,
+                              isbetween,
+                              gt,
+                              gte,
+                              lt,
+                              lte,
+                            ],
+                          description: "is unless given. Names and texts: is to matches (a regular expression); notes also hasTags, hasAnyTag; account also onBudget, offBudget; amount and date: is, isapprox (about), isbetween, gt, gte, lt, lte.",
+                        }
+                      value:
+                        {
+                          type: string,
+                          maxLength: 1000,
+                          description: "Name or id of what is there already, a text, a date (YYYY-MM-DD), or true or false for cleared; empty for none.",
+                        }
+                      value_to:
+                        {
+                          type: string,
+                          maxLength: 10,
+                          description: "date isbetween: the last day.",
+                        }
+                      values:
+                        {
+                          type: array,
+                          maxItems: 200,
+                          items: { type: string, maxLength: 200 },
+                          description: "oneOf and notOneOf: the values.",
+                        }
+                      amount:
+                        {
+                          type: number,
+                          description: "amount: the amount; money going out is negative, unless direction is given.",
+                        }
+                      amount_to: { type: number, description: "amount isbetween: the other end." }
+                      direction:
+                        {
+                          type: string,
+                          enum: [in, out],
+                          description: "amount: only money coming in or going out, compared without its sign.",
+                        }
+                    required: [field]
+                    additionalProperties: false
+                actions:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    properties:
+                      op:
+                        {
+                          type: string,
+                          enum: [set, prepend-notes, append-notes, delete-transaction],
+                          description: set unless given.,
+                        }
+                      field:
+                        {
+                          type: string,
+                          enum: [category, payee, notes, account, amount, date, cleared],
+                          description: "set: what is set.",
+                        }
+                      value:
+                        {
+                          type: string,
+                          maxLength: 1000,
+                          description: "Name or id (a new payee's name creates it), a text, a date, or true or false for cleared.",
+                        }
+                      amount: { type: number, description: "set amount: the amount." }
+                    additionalProperties: false
+              additionalProperties: false
+          ids:
+            type: array
+            maxItems: 100
+            description: "delete: the ids from rules.list."
+            items: { type: string, maxLength: 60 }
         required: [action]
         additionalProperties: false

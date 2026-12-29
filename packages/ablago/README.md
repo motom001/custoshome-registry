@@ -22,4 +22,12 @@ All tools only read. A new connection sees them; the rights matrix decides who m
 | `ablago.documents.text` | the text of one document, in pieces of 20,000 characters                                                  |
 | `ablago.types.list`     | the folder types with their fields                                                                        |
 
+`ablago.documents.text` with `compact: true` suits bank statements, where most of the text is spaces. The number of `|` before an amount says its column:
+
+```text
+Date  Text  | Paid out | Paid in | Balance
+24.01  Groceries  | 5.99 | | 863.52
+29.01  Salary  | | 150.00 | 1,013.52
+```
+
 Password fields never leave Ablago: the package never asks for them and leaves them out of every answer. The full text of a document does reach the assistant when it asks for it; give the key to an account that reads only what the assistant may see.

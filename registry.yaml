@@ -39,12 +39,15 @@ website:
     ablago: archive
     actual_budget: wallet
     adguard_home: shield
+    adguard_home_sync: layers
     dns_check: waypoints
     docker: container
     domusvox: box
     emqx: antenna
+    esphome: cpu
     fritzbox: router
     github: shield-check
+    go2rtc: cctv
     google_cast: cast
     home_assistant: house
     homey: workflow

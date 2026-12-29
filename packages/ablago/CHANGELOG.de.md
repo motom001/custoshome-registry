@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.0
+
+- `documents.text` hat eine neue Eingabe `compact`: Der Text kommt ohne die Leerzeichen des Seitenlayouts und ohne Leerzeilen, ein Kontoauszug braucht so deutlich weniger Abfragen. Spalten mit Beträgen (Ausgaben, Einnahmen, Saldo) sind mit `|` getrennt, auch leere. Wo die Spalten nicht eindeutig sind, bleiben die Zeilen ausgerichtet und verlieren nur, was in allen leer ist. Ohne `compact` ändert sich nichts.
+
 ## 0.3.1
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.

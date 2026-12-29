@@ -1,19 +1,20 @@
 /*
  * The influxdb package of CustosHome: reads InfluxDB 1, 2 or 3 in the home network, never through a cloud.
- * Buckets and databases, measurements, fields, tags and time series; every tool is kind "read".
+ * Buckets and databases, measurements, fields, tags and time series. This file only reads; the tools that change
+ * something (InfluxDB 1 only) are in change.c.
  *
  * The app calls the action "tool" (ABI.md of @basis-app/packages, "MCP tools"):
  *   {"action":"tool","tool":"data.query","input":{...},"preview":false,
  *    "settings":{"address":"http://192.168.1.2:8086","version":"auto","token":"…","max_rows":500,"max_days":31}}
  * and gets plain text through `result`.
  *
- * How it stays read-only:
+ * How reading stays read-only:
  * - InfluxDB 1 and 3 are asked in InfluxQL through GET /query. On GET, InfluxDB itself runs only SELECT and SHOW
  *   and refuses SELECT … INTO and every statement that changes something.
  * - InfluxDB 2 is asked in Flux through POST /api/v2/query, but only with Flux the package writes itself from
  *   checked names (no raw Flux: Flux could write with to() or reach other hosts with http.post()). A raw query on
  *   InfluxDB 2 goes in InfluxQL through GET /query, the 1.x compatibility API.
- * - The token is meant to have read rights only; the README says how to make one.
+ * - Without the write tools a sign-in with read rights is enough; the README says how to make one.
  *
  * How it stays small: every query of time series has a time range, at most max_days days of single values or at
  * most max_rows windows, and at most max_rows rows (settings). The runner ends a request after 30 seconds and an
@@ -26,7 +27,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "json.h"
+#include "influx.h"
 
 #define IMPORT(name) __attribute__((import_module("basis"), import_name(name)))
 #define EXPORT(name) __attribute__((export_name(name)))
@@ -37,19 +38,9 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
-/* The result may hold at most 64,000 characters; keep room for the closing line. */
-#define RESULT_MAX 60000
-#define NAME_MAX_LEN 200
-
 /* ---- Text built piece by piece ---- */
 
-typedef struct {
-  char *s;
-  size_t len, cap;
-  int cut;
-} Text;
-
-static void put(Text *t, const char *s, size_t n) {
+void put(Text *t, const char *s, size_t n) {
   if (t->cut) return;
   if (t->len + n > RESULT_MAX) {
     t->cut = 1;
@@ -68,7 +59,7 @@ static void put(Text *t, const char *s, size_t n) {
   t->s[t->len] = 0;
 }
 
-static void add(Text *t, const char *fmt, ...) {
+void add(Text *t, const char *fmt, ...) {
   char small[512];
   va_list ap;
   va_start(ap, fmt);
@@ -104,7 +95,7 @@ static void jstr(Text *t, const char *s) {
 }
 
 /* A value for a URL query: everything but letters, digits and -._~ percent-encoded. */
-static void query_part(Text *t, const char *s) {
+void query_part(Text *t, const char *s) {
   for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
     unsigned char c = *p;
     if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
@@ -151,7 +142,7 @@ static void flux_str(Text *t, const char *s) {
 }
 
 /* An identifier of InfluxQL: "…" with \ and " escaped. */
-static void ql_ident(Text *t, const char *s) {
+void ql_ident(Text *t, const char *s) {
   put(t, "\"", 1);
   for (const char *p = s; *p; p++) {
     if (*p == '"' || *p == '\\') {
@@ -165,7 +156,7 @@ static void ql_ident(Text *t, const char *s) {
 }
 
 /* A string literal of InfluxQL: '…' with \ and ' escaped. */
-static void ql_str(Text *t, const char *s) {
+void ql_str(Text *t, const char *s) {
   put(t, "'", 1);
   for (const char *p = s; *p; p++) {
     if (*p == '\'' || *p == '\\') {
@@ -178,7 +169,7 @@ static void ql_str(Text *t, const char *s) {
   put(t, "'", 1);
 }
 
-static int32_t finish(Text *t) {
+int32_t finish(Text *t) {
   if (t->cut) {
     static const char more[] = "\n… (shortened)";
     t->cut = 0;
@@ -190,7 +181,7 @@ static int32_t finish(Text *t) {
 }
 
 /* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
-static int32_t finish_failed(Text *t) {
+int32_t finish_failed(Text *t) {
   Text o = {0};
   add(&o, "{\"text\":");
   jstr(&o, t->s ? t->s : "");
@@ -200,7 +191,7 @@ static int32_t finish_failed(Text *t) {
   return 0;
 }
 
-static int32_t say(const char *message) {
+int32_t say(const char *message) {
   Text t = {0};
   add(&t, "%s", message);
   return finish_failed(&t);
@@ -219,7 +210,7 @@ static int32_t fail(const char *message) {
 }
 
 /* A name of a bucket, measurement, field or tag: 1 to 200 characters, no control characters. */
-static int valid_name(const char *s) {
+int valid_name(const char *s) {
   size_t n = s ? strlen(s) : 0;
   if (n == 0 || n > NAME_MAX_LEN) return 0;
   for (size_t i = 0; i < n; i++)
@@ -228,7 +219,7 @@ static int valid_name(const char *s) {
 }
 
 /* A value: 0 to 200 characters, no control characters. */
-static int valid_value(const char *s) {
+int valid_value(const char *s) {
   if (!s) return 0;
   size_t n = strlen(s);
   if (n > NAME_MAX_LEN) return 0;
@@ -243,21 +234,16 @@ static const char *address;
 static const char *token;
 static const char *username;
 static const char *password;
-static int version;           /* 1, 2 or 3 */
+int version;           /* 1, 2 or 3 */
 static char version_text[64]; /* as InfluxDB names it, if known */
 static int max_rows = 500;
 static int max_days = 31;
 
 /* ---- HTTP ---- */
 
-typedef struct {
-  char *s;
-  size_t len;
-} Body;
-
 /* A request to <address><path>, signed in; the HTTP status, or < 0 if InfluxDB was not reached. The answer, also
  * for an error status, lands in out. */
-static int32_t http(const char *method, const char *path, const char *content_type, const char *accept,
+int32_t http(const char *method, const char *path, const char *content_type, const char *accept,
                     const char *body, Body *out) {
   Text url = {0};
   add(&url, "%s%s", address, path);
@@ -305,7 +291,7 @@ static int32_t http(const char *method, const char *path, const char *content_ty
 }
 
 /* The message InfluxDB gives with an error: {"error": "…"} (1.x, 3) or {"message": "…"} (2.x). */
-static const char *error_message(const Body *b) {
+const char *error_message(const Body *b) {
   JValue *v = b->s ? json_parse(b->s, b->len) : NULL;
   if (!v) return NULL;
   const char *m = json_str(v, "error", NULL);
@@ -314,9 +300,13 @@ static const char *error_message(const Body *b) {
 }
 
 /* Says why a request failed. */
-static int32_t explain(int32_t status, const char *message) {
+int32_t explain(int32_t status, const char *message) {
   Text t = {0};
-  if (status == 401 || status == 403) {
+  if (status == 403 && version == 1) {
+    add(&t, "The user of the package may not do this in InfluxDB (403)");
+    if (message) add(&t, ": %.300s", message);
+    add(&t, ". Reading needs READ on the database, writing and deleting values ALL, setting up databases an admin.");
+  } else if (status == 401 || status == 403) {
     add(&t, "InfluxDB does not accept the %s (%d)",
         version == 1 && username && *username ? "user name or password" : "token", (int)status);
     if (message) add(&t, ": %.300s", message);
@@ -381,7 +371,7 @@ static int32_t detect(const char *setting) {
 
 /* Runs InfluxQL through GET /query; the parsed answer, or NULL with the status and message set. The answer of a
  * statement that failed has "error" in its result; see statement_error. */
-static JValue *influxql(const char *db, const char *q, int32_t *status, const char **message) {
+JValue *influxql(const char *db, const char *q, int32_t *status, const char **message) {
   Text path = {0};
   add(&path, "/query?");
   if (db && *db) {
@@ -413,7 +403,7 @@ static JValue *influxql(const char *db, const char *q, int32_t *status, const ch
 }
 
 /* The result of statement i, or NULL. */
-static JValue *statement(const JValue *answer, int i) {
+JValue *statement(const JValue *answer, int i) {
   JValue *results = json_get(answer, "results");
   int n = 0;
   for (JValue *r = results && results->type == J_ARRAY ? results->child : NULL; r; r = r->next, n++)
@@ -421,7 +411,7 @@ static JValue *statement(const JValue *answer, int i) {
   return NULL;
 }
 
-static int column_of(const JValue *series, const char *name) {
+int column_of(const JValue *series, const char *name) {
   JValue *columns = json_get(series, "columns");
   int i = 0;
   for (JValue *c = columns && columns->type == J_ARRAY ? columns->child : NULL; c; c = c->next, i++)
@@ -429,21 +419,21 @@ static int column_of(const JValue *series, const char *name) {
   return -1;
 }
 
-static JValue *cell(const JValue *row, int i) {
+JValue *cell(const JValue *row, int i) {
   int n = 0;
   for (JValue *c = row && row->type == J_ARRAY ? row->child : NULL; c; c = c->next, n++)
     if (n == i) return c;
   return NULL;
 }
 
-static int count(const JValue *array) {
+int count(const JValue *array) {
   int n = 0;
   for (JValue *v = array && array->type == J_ARRAY ? array->child : NULL; v; v = v->next) n++;
   return n;
 }
 
 /* A value of a row, as text. */
-static void value_text(Text *t, const JValue *v) {
+void value_text(Text *t, const JValue *v) {
   if (!v || v->type == J_NULL) add(t, "–");
   else if (v->type == J_TRUE) add(t, "true");
   else if (v->type == J_FALSE) add(t, "false");
@@ -453,7 +443,7 @@ static void value_text(Text *t, const JValue *v) {
 }
 
 /* "2026-12-13T10:15:02.123Z" → "2026-12-13 10:15:02.123" */
-static void time_text(Text *t, const char *iso) {
+void time_text(Text *t, const char *iso) {
   if (!iso || strlen(iso) < 19 || iso[10] != 'T') {
     add(t, "%s", iso ? iso : "?");
     return;
@@ -469,7 +459,7 @@ static void time_text(Text *t, const char *iso) {
 }
 
 /* The single string column of a SHOW answer, all series together: names[] and their number. */
-static int show_column(const JValue *result, const char *column, const char ***names) {
+int show_column(const JValue *result, const char *column, const char ***names) {
   int cap = 0;
   JValue *series = json_get(result, "series");
   for (JValue *s = series && series->type == J_ARRAY ? series->child : NULL; s; s = s->next)
@@ -683,7 +673,7 @@ static int64_t unit_seconds(char u) {
 }
 
 /* A length such as 5m or 1d, in seconds; 0 if it is none. */
-static int64_t duration(const char *s) {
+int64_t duration(const char *s) {
   if (!s || !*s) return 0;
   int64_t n = 0;
   const char *p = s;
@@ -692,7 +682,7 @@ static int64_t duration(const char *s) {
   return n * unit_seconds(*p);
 }
 
-static int digits(const char *s, int n, int *out) {
+int digits(const char *s, int n, int *out) {
   int v = 0;
   for (int i = 0; i < n; i++) {
     if (s[i] < '0' || s[i] > '9') return 0;
@@ -703,7 +693,7 @@ static int digits(const char *s, int n, int *out) {
 }
 
 /* A point in time: now, -1h (and +), 2026-12-01, 2026-12-01T08:00, …:00Z or …+01:00; seconds since 1970. */
-static int point(const char *s, int64_t now, int64_t *out) {
+int point(const char *s, int64_t now, int64_t *out) {
   if (!s) return 0;
   if (!strcmp(s, "now") || !strcmp(s, "now()")) {
     *out = now;
@@ -745,7 +735,7 @@ static int point(const char *s, int64_t now, int64_t *out) {
   return 1;
 }
 
-static void rfc3339(Text *t, int64_t sec) {
+void rfc3339(Text *t, int64_t sec) {
   time_t s = (time_t)sec;
   struct tm tm;
   gmtime_r(&s, &tm);
@@ -760,7 +750,7 @@ static void readable(Text *t, int64_t sec) {
   add(t, "%04d-%02d-%02d %02d:%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
 }
 
-static int64_t now_seconds(void) {
+int64_t now_seconds(void) {
   struct timespec ts;
   if (clock_gettime(CLOCK_REALTIME, &ts) != 0) return 0;
   return (int64_t)ts.tv_sec;
@@ -840,14 +830,14 @@ static int32_t server_info(void) {
   return finish(&t);
 }
 
-static void retention_text(Text *t, double seconds) {
+void retention_text(Text *t, double seconds) {
   if (seconds <= 0) add(t, "keeps data forever");
-  else if ((int64_t)seconds % 86400 == 0) add(t, "keeps data %.0f days", seconds / 86400);
+  else if ((int64_t)seconds % 86400 == 0) add(t, "keeps data %.0f %s", seconds / 86400, seconds == 86400 ? "day" : "days");
   else add(t, "keeps data %.0f hours", seconds / 3600);
 }
 
 /* "720h0m0s" or "0s" of InfluxDB 1 → seconds. */
-static double go_duration(const char *s) {
+double go_duration(const char *s) {
   double total = 0, n = 0;
   for (const char *p = s; p && *p; p++) {
     if (*p >= '0' && *p <= '9') n = n * 10 + (*p - '0');
@@ -907,9 +897,10 @@ static int32_t buckets_list(void) {
     return explain(400, json_str(statement(v, 0), "error", NULL));
   if (!n) return none("There is no database, or the user may read none.");
   add(&t, "%d %s:\n", n, n == 1 ? "database" : "databases");
-  /* How long each keeps data: its default retention policy (InfluxDB 1), all at once. */
-  JValue *policies = NULL;
+  /* How long each keeps data: its retention policies (InfluxDB 1), the default one first, all at once. */
+  JValue *policies = NULL, *continuous = NULL;
   if (version == 1) {
+    continuous = influxql(NULL, "SHOW CONTINUOUS QUERIES", &status, &message);
     Text q = {0};
     for (int i = 0; i < n && i < 50; i++) {
       add(&q, i ? "; SHOW RETENTION POLICIES ON " : "SHOW RETENTION POLICIES ON ");
@@ -932,6 +923,25 @@ static int32_t buckets_list(void) {
         add(&t, ": ");
         retention_text(&t, go_duration(d && d->type == J_STRING ? d->string : "0s"));
         add(&t, " (retention policy %s)", rp && rp->type == J_STRING ? rp->string : "?");
+      }
+      for (JValue *row = values && values->type == J_ARRAY ? values->child : NULL; row; row = row->next) {
+        JValue *def = cell(row, cdef);
+        if (def && def->type == J_TRUE) continue;
+        JValue *rp = cell(row, cn), *d = cell(row, cd);
+        add(&t, "\n  - also retention policy %s: ", rp && rp->type == J_STRING ? rp->string : "?");
+        retention_text(&t, go_duration(d && d->type == J_STRING ? d->string : "0s"));
+      }
+    }
+    JValue *cqs = json_get(statement(continuous, 0), "series");
+    for (JValue *x = cqs && cqs->type == J_ARRAY ? cqs->child : NULL; x; x = x->next) {
+      if (strcmp(json_str(x, "name", ""), names[i])) continue;
+      int cn = column_of(x, "name"), cq = column_of(x, "query");
+      JValue *values = json_get(x, "values");
+      for (JValue *row = values && values->type == J_ARRAY ? values->child : NULL; row; row = row->next) {
+        add(&t, "\n  - continuous query ");
+        value_text(&t, cell(row, cn));
+        add(&t, ": ");
+        value_text(&t, cell(row, cq));
       }
     }
     add(&t, "\n");
@@ -1106,7 +1116,7 @@ static int32_t tags_values(const JValue *input) {
 /* ---- data.query ---- */
 
 typedef struct {
-  const char *bucket, *measurement, *fn, *every_text;
+  const char *bucket, *measurement, *retention, *fn, *every_text;
   const char *fields[10];
   int nfields;
   const char *where_key[10], *where_value[10];
@@ -1123,6 +1133,9 @@ static const char *read_query(const JValue *input, Query *q) {
   if (problem) return problem;
   q->bucket = json_str(input, "bucket", "");
   q->measurement = json_str(input, "measurement", "");
+  q->retention = json_str(input, "retention", NULL);
+  if (q->retention && version != 1) return "Only InfluxDB 1 has retention policies to choose from; leave out retention.";
+  if (q->retention && !valid_name(q->retention)) return "retention must be the name of a retention policy.";
   JValue *fields = json_get(input, "fields");
   for (JValue *f = fields && fields->type == J_ARRAY ? fields->child : NULL; f; f = f->next) {
     if (f->type != J_STRING || !valid_name(f->string)) return "Each field must be a name of 1 to 200 characters.";
@@ -1186,6 +1199,7 @@ static int range_fits(const Query *q, Text *t) {
 
 static void query_head(Text *t, const Query *q, int rows) {
   add(t, "%s in %s, ", q->measurement, q->bucket);
+  if (q->retention) add(t, "retention policy %s, ", q->retention);
   readable(t, q->start);
   add(t, " to ");
   readable(t, q->stop);
@@ -1306,6 +1320,10 @@ static int32_t query_ql(const Query *q) {
     ql_ident(&s, q->fields[i]);
   }
   add(&s, " FROM ");
+  if (q->retention) {
+    ql_ident(&s, q->retention);
+    add(&s, ".");
+  }
   ql_ident(&s, q->measurement);
   add(&s, " WHERE time >= '");
   rfc3339(&s, q->start);
@@ -1394,7 +1412,7 @@ static int32_t data_query(const JValue *input) {
   const char *problem = read_query(input, &q);
   if (problem) return say(problem);
   Text t = {0};
-  if (!range_fits(&q, &t)) return finish(&t);
+  if (!range_fits(&q, &t)) return finish_failed(&t);
   return version == 2 ? query_flux(&q) : query_ql(&q);
 }
 
@@ -1494,7 +1512,7 @@ static int32_t query_influxql(const JValue *input) {
     if (given < 1 || given > max_rows) {
       Text t = {0};
       add(&t, "LIMIT may be at most %d (settings of the package).", max_rows);
-      return finish(&t);
+      return finish_failed(&t);
     }
   } else if (limits) {
     /* LIMIT goes before OFFSET, SLIMIT and SOFFSET; tz() comes last. */
@@ -1611,7 +1629,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   const char *tool = json_str(call, "tool", "");
   const JValue *in = json_get(call, "input");
   static const char *tools[] = {"server.info", "buckets.list",   "measurements.list", "schema.get",
-                                "tags.values", "data.query",     "query.influxql"};
+                                "tags.values", "data.query",     "query.influxql",    "data.write",
+                                "data.delete", "setup.change"};
   int known = 0;
   for (size_t i = 0; i < sizeof tools / sizeof tools[0]; i++) known |= !strcmp(tools[i], tool);
   if (!known) return fail("Unknown tool.");
@@ -1625,6 +1644,10 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (version == 2 && !(token && *token))
     return say("InfluxDB 2 needs a token. Set a read-only token in the settings of the package.");
 
+  int preview = json_true(call, "preview");
+  if (!strcmp(tool, "data.write")) return data_write(in, preview);
+  if (!strcmp(tool, "data.delete")) return data_delete(in, preview);
+  if (!strcmp(tool, "setup.change")) return setup_change(in, preview);
   if (!strcmp(tool, "server.info")) return server_info();
   if (!strcmp(tool, "buckets.list")) return buckets_list();
   if (!strcmp(tool, "measurements.list")) return measurements_list(in);

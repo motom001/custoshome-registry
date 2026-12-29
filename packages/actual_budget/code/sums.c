@@ -129,7 +129,7 @@ static int fits_name(table_id t, const row *r, const char *which) {
 
 row *by_name(table_id t, const char *which, match m, const char **why) {
   static const char *const what[TABLES] = {[T_ACCOUNTS] = "account", [T_CATEGORIES] = "category",
-                                           [T_GROUPS] = "category group", [T_PAYEES] = "payee"};
+                                           [T_GROUPS] = "category group", [T_PAYEES] = "payee", [T_SCHEDULES] = "schedule"};
   row *found = find(t, which);
   if (alive(found)) return found;
   for (int round = 0; round < (m == LOOSE ? 2 : 1); round++) {
