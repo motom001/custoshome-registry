@@ -19,6 +19,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "compact.h"
 #include "json.h"
 
 #define IMPORT(name) __attribute__((import_module("basis"), import_name(name)))
@@ -778,6 +779,8 @@ static int32_t documents_text(const JValue *in) {
   if (!is_uuid(id)) return say("That is not the id of a document. folders.get lists the documents of a folder.");
   double from_v = json_num(in, "from", 0);
   size_t from = from_v > 0 ? (size_t)from_v : 0;
+  const JValue *compact_v = json_get(in, "compact");
+  int compact = compact_v && compact_v->type == J_TRUE;
   Text path = {0};
   add(&path, "/dokumente/%s/volltext", id);
   int32_t status;
@@ -810,6 +813,11 @@ static int32_t documents_text(const JValue *in) {
     add(&d, "}");
     return answer(&t, &d);
   }
+  if (compact) {
+    text = compact_text(text);
+    if (!text) return say("The document is too large for the compact form. Ask again without compact.");
+    add(&d, ",\"compact\":true");
+  }
   size_t len = strlen(text);
   if (from >= len) {
     Text note = {0};
@@ -821,6 +829,12 @@ static int32_t documents_text(const JValue *in) {
   }
   while (from > 0 && ((unsigned char)text[from] & 0xC0) == 0x80) from--;
   size_t take = utf8_cut(text + from, PIECE);
+  if (compact && from + take < len) {
+    /* Whole lines, so no amount is torn from its line. */
+    size_t whole = take;
+    while (whole && text[from + whole - 1] != '\n') whole--;
+    if (whole) take = whole;
+  }
   size_t next = from + take;
   put(&t, text + from, take);
   add(&d, ",\"length\":%zu,\"from\":%zu,\"next\":", len, from);

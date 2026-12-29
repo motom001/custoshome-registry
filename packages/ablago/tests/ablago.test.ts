@@ -29,6 +29,8 @@ const F_COMPANY = "00000000-0000-4000-8000-0000000000f3";
 const F_INVOICE = "00000000-0000-4000-8000-0000000000f4";
 const D_CONTRACT = "00000000-0000-4000-8000-0000000000d1";
 const D_EMPTY = "00000000-0000-4000-8000-0000000000d2";
+const D_STATEMENT = "00000000-0000-4000-8000-0000000000d3";
+const D_UNCLEAR = "00000000-0000-4000-8000-0000000000d4";
 
 // Two days that are always overdue and always ahead, so the tests do not depend on today.
 const LONG_AGO = "2020-01-31";
@@ -138,6 +140,53 @@ const TASKS = [
 ];
 
 const CONTRACT_TEXT = `Stromliefervertrag\n\nDie Kündigungsfrist beträgt drei Monate zum Monatsende.\n${"Lorem ipsum. ".repeat(3000)}Ende.`;
+
+/** A line of a page: every text ends at its column (amounts, headers) or starts there (`<`). */
+const row = (...cells: [text: string, at: number, side?: "<"][]) =>
+  cells.reduce((l, [text, at, side]) => l.padEnd(side ? at : at - text.length) + text, "");
+/** A made-up statement; the second page stands five characters further left. */
+const page = (by: number) => [
+  row(
+    ["Datum", 53 - by, "<"],
+    ["Buchungstext", 72 - by, "<"],
+    ["Ausgaben", 170 - by],
+    ["Einnahmen", 200 - by],
+    ["Guthaben/Kredit", 222 - by],
+  ),
+  "",
+  row(
+    ["24.01", 53 - by, "<"],
+    ["MÜSTERMARKT  EUR 9,65 K1", 72 - by, "<"],
+    ["5,99", 170 - by],
+    ["863,52 -", 222 - by],
+  ),
+  row(["KARTE 0000", 72 - by, "<"]),
+  row(
+    ["29.01", 53 - by, "<"],
+    ["GUTSCHRIFT", 72 - by, "<"],
+    ["1.150,00", 200 - by],
+    ["286,48", 220 - by],
+  ),
+  "",
+  row(["Summe", 72 - by, "<"], ["5,99", 170 - by], ["1.150,00", 200 - by]),
+  row(["Verfügbar", 72 - by, "<"], ["286,48", 220 - by]),
+];
+const STATEMENT = Array.from({ length: 120 }, (_, i) => page(i % 2 ? 5 : 0).join("\n")).join(
+  "\n\n",
+);
+const COMPACT_PAGE = `Datum  Buchungstext  | Ausgaben | Einnahmen | Guthaben/Kredit
+24.01  MÜSTERMARKT  EUR 9,65 K1  | 5,99 | | 863,52 -
+KARTE 0000
+29.01  GUTSCHRIFT  | | 1.150,00 | 286,48
+Summe  | 5,99 | 1.150,00
+Verfügbar  | | | 286,48`;
+// The last amount stands in none of the headed columns.
+const UNCLEAR = [
+  row(["Text", 20, "<"], ["Ausgaben", 60], ["Einnahmen", 80], ["Saldo", 100]),
+  row(["Markt", 20, "<"], ["45,00", 60], ["100,00", 100]),
+  "",
+  row(["Limit", 20, "<"], ["12,00", 130]),
+].join("\n");
 
 let server: Server;
 let ablago: string;
@@ -258,6 +307,10 @@ beforeAll(async () => {
       });
     if (p === `/api/v1/dokumente/${D_CONTRACT}/volltext`)
       return json({ id: D_CONTRACT, name: "vertrag.pdf", sprache: "deu", text: CONTRACT_TEXT });
+    if (p === `/api/v1/dokumente/${D_STATEMENT}/volltext`)
+      return json({ id: D_STATEMENT, name: "auszug.pdf", sprache: "deu", text: STATEMENT });
+    if (p === `/api/v1/dokumente/${D_UNCLEAR}/volltext`)
+      return json({ id: D_UNCLEAR, name: "auszug.pdf", sprache: "deu", text: UNCLEAR });
     if (p === `/api/v1/dokumente/${D_EMPTY}/volltext`)
       return json({ id: D_EMPTY, name: "scan.pdf", ocr: { stand: "wartet" }, text: null });
     res.writeHead(404).end('{"fehler":"Nicht gefunden"}');
@@ -452,6 +505,41 @@ describe("ablago package", () => {
     expect(
       await run("ablago.documents.text", { document: "../../ich/zaehler/xxxxxxxxxxxxxxxxxxx" }),
     ).toBe("That is not the id of a document. folders.get lists the documents of a folder.");
+  });
+
+  it("gives a statement in a compact form that still tells the columns apart", async () => {
+    const pieces: string[] = [];
+    let from: number | null = 0;
+    while (from !== null) {
+      const { text, data } = await call("ablago.documents.text", {
+        document: D_STATEMENT,
+        compact: true,
+        from,
+      });
+      expect(data).toMatchObject({ compact: true, from });
+      pieces.push(text);
+      from = (data as { next: number | null }).next;
+    }
+    expect(pieces.join("")).toBe(Array(120).fill(COMPACT_PAGE).join("\n"));
+    expect(pieces.length).toBeGreaterThan(1);
+    // Every piece ends with a whole line.
+    expect(pieces.slice(0, -1).every((x) => x.endsWith("\n"))).toBe(true);
+    expect(pieces.join("").length * 2).toBeLessThan(STATEMENT.length);
+  });
+
+  it("keeps the alignment where the columns of a statement are not clear", async () => {
+    const { text } = await call("ablago.documents.text", { document: D_UNCLEAR, compact: true });
+    expect(text).not.toContain("|");
+    const [head, market, limit] = text.split("\n");
+    expect(market!.indexOf("45,00") + 5).toBe(head!.indexOf("Ausgaben") + 8);
+    expect(market!.indexOf("100,00") + 6).toBe(head!.length);
+    expect(limit!.indexOf("12,00")).toBeGreaterThan(head!.length);
+  });
+
+  it("changes nothing without compact", async () => {
+    const { text, data } = await call("ablago.documents.text", { document: D_UNCLEAR });
+    expect(text).toBe(UNCLEAR);
+    expect(data).not.toHaveProperty("compact");
   });
 
   it("lists the folder types with their fields, without password fields", async () => {
