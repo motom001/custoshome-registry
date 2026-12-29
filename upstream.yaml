@@ -16,6 +16,21 @@ packages:
         path: server/src/http/api-v1
         known: "d91060aedb47"
 
+  # No HTTP API: the package speaks the sync protocol and reads the budget file, so releases of the app count.
+  actual_budget:
+    docs: https://actualbudget.org/docs/api/
+    watch:
+      - name: Release
+        kind: release
+        repo: actualbudget/actual
+        compare: minor
+        known: "26.12"
+      - name: CRDT library (messages and merkle tree)
+        kind: npm
+        package: "@actual-app/crdt"
+        compare: minor
+        known: "3.1"
+
   adguard_home:
     docs: https://github.com/AdguardTeam/AdGuardHome/tree/master/openapi
     watch:
