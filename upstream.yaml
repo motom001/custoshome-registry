@@ -93,6 +93,19 @@ packages:
         pattern: '"fpt": \[[^\]]*"(\d{4}-\d{2}-\d{2})"\s*\]'
         known: "2026-03-10"
 
+  go2rtc:
+    docs: https://go2rtc.org/api/
+    watch:
+      - name: OpenAPI
+        kind: file
+        url: https://raw.githubusercontent.com/AlexxIT/go2rtc/master/website/public/api/openapi.yaml
+        known: "sha256:9409eacddcf4d052"
+      - name: Release
+        kind: release
+        repo: AlexxIT/go2rtc
+        compare: minor
+        known: "1.11"
+
   google_cast:
     docs: https://developers.google.com/cast
     watch:
