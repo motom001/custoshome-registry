@@ -12,17 +12,18 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 
 ## Packages
 
-| Package                                 | What it reads                                                                                                                                                          |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docker](packages/docker)               | containers, their logs, images, Docker's state, through the mounted socket; removes unused images once you allow it                                                    |
-| [actual_budget](packages/actual_budget) | accounts, transactions, budgets, reports of Actual Budget; adds and changes them, with preview and confirmation                                                        |
-| [adguard_home](packages/adguard_home)   | state, statistics, query log, filter lists, clients, DNS rewrites; read-only through the local API                                                                     |
-| [esphome](packages/esphome)             | devices, configurations, live logs, firmware jobs of ESPHome; edits configurations and installs firmware, with preview and confirmation; hides passwords and keys      |
-| [github](packages/github)               | code scanning alerts, Dependabot alerts, discussions, security advisories, rulesets and Pages of the GitHub repositories you list; writes only after your confirmation |
-| [npm](packages/npm)                     | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only                                                                       |
-| [hue](packages/hue)                     | rooms, zones, lights, sensors, scenes and automations of a Philips Hue Bridge; read-only through the local CLIP API v2                                                 |
-| [influxdb](packages/influxdb)           | buckets and databases, measurements, fields, tags, time series with range and row limit; read-only, InfluxDB 1, 2 and 3                                                |
-| [ugreen](packages/ugreen)               | system state, temperatures, storage pools and disks of a UGREEN NAS; read-only through the local API                                                                   |
+| Package                                         | What it reads                                                                                                                                                          |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docker](packages/docker)                       | containers, their logs, images, Docker's state, through the mounted socket; removes unused images once you allow it                                                    |
+| [actual_budget](packages/actual_budget)         | accounts, transactions, budgets, reports of Actual Budget; adds and changes them, with preview and confirmation                                                        |
+| [adguard_home](packages/adguard_home)           | state, statistics, query log, filter lists, clients, DNS rewrites; read-only through the local API                                                                     |
+| [adguard_home_sync](packages/adguard_home_sync) | state of origin and replicas, last sync, log and numbers of AdGuard Home Sync; starts a sync after your confirmation                                                   |
+| [esphome](packages/esphome)                     | devices, configurations, live logs, firmware jobs of ESPHome; edits configurations and installs firmware, with preview and confirmation; hides passwords and keys      |
+| [github](packages/github)                       | code scanning alerts, Dependabot alerts, discussions, security advisories, rulesets and Pages of the GitHub repositories you list; writes only after your confirmation |
+| [npm](packages/npm)                             | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only                                                                       |
+| [hue](packages/hue)                             | rooms, zones, lights, sensors, scenes and automations of a Philips Hue Bridge; read-only through the local CLIP API v2                                                 |
+| [influxdb](packages/influxdb)                   | buckets and databases, measurements, fields, tags, time series with range and row limit; read-only, InfluxDB 1, 2 and 3                                                |
+| [ugreen](packages/ugreen)                       | system state, temperatures, storage pools and disks of a UGREEN NAS; read-only through the local API                                                                   |
 
 ## Working on a package
 
