@@ -1,0 +1,105 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: adguard_home_sync
+name: AdGuard Home Sync
+description: Shows whether AdGuard Home Sync still copies the settings of one AdGuard Home to the others - state of origin and replicas, how the last sync went, its log and numbers - and starts a sync after you confirmed it. In the home network, never through a cloud.
+de:
+  name: AdGuard Home Sync
+  description: Zeigt, ob AdGuard Home Sync die Einstellungen eines AdGuard Home noch auf die anderen kopiert – Zustand von Quelle und Replikaten, wie der letzte Abgleich lief, Log und Zahlen –, und startet einen Abgleich, wenn du ihn bestätigst. Im Heimnetz, nie über eine Cloud.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network]
+icon: layers
+dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
+code:
+  module: code/adguard_home_sync.wasm
+  instances: many
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of AdGuard Home Sync
+      type: address
+      required: true
+      example: http://192.168.1.4:8080
+      help: The address of the web interface of AdGuard Home Sync in the home network, usually on port 8080. Not the address of AdGuard Home itself.
+      de:
+        name: Adresse von AdGuard Home Sync
+        help: Die Adresse der Weboberfläche von AdGuard Home Sync im Heimnetz, meist auf Port 8080. Nicht die Adresse von AdGuard Home selbst.
+    - key: username
+      name: User name
+      type: text
+      required: false
+      maxLength: 200
+      help: The value of API_USERNAME of AdGuard Home Sync. Leave empty only if it has none.
+      de:
+        name: Benutzername
+        help: Der Wert von API_USERNAME von AdGuard Home Sync. Nur leer lassen, wenn dort keiner gesetzt ist.
+    - key: password
+      name: Password
+      type: secret
+      required: false
+      help: The value of API_PASSWORD of AdGuard Home Sync. CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort
+        help: Der Wert von API_PASSWORD von AdGuard Home Sync. CustosHome hält es versiegelt, der Assistent sieht es nie.
+  tools:
+    - name: status.get
+      title: Show the state
+      de:
+        title: Zustand zeigen
+        description: "Zeigt Quelle und Replikate mit Erreichbarkeit und Schutz, ob gerade ein Abgleich läuft, wie der letzte Abgleich jedes Replikats laut Log lief, mit dem Fehler, und ob sich die Versionen von AdGuard Home unterscheiden."
+      description: Shows the origin and the replicas, whether each is reachable and its protection is on, whether a sync is running, how the last sync of each replica went according to the log, with its error, and whether the versions of AdGuard Home differ.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: stats.get
+      title: Read the numbers
+      de:
+        title: Zahlen lesen
+        description: "Liefert je AdGuard Home die Zahl der DNS-Anfragen und der gesperrten, die mittlere Antwortzeit und ob der Schutz an ist, je Replikat Ergebnis und Dauer des letzten Abgleichs und die Zahl der Abgleiche seit dem Start. Nur, wenn in AdGuard Home Sync die Metriken an sind (API_METRICS_ENABLED)."
+      description: Returns for each AdGuard Home the number of DNS queries and of blocked ones, the average answer time and whether protection is on, for each replica result and duration of the last sync, and the number of syncs since the start. Only when the metrics of AdGuard Home Sync are on (API_METRICS_ENABLED).
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: logs.list
+      title: Read the log
+      de:
+        title: Log lesen
+        description: "Liefert die Einträge des Logs von AdGuard Home Sync (es behält die letzten 50), neueste zuerst: was ein Abgleich geändert hat, Warnungen und Fehler. Filter nach Stufe (level) und Text (search). Debug-Einträge bleiben weg, weil sie Einstellungen enthalten können."
+      description: Returns the entries of the log of AdGuard Home Sync (it keeps the last 50), newest first - what a sync changed, warnings and errors. Filter by level and by text (search). Debug entries are left out, since they may hold settings.
+      kind: read
+      input:
+        type: object
+        properties:
+          level:
+            type: string
+            enum: [all, warnings, errors]
+            description: "warnings: warnings and errors; errors: only errors; all unless given."
+          search:
+            type: string
+            maxLength: 120
+            description: "Part of the message or its fields, e.g. a host or a domain."
+          limit: { type: integer, minimum: 1, maximum: 50, description: How many entries. }
+        additionalProperties: false
+    - name: sync.run
+      title: Start a sync
+      de:
+        title: Abgleich starten
+        description: "Kopiert die Einstellungen der Quelle jetzt auf alle Replikate, statt auf den Zeitplan zu warten; du siehst vorher, von wo nach wo. Auf den Replikaten wird überschrieben, was abweicht, und entfernt, was die Quelle nicht hat, soweit AdGuard Home Sync es kopieren soll."
+      description: Copies the settings of the origin to all replicas now instead of waiting for the schedule; you see first from where to where. On the replicas, what differs is overwritten and what the origin does not have is removed, as far as AdGuard Home Sync is set to copy it. Says afterwards how it went for each replica.
+      kind: write
+      rights: [X]
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: logs.clear
+      title: Clear the log
+      de:
+        title: Log leeren
+        description: "Leert das Log der Weboberfläche von AdGuard Home Sync endgültig; du siehst vorher, wie viele Einträge es sind. Das Log des Containers bleibt."
+      description: Clears the log of the web interface of AdGuard Home Sync for good; you see first how many entries it has. The log of the container stays. Until the next sync, status.get then cannot say how the last one went.
+      kind: write
+      rights: [D]
+      input: { type: object, properties: {}, additionalProperties: false }

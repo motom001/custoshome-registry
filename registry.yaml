@@ -39,6 +39,7 @@ website:
     ablago: archive
     actual_budget: wallet
     adguard_home: shield
+    adguard_home_sync: layers
     dns_check: waypoints
     docker: container
     domusvox: box
