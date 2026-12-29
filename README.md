@@ -20,9 +20,10 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 | [adguard_home_sync](packages/adguard_home_sync) | state of origin and replicas, last sync, log and numbers of AdGuard Home Sync; starts a sync after your confirmation                                                   |
 | [esphome](packages/esphome)                     | devices, configurations, live logs, firmware jobs of ESPHome; edits configurations and installs firmware, with preview and confirmation; hides passwords and keys      |
 | [github](packages/github)                       | code scanning alerts, Dependabot alerts, discussions, security advisories, rulesets and Pages of the GitHub repositories you list; writes only after your confirmation |
+| [go2rtc](packages/go2rtc)                       | camera streams of go2rtc, who watches, whether a camera answers, the log; adds, changes and removes streams, with preview and confirmation                             |
 | [npm](packages/npm)                             | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only                                                                       |
 | [hue](packages/hue)                             | rooms, zones, lights, sensors, scenes and automations of a Philips Hue Bridge; read-only through the local CLIP API v2                                                 |
-| [influxdb](packages/influxdb)                   | buckets and databases, measurements, fields, tags, time series with range and row limit; read-only, InfluxDB 1, 2 and 3                                                |
+| [influxdb](packages/influxdb)                   | buckets and databases, measurements, fields, tags, time series of InfluxDB 1, 2 and 3; writes, deletes and sets up InfluxDB 1, with preview and confirmation           |
 | [ugreen](packages/ugreen)                       | system state, temperatures, storage pools and disks of a UGREEN NAS; read-only through the local API                                                                   |
 
 ## Working on a package

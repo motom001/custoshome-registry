@@ -46,6 +46,7 @@ website:
     esphome: cpu
     fritzbox: router
     github: shield-check
+    go2rtc: cctv
     google_cast: cast
     home_assistant: house
     homey: workflow
