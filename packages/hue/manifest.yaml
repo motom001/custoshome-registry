@@ -6,7 +6,7 @@ description: Reads rooms, zones, lights, sensors, scenes and automations of a Ph
 de:
   name: Philips Hue
   description: Liest Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge im Heimnetz über ihre lokale API, nie über die Cloud. Ändert nichts.
-version: 0.1.8
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -30,10 +30,10 @@ code:
       pattern: "^https://"
       message: The Hue Bridge answers only over HTTPS; start the address with https://.
       example: https://192.168.1.40
-      help: The local address of the bridge, with https. The Hue app shows its IP address under Settings, My Hue system, the bridge. Then check and trust its certificate below.
+      help: The Hue app shows the IP address under Settings, Bridges, the ⓘ next to your bridge. Give the bridge a fixed address in your router.
       de:
         name: Adresse der Hue Bridge
-        help: Die lokale Adresse der Bridge, mit https. Die Hue-App zeigt ihre IP-Adresse unter Einstellungen, Mein Hue-System, die Bridge. Danach unten ihr Zertifikat prüfen und ihm vertrauen.
+        help: Die Hue-App zeigt die IP-Adresse unter Einstellungen, Bridges, das ⓘ neben deiner Bridge. Gib der Bridge im Router eine feste Adresse.
         message: Die Hue Bridge antwortet nur über HTTPS; die Adresse beginnt mit https://.
     - key: application_key
       name: Application key
@@ -41,10 +41,56 @@ code:
       required: true
       minLength: 20
       maxLength: 100
-      help: Created once with the link button of the bridge, as the README of the package shows.
+      help: Comes by itself when you connect by pressing the button.
       de:
         name: Anwendungsschlüssel
-        help: Einmal mit dem Link-Button der Bridge erzeugt, wie es das README des Pakets zeigt.
+        help: Kommt beim Verbinden per Knopfdruck von selbst.
+  # CustosHome fetches the key itself after the button was pressed (docs: ABI.md of @basis-app/packages, "Pairing").
+  pairing:
+    address: address
+    key: application_key
+    press: Press the round button on top of the Hue Bridge, then click within 30 seconds.
+    device: The Hue app shows this number as the ID under Settings, Bridges, the ⓘ next to your bridge.
+    de:
+      press: Drück den runden Knopf oben auf der Hue Bridge und klick dann innerhalb von 30 Sekunden.
+      device: Die Hue-App zeigt diese Nummer als ID unter Einstellungen, Bridges, das ⓘ neben deiner Bridge.
+    # The two public root certificates of Philips Hue: "root-bridge" (square bridge, 2017) and "Hue Root CA 01" (2025).
+    # A bridge whose certificate one of them signed is a real one. SHA-256:
+    # F0:BD:8E:65:09:E8:2F:77:4D:63:BC:00:9D:53:88:C9:69:FE:3D:CF:7D:6D:54:1D:63:51:B7:2B:89:8D:8A:CF
+    # D8:B8:94:48:B2:AF:8E:16:76:18:5A:C0:72:19:EE:9D:CB:C8:F0:1C:12:2A:02:6A:2A:4B:7B:5C:FE:03:28:B8
+    authorities: |
+      -----BEGIN CERTIFICATE-----
+      MIICMjCCAdigAwIBAgIUO7FSLbaxikuXAljzVaurLXWmFw4wCgYIKoZIzj0EAwIw
+      OTELMAkGA1UEBhMCTkwxFDASBgNVBAoMC1BoaWxpcHMgSHVlMRQwEgYDVQQDDAty
+      b290LWJyaWRnZTAiGA8yMDE3MDEwMTAwMDAwMFoYDzIwMzgwMTE5MDMxNDA3WjA5
+      MQswCQYDVQQGEwJOTDEUMBIGA1UECgwLUGhpbGlwcyBIdWUxFDASBgNVBAMMC3Jv
+      b3QtYnJpZGdlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjNw2tx2AplOf9x86
+      aTdvEcL1FU65QDxziKvBpW9XXSIcibAeQiKxegpq8Exbr9v6LBnYbna2VcaK0G22
+      jOKkTqOBuTCBtjAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNV
+      HQ4EFgQUZ2ONTFrDT6o8ItRnKfqWKnHFGmQwdAYDVR0jBG0wa4AUZ2ONTFrDT6o8
+      ItRnKfqWKnHFGmShPaQ7MDkxCzAJBgNVBAYTAk5MMRQwEgYDVQQKDAtQaGlsaXBz
+      IEh1ZTEUMBIGA1UEAwwLcm9vdC1icmlkZ2WCFDuxUi22sYpLlwJY81Wrqy11phcO
+      MAoGCCqGSM49BAMCA0gAMEUCIEBYYEOsa07TH7E5MJnGw557lVkORgit2Rm1h3B2
+      sFgDAiEA1Fj/C3AN5psFMjo0//mrQebo0eKd3aWRx+pQY08mk48=
+      -----END CERTIFICATE-----
+      -----BEGIN CERTIFICATE-----
+      MIIBzDCCAXOgAwIBAgICEAAwCgYIKoZIzj0EAwIwPDELMAkGA1UEBhMCTkwxFDAS
+      BgNVBAoMC1NpZ25pZnkgSHVlMRcwFQYDVQQDDA5IdWUgUm9vdCBDQSAwMTAgFw0y
+      NTAyMjUwMDAwMDBaGA8yMDUwMTIzMTIzNTk1OVowPDELMAkGA1UEBhMCTkwxFDAS
+      BgNVBAoMC1NpZ25pZnkgSHVlMRcwFQYDVQQDDA5IdWUgUm9vdCBDQSAwMTBZMBMG
+      ByqGSM49AgEGCCqGSM49AwEHA0IABFfOO0jfSAUXGQ9kjEDzyBrcMQ3ItyA5krE+
+      cyvb1Y3xFti7KlAad8UOnAx0FBLn7HZrlmIwm1QnX0fK3LPM13mjYzBhMB0GA1Ud
+      DgQWBBTF1pSpsCASX/z0VHLigxU2CAaqoTAfBgNVHSMEGDAWgBTF1pSpsCASX/z0
+      VHLigxU2CAaqoTAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAKBggq
+      hkjOPQQDAgNHADBEAiAk7duT+IHbOGO4UUuGLAEpyYejGZK9Z7V9oSfnvuQ5BQIg
+      IYSgwwxHXm73/JgcU9lAM6c8Bmu3UE3kBIUwBs1qXFw=
+      -----END CERTIFICATE-----
+    request:
+      path: /api
+      body: { devicetype: "custoshome#gateway" }
+    answer:
+      key: /0/success/username
+      waiting: { pointer: /0/error/type, equals: 101 }
   tools:
     - name: rooms.list
       title: List rooms

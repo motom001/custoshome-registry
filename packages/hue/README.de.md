@@ -8,49 +8,17 @@ Es braucht eine Hue Bridge der zweiten Generation (die eckige) oder neuer mit ak
 
 ## Einrichten
 
-Die Bridge spricht nur HTTPS, mit einem eigenen Zertifikat, das keine öffentliche Stelle signiert hat. Du erzeugst einmal mit dem Link-Button einen Anwendungsschlüssel und vertraust dann in CustosHome dem Zertifikat der Bridge.
+1. Lies in der Hue-App unter **Einstellungen → Bridges → ⓘ** neben deiner Bridge ihre IP-Adresse ab, zum Beispiel `192.168.1.40`. Gib ihr im Router eine feste Adresse, damit sie gleich bleibt.
+2. Trag die Adresse in CustosHome bei der Verbindung ein und klick auf **Verbinden**.
+3. Drück den runden Knopf oben auf der Bridge und klick auf **Habe ich gemacht**.
 
-### 1. Adresse der Bridge finden
+Fertig: CustosHome holt sich den Schlüssel selbst, speichert ihn versiegelt und probiert die Verbindung aus. Kam der Knopfdruck nicht an, sagt die Seite es, und du drückst ihn einfach noch einmal.
 
-In der Hue-App zeigt **Einstellungen → Bridges → ⓘ** neben deiner Bridge ihre IP-Adresse, zum Beispiel `192.168.1.40`. Dein Router listet sie auch. Gib der Bridge im Router eine feste Adresse, damit sie gleich bleibt.
+**Das Zertifikat prüft CustosHome mit.** Die Bridge spricht nur HTTPS, mit einem Zertifikat, das Philips Hue unterschrieben hat. CustosHome prüft diese Unterschrift und nimmt unter dieser Adresse danach nur noch genau dieses Zertifikat an. Fehlt die Unterschrift (manche ältere Bridge), zeigt die Seite die Nummer der Bridge und fragt, ob es deine ist. Vergleich sie dann mit der ID in der Hue-App. Zeigt die Bridge später ein anderes Zertifikat (zurückgesetzt, ersetzt oder jemand dazwischen), halten alle Werkzeuge an, bis du neu verbindest.
 
-### 2. Anwendungsschlüssel erzeugen
+Hue kennt keine Schlüssel, die nur lesen dürfen: Ein Schlüssel darf alles, was eine App darf. Das Paket selbst liest nur, und der KI wird der Schlüssel nie gezeigt.
 
-Hue kennt keine Schlüssel, die nur lesen dürfen: Ein Anwendungsschlüssel darf alles, was eine App darf. Das Paket selbst liest immer nur (es sendet nichts als `GET`), und CustosHome hält den Schlüssel versiegelt.
-
-**Im Browser:** Öffne `https://192.168.1.40/debug/clip.html` (deine Adresse), nimm die Warnung zum Zertifikat für diese Seite an, dann:
-
-1. URL: `/api`
-2. Message body: `{"devicetype":"custoshome#gateway"}`
-3. Drück den runden **Link-Button** oben auf der Bridge.
-4. Klick innerhalb von 30 Sekunden auf **POST**.
-
-**Oder in einem Terminal** eines Rechners im Heimnetz, dasselbe in einer Zeile (`-k` lässt curl das eigene Zertifikat der Bridge für diesen einen Aufruf annehmen):
-
-```sh
-curl -k -X POST https://192.168.1.40/api -d '{"devicetype":"custoshome#gateway"}'
-```
-
-Ohne Knopfdruck antwortet die Bridge `"link button not pressed"`: Drück ihn und schick es noch einmal. Mit Knopfdruck steht in der Antwort `"username": "…"`, eine lange Folge aus Buchstaben und Ziffern. **Das ist der Anwendungsschlüssel.** Kopier ihn einmal; heb ihn nirgends sonst auf.
-
-### 3. In CustosHome eintragen
-
-Öffne das Paket in CustosHome, Reiter **Einstellungen**:
-
-| Einstellung            | Was                                                                         |
-| ---------------------- | --------------------------------------------------------------------------- |
-| Adresse der Hue Bridge | `https://` und die Adresse aus Schritt 1, z. B. `https://192.168.1.40`      |
-| Anwendungsschlüssel    | der `username` aus Schritt 2; von CustosHome versiegelt, der KI nie gezeigt |
-
-### 4. Dem Zertifikat vertrauen
-
-Nach dem Speichern zeigt der Reiter Einstellungen das Zertifikat der Bridge mit seinem SHA-256-Fingerabdruck. Sein Name (CN) ist die ID deiner Bridge, die die Hue-App unter **Einstellungen → Bridges → ⓘ** zeigt. Zum Vergleich des Fingerabdrucks auf einem Rechner im Heimnetz:
-
-```sh
-openssl s_client -connect 192.168.1.40:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
-```
-
-Stimmt er überein, vertrau ihm. Ab dann nimmt CustosHome unter dieser Adresse genau dieses Zertifikat an. Zeigt die Bridge einmal ein anderes (zurückgesetzt, ersetzt oder jemand dazwischen), halten alle Werkzeuge an und sagen es, bis du das neue geprüft und ihm vertraut hast.
+**Von Hand** geht es weiterhin: Wer schon einen Anwendungsschlüssel hat, klappt „Adresse und Schlüssel von Hand eintragen“ auf, trägt beides ein (die Adresse mit `https://`) und vertraut dort dem Zertifikat.
 
 ## Werkzeuge
 

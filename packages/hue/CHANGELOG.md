@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Connect by pressing the button: type the address, press the button on the bridge, and CustosHome fetches the application key itself. No terminal, no request, no key to copy.
+- The certificate of the bridge is checked against the authorities of Philips Hue; only a bridge without their signature still needs a confirmation.
+
 ## 0.1.8
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

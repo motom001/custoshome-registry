@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.2.0
+
+- Verbinden per Knopfdruck: Adresse eingeben, Knopf auf der Bridge drücken, und CustosHome holt sich den Anwendungsschlüssel selbst. Kein Terminal, keine Anfrage, kein Schlüssel zum Kopieren.
+- Das Zertifikat der Bridge wird gegen die Stellen von Philips Hue geprüft; nur eine Bridge ohne deren Unterschrift braucht noch eine Bestätigung.
+
 ## 0.1.8
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
