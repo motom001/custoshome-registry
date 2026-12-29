@@ -12,17 +12,18 @@ Der signierte Paketkatalog von [CustosHome](https://github.com/motom001/custosho
 
 ## Pakete
 
-| Paket                                   | Was es liest                                                                                                                                                                     |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docker](packages/docker)               | Container, ihre Logs, Images, Zustand von Docker, über den gemounteten Socket; löscht ungenutzte Images, sobald du es erlaubst                                                   |
-| [actual_budget](packages/actual_budget) | Konten, Buchungen, Budgets, Auswertungen von Actual Budget; trägt ein und ändert, mit Vorschau und Bestätigung                                                                   |
-| [adguard_home](packages/adguard_home)   | Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients, DNS-Umschreibungen; nur lesend über die lokale API                                                                  |
-| [github](packages/github)               | Code-Scanning-Warnungen, Dependabot-Warnungen, Diskussionen, Security Advisories, Rulesets und Pages der eingetragenen GitHub-Repositorys; schreibt erst nach deiner Bestätigung |
-| [go2rtc](packages/go2rtc)               | Kamera-Streams von go2rtc, wer zusieht, ob eine Kamera antwortet, das Protokoll; legt Streams an, ändert und entfernt sie, mit Vorschau und Bestätigung                          |
-| [npm](packages/npm)                     | Proxy-Hosts, Weiterleitungen, Streams, Zertifikate, Zugriffslisten von Nginx Proxy Manager; nur lesend                                                                           |
-| [hue](packages/hue)                     | Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge; nur lesend über die lokale CLIP-API v2                                                         |
-| [influxdb](packages/influxdb)           | Buckets und Datenbanken, Measurements, Felder, Tags, Zeitreihen mit Zeitbereich und Zeilengrenze; nur lesend, InfluxDB 1, 2 und 3                                                |
-| [ugreen](packages/ugreen)               | Systemzustand, Temperaturen, Speicherpools und Festplatten eines UGREEN-NAS; nur lesend über die lokale API                                                                      |
+| Paket                                           | Was es liest                                                                                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docker](packages/docker)                       | Container, ihre Logs, Images, Zustand von Docker, über den gemounteten Socket; löscht ungenutzte Images, sobald du es erlaubst                                                   |
+| [actual_budget](packages/actual_budget)         | Konten, Buchungen, Budgets, Auswertungen von Actual Budget; trägt ein und ändert, mit Vorschau und Bestätigung                                                                   |
+| [adguard_home](packages/adguard_home)           | Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients, DNS-Umschreibungen; nur lesend über die lokale API                                                                  |
+| [adguard_home_sync](packages/adguard_home_sync) | Zustand von Quelle und Replikaten, letzter Abgleich, Log und Zahlen von AdGuard Home Sync; startet einen Abgleich nach deiner Bestätigung                                        |
+| [github](packages/github)                       | Code-Scanning-Warnungen, Dependabot-Warnungen, Diskussionen, Security Advisories, Rulesets und Pages der eingetragenen GitHub-Repositorys; schreibt erst nach deiner Bestätigung |
+| [go2rtc](packages/go2rtc)                       | Kamera-Streams von go2rtc, wer zusieht, ob eine Kamera antwortet, das Protokoll; legt Streams an, ändert und entfernt sie, mit Vorschau und Bestätigung                          |
+| [npm](packages/npm)                             | Proxy-Hosts, Weiterleitungen, Streams, Zertifikate, Zugriffslisten von Nginx Proxy Manager; nur lesend                                                                           |
+| [hue](packages/hue)                             | Räume, Zonen, Lampen, Sensoren, Szenen und Automationen einer Philips Hue Bridge; nur lesend über die lokale CLIP-API v2                                                         |
+| [influxdb](packages/influxdb)                   | Buckets und Datenbanken, Measurements, Felder, Tags, Zeitreihen mit Zeitbereich und Zeilengrenze; nur lesend, InfluxDB 1, 2 und 3                                                |
+| [ugreen](packages/ugreen)                       | Systemzustand, Temperaturen, Speicherpools und Festplatten eines UGREEN-NAS; nur lesend über die lokale API                                                                      |
 
 ## An einem Paket arbeiten
 

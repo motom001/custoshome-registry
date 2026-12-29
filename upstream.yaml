@@ -45,6 +45,16 @@ packages:
         compare: minor
         known: "1.0"
 
+  adguard_home_sync:
+    docs: https://github.com/bakito/adguardhome-sync
+    note: the API is not documented; it stands in internal/sync/http.go
+    watch:
+      - name: Release
+        kind: release
+        repo: bakito/adguardhome-sync
+        compare: minor
+        known: "0.10"
+
   dns_check:
     docs: https://www.rfc-editor.org/rfc/rfc1035
     note: DNS (RFC 1035), DNS over TLS (RFC 7858) and DNS over HTTPS (RFC 8484) are fixed standards; CustosHome speaks them, the package only asks it
