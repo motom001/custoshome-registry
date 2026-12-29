@@ -1,0 +1,221 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: go2rtc
+name: go2rtc
+description: Reads the camera streams of go2rtc in the home network, who watches, codecs, whether a camera answers and the log, and after your confirmation adds, changes and removes streams, keeps them connected, plays sound on a camera and restarts go2rtc. Never shows passwords of the cameras.
+de:
+  name: go2rtc
+  description: Liest die Kamera-Streams von go2rtc im Heimnetz, wer zusieht, Codecs, ob eine Kamera antwortet und das Protokoll. Legt nach deiner Bestätigung Streams an, ändert und entfernt sie, hält sie verbunden, spielt Ton auf einer Kamera ab und startet go2rtc neu. Zeigt nie Passwörter der Kameras.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [media, smart_home]
+icon: cctv
+dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
+code:
+  module: code/go2rtc.wasm
+  instances: many
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of go2rtc
+      type: address
+      required: true
+      example: http://192.168.1.3:1984
+      help: The address you open the web interface of go2rtc with, usually on port 1984; with base_path, if you set one.
+      de:
+        name: Adresse von go2rtc
+        help: Die Adresse, unter der du die Oberfläche von go2rtc öffnest, meist mit Port 1984; mit base_path, falls du einen gesetzt hast.
+    - key: username
+      name: User name of go2rtc
+      type: text
+      maxLength: 200
+      help: "Only when go2rtc asks for a sign-in: username under api in go2rtc.yaml."
+      de:
+        name: Benutzername von go2rtc
+        help: "Nur wenn go2rtc eine Anmeldung verlangt: username unter api in der go2rtc.yaml."
+    - key: password
+      name: Password of go2rtc
+      type: secret
+      help: The password that belongs to it. CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort von go2rtc
+        help: Das Passwort dazu. CustosHome hält es versiegelt, der Assistent sieht es nie.
+    - key: camera_user
+      name: User name of the cameras
+      type: text
+      maxLength: 200
+      help: "Only for adding cameras: the assistant writes {user} into a source, the package puts this name in."
+      de:
+        name: Benutzername der Kameras
+        help: "Nur zum Anlegen von Kameras: Der Assistent schreibt {user} in eine Quelle, das Paket setzt diesen Namen ein."
+    - key: camera_password
+      name: Password of the cameras
+      type: secret
+      help: "Only for adding cameras: the assistant writes {password}, the package puts this one in, only for cameras in the home network. CustosHome keeps it sealed; the assistant never sees it."
+      de:
+        name: Passwort der Kameras
+        help: "Nur zum Anlegen von Kameras: Der Assistent schreibt {password}, das Paket setzt dieses ein, nur bei Kameras im Heimnetz. CustosHome hält es versiegelt, der Assistent sieht es nie."
+  tools:
+    - name: system.info
+      title: go2rtc overview
+      de:
+        title: go2rtc-Überblick
+        description: "Zeigt die Version von go2rtc, wie viele Streams es gibt, wie viele laufen und wie viele zusehen."
+      description: Shows the version of go2rtc, how many streams there are, how many run and how many viewers they have.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: streams.list
+      title: List streams
+      de:
+        title: Streams auflisten
+        description: "Listet die Streams mit Quelle, ob sie laufen, wie viele zusehen und ob sie verbunden gehalten werden. Passwörter in den Quellen sind verdeckt."
+      description: Lists the streams with source, whether they run, how many watch and whether they are kept connected. Passwords in the sources are hidden. Idle is normal, go2rtc connects to a camera only while somebody watches.
+      kind: read
+      input:
+        type: object
+        properties:
+          query: { type: string, maxLength: 120, description: Part of a name or source. }
+          active: { type: boolean, description: Only streams that run right now. }
+        additionalProperties: false
+    - name: streams.get
+      title: Show a stream
+      de:
+        title: Stream anzeigen
+        description: "Zeigt einen Stream mit allen Quellen, Codecs, empfangenen Daten, wer zusieht und den Adressen zum Ansehen. Mit check verbindet sich go2rtc kurz mit der Kamera und sagt, ob sie antwortet und was sie anbietet."
+      description: "Shows one stream with all sources, codecs, data received, who watches, and the addresses to watch it. With check: true go2rtc connects to the camera for a moment and says whether it answers and what it offers; use it when a picture is missing. Shows no picture itself."
+      kind: read
+      input:
+        type: object
+        properties:
+          name: &name
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: Name of the stream from streams.list.
+          check: { type: boolean, description: Connect to the camera now and see if it answers. }
+        required: [name]
+        additionalProperties: false
+    - name: cameras.find
+      title: Find cameras in the network
+      de:
+        title: Kameras im Netz finden
+        description: "Lässt go2rtc im eigenen Netz nach Kameras suchen (ONVIF, HomeKit oder DVRIP). Mit address fragt es eine Kamera über ONVIF nach ihren Streams, mit den Zugangsdaten der Kameras aus den Einstellungen."
+      description: Lets go2rtc search its own network for cameras (ONVIF unless given, HomeKit or DVRIP). With address it asks one camera over ONVIF for its streams, signed in with the camera user of the settings; the sources it answers with fit streams.change as they are.
+      kind: read
+      input:
+        type: object
+        properties:
+          kind:
+            type: string
+            enum: [onvif, homekit, dvrip]
+            description: What to search for; onvif unless given.
+          address:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "IP address of one camera, with its ONVIF port if it is not 80, e.g. 192.168.1.20:8000."
+        additionalProperties: false
+    - name: log.list
+      title: Read the log
+      de:
+        title: Protokoll lesen
+        description: "Zeigt die letzten Zeilen des Protokolls von go2rtc, die neuesten zuerst. Filter nach Stufe und Text."
+      description: Shows the last lines of the log of go2rtc, newest first. Filter by level and text.
+      kind: read
+      input:
+        type: object
+        properties:
+          level:
+            type: string
+            enum: [debug, info, warn, error]
+            description: This level and worse; all unless given.
+          query: { type: string, maxLength: 120, description: Part of a line. }
+          limit:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 500,
+              description: How many lines; 50 unless given.,
+            }
+        additionalProperties: false
+    - name: streams.change
+      title: Add, change or remove a stream
+      de:
+        title: Stream anlegen, ändern oder entfernen
+        description: "Legt einen Stream an, ersetzt seine Quellen oder entfernt ihn; du siehst vorher, was passieren würde. Passwörter stehen nie in der Quelle, sondern als {user} und {password}; das Paket setzt sie aus den Einstellungen ein, nur bei Kameras im Heimnetz. Quellen, die Befehle auf dem Server ausführen, sind nicht möglich."
+      description: "Adds a stream, replaces all its sources, or removes it; the preview shows sources before and after. Never write a password into a source and never ask for one: write rtsp://{user}:{password}@192.168.1.20/stream1, the package puts the sign-in from its settings in. update replaces every source, so give all of them; *** from streams.list cannot be used again. An ffmpeg source takes a stream name or an address with options such as #video=h264 or #audio=opus, e.g. ffmpeg:garden#audio=opus. Sources that run commands are refused."
+      kind: write
+      rights:
+        by: action
+        values:
+          add: [C]
+          update: [U]
+          remove: [D]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [add, update, remove] }
+          name:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "Name of the stream; a new one has only letters, digits, _, - and ."
+          sources:
+            type: array
+            maxItems: 8
+            description: "add and update: all sources, the main one first."
+            items: { type: string, minLength: 1, maxLength: 1000 }
+        required: [action, name]
+        additionalProperties: false
+    - name: streams.keep
+      title: Keep a stream connected
+      de:
+        title: Stream verbunden halten
+        description: "Hält einen Stream dauernd verbunden, damit das Bild sofort da ist, oder beendet das. Du siehst vorher, was passieren würde."
+      description: Keeps a stream connected all the time, so that the picture is there at once, or ends that (preload of go2rtc). The camera then sends all the time.
+      kind: write
+      rights: [U]
+      input:
+        type: object
+        properties:
+          name: *name
+          on: { type: boolean, description: "true keeps it connected, false ends it." }
+        required: [name, on]
+        additionalProperties: false
+    - name: streams.play
+      title: Play sound on a camera
+      de:
+        title: Ton auf einer Kamera abspielen
+        description: "Sagt einen Text auf dem Lautsprecher einer Kamera, spielt eine Tondatei von einer Webadresse ab oder stoppt das. Die Stimme von go2rtc spricht Englisch. Du siehst vorher, was zu hören sein wird."
+      description: "Says a text on the speaker of a camera (say), plays a sound file from a web address (play) or stops it (stop). The voice built into go2rtc is English. People near the camera hear it."
+      kind: write
+      rights: [X]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [say, play, stop] }
+          name: *name
+          text: { type: string, maxLength: 500, description: "say: what to say." }
+          url:
+            {
+              type: string,
+              maxLength: 1000,
+              description: "play: http or https address of a sound file.",
+            }
+        required: [action, name]
+        additionalProperties: false
+    - name: app.restart
+      title: Restart go2rtc
+      de:
+        title: go2rtc neu starten
+        description: "Startet go2rtc neu. Alle Streams brechen für einige Sekunden ab. Du siehst vorher, wie viele gerade zusehen."
+      description: Restarts go2rtc. All streams break off for a few seconds. The preview says how many watch right now.
+      kind: write
+      rights: [X]
+      input: { type: object, properties: {}, additionalProperties: false }

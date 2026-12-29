@@ -18,6 +18,7 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 | [actual_budget](packages/actual_budget) | accounts, transactions, budgets, reports of Actual Budget; adds and changes them, with preview and confirmation                                                        |
 | [adguard_home](packages/adguard_home)   | state, statistics, query log, filter lists, clients, DNS rewrites; read-only through the local API                                                                     |
 | [github](packages/github)               | code scanning alerts, Dependabot alerts, discussions, security advisories, rulesets and Pages of the GitHub repositories you list; writes only after your confirmation |
+| [go2rtc](packages/go2rtc)               | camera streams of go2rtc, who watches, whether a camera answers, the log; adds, changes and removes streams, with preview and confirmation                             |
 | [npm](packages/npm)                     | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only                                                                       |
 | [hue](packages/hue)                     | rooms, zones, lights, sensors, scenes and automations of a Philips Hue Bridge; read-only through the local CLIP API v2                                                 |
 | [influxdb](packages/influxdb)           | buckets and databases, measurements, fields, tags, time series with range and row limit; read-only, InfluxDB 1, 2 and 3                                                |
