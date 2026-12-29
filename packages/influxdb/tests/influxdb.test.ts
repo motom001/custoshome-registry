@@ -44,6 +44,24 @@ const series = (
   values,
 });
 
+/** Retention policies as InfluxDB 1.13 lists them. */
+const POLICY_COLUMNS = [
+  "name",
+  "duration",
+  "shardGroupDuration",
+  "replicaN",
+  "futureWriteLimit",
+  "pastWriteLimit",
+  "default",
+];
+const POLICIES: Record<string, unknown[][]> = {
+  _internal: [["monitor", "168h0m0s", "24h0m0s", 1, "0s", "0s", true]],
+  homeassistant: [
+    ["autogen", "0s", "168h0m0s", 1, "0s", "0s", true],
+    ["short", "720h0m0s", "24h0m0s", 1, "0s", "0s", false],
+  ],
+};
+
 /** InfluxQL as InfluxDB 1 and 3 answer it on GET /query. */
 function influxql(q: string, db: string | null): string | null {
   if (q === "SHOW DATABASES")
@@ -52,28 +70,24 @@ function influxql(q: string, db: string | null): string | null {
     });
   if (q.startsWith("SHOW RETENTION POLICIES ON "))
     return result(
-      {
-        series: [
-          series(
-            undefined,
-            ["name", "duration", "shardGroupDuration", "replicaN", "default"],
-            [["monitor", "168h0m0s", "24h0m0s", 1, true]],
-          ),
-        ],
-      },
-      {
-        series: [
-          series(
-            undefined,
-            ["name", "duration", "shardGroupDuration", "replicaN", "default"],
-            [
-              ["autogen", "0s", "168h0m0s", 1, true],
-              ["short", "720h0m0s", "24h0m0s", 1, false],
-            ],
-          ),
-        ],
-      },
+      ...q.split("; ").map((one) => {
+        const rows = POLICIES[one.slice(28, -1)];
+        return rows
+          ? { series: [series(undefined, POLICY_COLUMNS, rows)] }
+          : { error: `database not found: ${one.slice(28, -1)}` };
+      }),
     );
+  if (q === "SHOW CONTINUOUS QUERIES")
+    return result({
+      series: [
+        series("_internal", ["name", "query"], []),
+        series(
+          "homeassistant",
+          ["name", "query"],
+          [["hourly", "CREATE CONTINUOUS QUERY hourly ON homeassistant BEGIN … END"]],
+        ),
+      ],
+    });
   if (db !== "homeassistant") return result({ error: `database not found: ${db}` });
   if (q === "SHOW MEASUREMENTS LIMIT 1001")
     return result({ series: [series("measurements", ["name"], [["%"], ["W"], ["°C"]])] });
@@ -138,6 +152,64 @@ function influxql(q: string, db: string | null): string | null {
         }),
       ],
     });
+  if (q === 'SHOW TAG KEYS FROM "°C"')
+    return result({ series: [series("°C", ["tagKey"], [["domain"], ["entity_id"]])] });
+  if (/^SHOW FIELD KEYS FROM "(autogen|short)"\."counter"$/.test(q))
+    return result({
+      series: [
+        series(
+          "counter",
+          ["fieldKey", "fieldType"],
+          [
+            ["n", "integer"],
+            ["note", "string"],
+          ],
+        ),
+      ],
+    });
+  if (q.startsWith("SHOW FIELD KEYS FROM ")) return result({});
+  if (q.startsWith("SELECT COUNT(*) FROM "))
+    return result(
+      q.includes('"autogen"."°C"')
+        ? {
+            series: [
+              series(
+                "°C",
+                ["time", "count_friendly_name_str", "count_value"],
+                [["1970-01-01T00:00:00Z", 2, 12]],
+              ),
+            ],
+          }
+        : {},
+    );
+  if (q.includes("WHERE time = "))
+    return result(
+      ...q.split("; ").map((one) =>
+        one.includes(`"entity_id" = 'kitchen'`)
+          ? {
+              series: [
+                // The same tags and one more: another series, not the one that is overwritten.
+                series("counter", ["time", "n"], [["2026-12-13T10:00:00.5Z", 1]], {
+                  entity_id: "kitchen",
+                  domain: "x",
+                }),
+                series("counter", ["time", "n", "note"], [["2026-12-13T10:00:00.5Z", 7, null]], {
+                  entity_id: "kitchen",
+                  domain: "",
+                }),
+              ],
+            }
+          : {},
+      ),
+    );
+  if (q.endsWith("ORDER BY time DESC LIMIT 1"))
+    return result(
+      q.includes('"autogen"."°C"')
+        ? { series: [series("°C", ["time", "value"], [["2026-12-13T10:10:00Z", 21.6]])] }
+        : {},
+    );
+  if (q === "SHOW MEASUREMENTS")
+    return result({ series: [series("measurements", ["name"], [["W"], ["°C"]])] });
   if (q.startsWith("SELECT"))
     return result({
       series: [
@@ -242,7 +314,13 @@ beforeAll(async () => {
       if (p === "/ping" && mode === 3)
         return send(200, json({ version: "3.2.0", revision: "abc", process_id: "x" }));
       if (p === "/query") {
-        if (req.method !== "GET") return send(405, json({ error: "only GET here" }));
+        if (req.method === "POST") {
+          if (mode !== 1) return send(405, json({ error: "only GET here" }));
+          const q = new URLSearchParams(body).get("q") ?? "";
+          if (q.includes("forbidden"))
+            return send(403, json({ error: "error authorizing query: requires admin privilege" }));
+          return send(200, result(q.includes("broken") ? { error: "it did not work" } : {}));
+        }
         const q = url.searchParams.get("q") ?? "";
         if (/^\s*(DROP|CREATE|DELETE|ALTER|GRANT|REVOKE)/i.test(q) || /\bINTO\b/i.test(q))
           return send(
@@ -252,6 +330,14 @@ beforeAll(async () => {
         if (mode === 2 && url.searchParams.get("db") === "nodbrp")
           return send(404, json({ code: "not found", message: "no dbrp mapping found" }));
         return send(200, influxql(q, url.searchParams.get("db")) ?? result({}));
+      }
+      if (mode === 1 && p === "/write" && req.method === "POST") {
+        if (body.startsWith("late "))
+          return send(
+            400,
+            json({ error: "partial write: points beyond retention policy dropped=1" }),
+          );
+        return send(204, "");
       }
       if (mode === 2 && p === "/api/v2/buckets") {
         const name = url.searchParams.get("name");
@@ -310,6 +396,13 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   answers.push(JSON.stringify(r));
   return (r as { text: string }).text;
 };
+const preview = async (name: string, input: Record<string, unknown>) =>
+  String(await tools.get(name)!.preview!(input));
+/** What was sent to change something: InfluxQL through POST /query, or line protocol. */
+const changes = () =>
+  asked
+    .filter((a) => a.method === "POST" && !a.url.startsWith("/api/v2/query"))
+    .map((a) => (a.url === "/query" ? new URLSearchParams(a.body).get("q")! : a.body));
 const lastQuery = () => {
   const a = asked.filter((x) => x.url.startsWith("/query"));
   return new URL(a[a.length - 1]!.url, "http://influx").searchParams.get("q");
@@ -320,17 +413,26 @@ const lastFlux = () => {
 };
 
 describe("influxdb package", () => {
-  it("offers seven tools, all read-only", () => {
+  it("offers seven tools that read and three that change, with a preview", () => {
     expect([...tools.keys()].sort()).toEqual([
       "influxdb.buckets.list",
+      "influxdb.data.delete",
       "influxdb.data.query",
+      "influxdb.data.write",
       "influxdb.measurements.list",
       "influxdb.query.influxql",
       "influxdb.schema.get",
       "influxdb.server.info",
+      "influxdb.setup.change",
       "influxdb.tags.values",
     ]);
-    expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+    const write = [...tools.values()].filter((t) => t.kind === "write");
+    expect(write.map((t) => t.name).sort()).toEqual([
+      "influxdb.data.delete",
+      "influxdb.data.write",
+      "influxdb.setup.change",
+    ]);
+    for (const t of tools.values()) expect(Boolean(t.preview)).toBe(t.kind === "write");
   });
 
   describe("InfluxDB 1", () => {
@@ -355,7 +457,7 @@ describe("influxdb package", () => {
 
     it("lists databases with their retention", async () => {
       expect(await run("influxdb.buckets.list")).toBe(
-        "2 databases:\n- _internal: keeps data 7 days (retention policy monitor)\n- homeassistant: keeps data forever (retention policy autogen)\n",
+        "2 databases:\n- _internal: keeps data 7 days (retention policy monitor)\n- homeassistant: keeps data forever (retention policy autogen)\n  - also retention policy short: keeps data 30 days\n  - continuous query hourly: CREATE CONTINUOUS QUERY hourly ON homeassistant BEGIN … END\n",
       );
       expect(lastQuery()).toBe(
         'SHOW RETENTION POLICIES ON "_internal"; SHOW RETENTION POLICIES ON "homeassistant"',
@@ -546,6 +648,265 @@ describe("influxdb package", () => {
       expect(queries()).toBe(before + 1);
     });
 
+    it("queries a retention policy by name", async () => {
+      const text = await run("influxdb.data.query", {
+        bucket: "homeassistant",
+        measurement: "W",
+        retention: "short",
+        start: "-1h",
+      });
+      expect(lastQuery()).toContain('SELECT * FROM "short"."W" WHERE time');
+      expect(text).toContain("W in homeassistant, retention policy short, ");
+    });
+
+    describe("changes", () => {
+      const at = "2026-12-13T10:00:00.5Z";
+      const point = {
+        measurement: "counter",
+        tags: { entity_id: "kitchen" },
+        fields: { n: 8 },
+        time: at,
+      };
+      const db = { bucket: "homeassistant" };
+
+      it("shows what a write overwrites, and writes only when it is run", async () => {
+        const before = changes().length;
+        const input = {
+          ...db,
+          points: [
+            point,
+            {
+              measurement: "a b,c",
+              tags: { z: "1", "k=": "x, y" },
+              fields: { v: 0.1, t: 'say "hi" \\o', on: true },
+              time: at,
+            },
+          ],
+        };
+        expect(await preview("influxdb.data.write", input)).toBe(
+          "This would write 2 points to homeassistant (retention policy autogen), times in UTC:\n" +
+            "- counter (entity_id=kitchen) 2026-12-13 10:00:00.5: n=8 (overwrites n=7)\n" +
+            '- a b,c (k==x, y, z=1) 2026-12-13 10:00:00.5: v=0.1, t=say "hi" \\o, on=true\n' +
+            "New measurement: a b,c\n",
+        );
+        expect(changes().length).toBe(before);
+        expect(await run("influxdb.data.write", input)).toContain(
+          "Wrote 2 points to homeassistant (retention policy autogen).\n",
+        );
+        const sent = asked[asked.length - 1]!;
+        expect(sent.url).toBe("/write?db=homeassistant&rp=autogen&precision=ns");
+        expect(sent.body).toBe(
+          "counter,entity_id=kitchen n=8i 1797156000500000000\n" +
+            'a\\ b\\,c,k\\==x\\,\\ y,z=1 v=0.1,t="say \\"hi\\" \\\\o",on=true 1797156000500000000\n',
+        );
+      });
+
+      it("writes nothing when one point does not fit", async () => {
+        const before = changes().length;
+        const refuse = async (bad: object, says: string, more: object = {}) =>
+          expect(
+            await run("influxdb.data.write", {
+              ...db,
+              ...more,
+              points: [point, { ...point, time: "-1h", ...bad }],
+            }),
+          ).toContain(says);
+        await refuse({ fields: { n: 1.5 } }, "Point 2: this field takes only whole numbers (n)");
+        await refuse(
+          { fields: { note: 5 } },
+          "Point 2: the field note holds string values, this one is a float",
+        );
+        await refuse(
+          { time: at },
+          "Point 2: an earlier point has the same measurement, tags and time",
+        );
+        await refuse({ time: "soon" }, "Point 2: time must be a time");
+        await refuse({ tags: { a: "x\\" } }, "does not end with a backslash (a)");
+        await refuse({ tags: { a: "x\nW v=1" } }, "Point 2: a tag needs a text");
+        await refuse({ tags: { n: "x" } }, "Point 2: this name is a tag and a field (n)");
+        await refuse(
+          {},
+          "homeassistant has no retention policy named long. It has: autogen, short.",
+          { retention: "long" },
+        );
+        expect(
+          await run("influxdb.data.write", {
+            ...db,
+            retention: "short",
+            points: [{ ...point, time: "-31d" }],
+          }),
+        ).toContain("Point 1: it is older than the retention policy short keeps data");
+        expect(await run("influxdb.data.write", { bucket: "nope", points: [point] })).toContain(
+          "database not found: nope",
+        );
+        expect(changes().length).toBe(before);
+      });
+
+      it("passes on what InfluxDB refuses", async () => {
+        expect(
+          await run("influxdb.data.write", {
+            ...db,
+            points: [{ measurement: "late", fields: { v: 1 } }],
+          }),
+        ).toBe("InfluxDB answered 400: partial write: points beyond retention policy dropped=1");
+        expect(
+          await run("influxdb.setup.change", { action: "database_create", bucket: "broken" }),
+        ).toBe("InfluxDB answered 400: it did not work");
+        expect(
+          await run("influxdb.setup.change", { action: "database_create", bucket: "forbidden" }),
+        ).toContain("The user of the package may not do this in InfluxDB (403)");
+      });
+
+      it("counts what a deletion takes before it deletes", async () => {
+        const before = changes().length;
+        const input = {
+          ...db,
+          measurement: "°C",
+          where: { entity_id: "o'ne" },
+          start: "2026-12-13T10:00:00Z",
+          stop: "2026-12-13T11:00:00Z",
+        };
+        expect(await preview("influxdb.data.delete", input)).toBe(
+          "This would delete from °C in homeassistant, 2026-12-13 10:00:00 to 2026-12-13 11:00:00 UTC, entity_id=o'ne:\n" +
+            "- retention policy autogen, values per field: friendly_name_str (2), value (12)\n" +
+            "Whole points go, with every field. This cannot be undone.\n",
+        );
+        expect(changes().length).toBe(before);
+        expect(await run("influxdb.data.delete", input)).toContain(
+          "Deleted from °C in homeassistant",
+        );
+        const range = `WHERE time >= '2026-12-13T10:00:00Z' AND time < '2026-12-13T11:00:00Z' AND "entity_id" = 'o\\'ne'`;
+        expect(changes().slice(before)).toEqual([`DELETE FROM "°C" ${range}`]);
+        await run("influxdb.data.delete", { ...input, retention: "autogen" });
+        expect(changes().slice(before + 1)).toEqual([`DELETE FROM "autogen"."°C" ${range}`]);
+      });
+
+      it("deletes nothing by a field, an unknown tag or where there is nothing", async () => {
+        const before = changes().length;
+        const input = { ...db, measurement: "°C", start: "-1h" };
+        expect(await run("influxdb.data.delete", { ...input, where: { value: "9" } })).toContain(
+          "°C has no tag named value; only tags can choose what is deleted",
+        );
+        expect(await run("influxdb.data.delete", { ...input, retention: "short" })).toContain(
+          "There is nothing to delete",
+        );
+        expect(await run("influxdb.data.delete", { ...input, stop: "-2h" })).toBe(
+          "start must lie before stop.",
+        );
+        expect(changes().length).toBe(before);
+      });
+
+      it.each([
+        [
+          { action: "database_create", bucket: 'x"y', duration: "30d" },
+          'CREATE DATABASE "x\\"y" WITH DURATION 30d',
+          "keeps data 30 days",
+        ],
+        [
+          { action: "database_delete", ...db },
+          'DROP DATABASE "homeassistant"',
+          "2 measurements (W, °C), 2 retention policies. This cannot be undone.",
+        ],
+        [
+          {
+            action: "retention_create",
+            ...db,
+            retention: "long",
+            duration: "forever",
+            default: true,
+          },
+          'CREATE RETENTION POLICY "long" ON "homeassistant" DURATION INF REPLICATION 1 DEFAULT',
+          "It becomes the default",
+        ],
+        [
+          { action: "retention_update", ...db, retention: "autogen", duration: "1d" },
+          'ALTER RETENTION POLICY "autogen" ON "homeassistant" DURATION 1d SHARD DURATION 1h',
+          "Now it keeps data forever; then it keeps data 1 day.\nInfluxDB deletes everything older by itself.",
+        ],
+        [
+          { action: "retention_update", ...db, retention: "short", duration: "52w" },
+          'ALTER RETENTION POLICY "short" ON "homeassistant" DURATION 52w',
+          "Now it keeps data 30 days; then it keeps data 364 days.\nStatement",
+        ],
+        [
+          { action: "retention_delete", ...db, retention: "short" },
+          'DROP RETENTION POLICY "short" ON "homeassistant"',
+          "with all data in it",
+        ],
+        [
+          { action: "measurement_delete", ...db, measurement: "°C" },
+          'DROP MEASUREMENT "°C"',
+          "retention policy autogen: newest value 2026-12-13 10:10:00 UTC",
+        ],
+        [
+          {
+            action: "continuous_query_create",
+            ...db,
+            name: "day",
+            fields: ["value"],
+            every: "1d",
+            fn: "max",
+            to_retention: "short",
+          },
+          'CREATE CONTINUOUS QUERY "day" ON "homeassistant" BEGIN SELECT max("value") AS "value" INTO "homeassistant"."short".:MEASUREMENT FROM "homeassistant"."autogen"./.*/ GROUP BY time(1d), * END',
+          "not what is already there",
+        ],
+        [
+          { action: "continuous_query_delete", ...db, name: "hourly" },
+          'DROP CONTINUOUS QUERY "hourly" ON "homeassistant"',
+          "what it wrote stays",
+        ],
+      ])("sets up: %j", async (input, statement, says) => {
+        const before = changes().length;
+        const text = await preview("influxdb.setup.change", input);
+        expect(text).toContain("This would happen:\n");
+        expect(text).toContain(says);
+        expect(text).toContain(`Statement: ${statement}\n`);
+        expect(changes().length).toBe(before);
+        expect(await run("influxdb.setup.change", input)).toMatch(/^Done\.\n/);
+        expect(changes().slice(before)).toEqual([statement]);
+      });
+
+      it("refuses a setup that makes no sense", async () => {
+        const before = changes().length;
+        const refuse = async (input: Record<string, unknown>, says: string) =>
+          expect(await run("influxdb.setup.change", { ...db, ...input })).toContain(says);
+        await refuse({ action: "database_create" }, "There is already a database");
+        await refuse(
+          { action: "database_delete", bucket: "_internal" },
+          "belongs to InfluxDB itself",
+        );
+        await refuse(
+          { action: "retention_delete", retention: "autogen" },
+          "This is the default retention policy",
+        );
+        await refuse(
+          { action: "retention_create", retention: "short", duration: "1d" },
+          "already has a retention policy",
+        );
+        await refuse({ action: "retention_update", retention: "short" }, "Give what should change");
+        await refuse(
+          { action: "measurement_delete", measurement: "nothing" },
+          "There is no measurement named nothing",
+        );
+        await refuse(
+          { action: "continuous_query_delete", name: "x" },
+          "no continuous query named x",
+        );
+        await refuse(
+          {
+            action: "continuous_query_create",
+            name: "x",
+            fields: ["v"],
+            every: "1h",
+            to_retention: "autogen",
+          },
+          "must be another retention policy",
+        );
+        expect(changes().length).toBe(before);
+      });
+    });
+
     it("explains a wrong password", async () => {
       settings = { ...settings, password: "wrong" };
       expect(await run("influxdb.buckets.list")).toBe(
@@ -678,6 +1039,14 @@ describe("influxdb package", () => {
       ).toContain("The bucket needs a DBRP mapping");
     });
 
+    it("changes nothing", async () => {
+      expect(
+        await run("influxdb.data.delete", { bucket: "home", measurement: "W", start: "-1h" }),
+      ).toBe(
+        "Changing something works only with InfluxDB 1 so far; InfluxDB 2 and 3 can only be read.",
+      );
+    });
+
     it("needs a token and explains a wrong one", async () => {
       settings = { ...settings, token: "" };
       expect(await run("influxdb.buckets.list")).toBe(
@@ -712,9 +1081,10 @@ describe("influxdb package", () => {
     });
   });
 
-  it("only reads: GET everywhere except Flux, which the package writes itself", () => {
+  it("reads through GET, except Flux, which the package writes itself", () => {
+    // POST /query and /write are the changes on InfluxDB 1; that previews send none is checked with each of them.
     for (const a of asked) {
-      if (a.method === "POST") expect(a.url).toMatch(/^\/api\/v2\/query\?orgID=/);
+      if (a.method === "POST") expect(a.url).toMatch(/^\/(api\/v2\/query\?orgID=|query$|write\?)/);
       else expect(a.method).toBe("GET");
     }
     expect(asked.some((a) => /^\s*\|> (to|http\.post|sql\.to)\(/m.test(a.body))).toBe(false);

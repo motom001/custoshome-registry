@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.3.0
+
+- InfluxDB 1 lässt sich ändern, jedes Mal mit Vorschau: `data.write` schreibt und korrigiert Messwerte und zeigt den alten Wert, `data.delete` löscht Messwerte eines Zeitraums und zählt sie vorher, `setup.change` richtet Datenbanken, Aufbewahrungsregeln und Continuous Queries ein und löscht Measurements. Deine Anmeldung braucht dafür mehr Rechte (siehe Beschreibung); mit einem Nur-Lese-Benutzer bleibt alles, wie es war.
+- `data.query` liest aus einer gewählten Aufbewahrungsregel (`retention`), und `buckets.list` zeigt jede Aufbewahrungsregel und Continuous Query von InfluxDB 1.
+- CustosHome erkennt den Container `influxdb` auf seiner Seite „Gefunden“.
+- Geprüft mit InfluxDB 1.13.2. Fehlt einem Benutzer ein Recht, steht das jetzt da, statt dass das Passwort falsch sei.
+- Ein Zeitraum oder `LIMIT` über den Einstellungen ist jetzt auch als fehlgeschlagen markiert.
+
 ## 0.2.1
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
