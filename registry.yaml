@@ -43,6 +43,7 @@ website:
     dns_check: waypoints
     docker: container
     domusvox: box
+    esphome: cpu
     fritzbox: router
     github: shield-check
     go2rtc: cctv

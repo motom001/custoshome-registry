@@ -74,6 +74,21 @@ packages:
     note: own app; its tools come live from the MCP server of DomusVox, nothing fixed to watch
     watch: []
 
+  # The container of ESPHome starts ESPHome Device Builder; its WebSocket and MCP endpoint are what the package uses.
+  esphome:
+    docs: https://github.com/esphome/device-builder/blob/main/docs/API.md
+    watch:
+      - name: ESPHome Device Builder
+        kind: release
+        repo: esphome/device-builder
+        compare: minor
+        known: "1.30"
+      - name: ESPHome
+        kind: release
+        repo: esphome/esphome
+        compare: minor
+        known: "2026.12"
+
   fritzbox:
     docs: https://avm.de/service/schnittstellen/
     note: AVM publishes the TR-064 descriptions as PDF without a feed; every FRITZ!Box describes its own actions (/tr64desc.xml)
