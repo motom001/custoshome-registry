@@ -12,18 +12,18 @@
 #include "budget.h"
 
 static int preview;
-static kit_text lines; /* what is done, one line each */
-static const char *problem;
+kit_text lines; /* what is done, one line each */
+const char *problem;
 
-static int wrong(const char *text) {
+int wrong(const char *text) {
   problem = text;
   return 0;
 }
 
-static const char *plural(int n) { return n == 1 ? "" : "s"; }
+const char *plural(int n) { return n == 1 ? "" : "s"; }
 
 /* Sends the changes, or in the preview only tells them. `after` stands below the list. */
-static int32_t done(const char *after) {
+int32_t done(const char *after) {
   if (problem) return refuse("Nothing was changed. %s", problem);
   if (!change_count) return say("Nothing to change: it is all as wished already.");
   if (!preview && (problem = sync_send())) return refuse("%s", problem);
@@ -38,7 +38,7 @@ static int32_t done(const char *after) {
 /* ---- Input ---- */
 
 /* An amount in the budget's currency, such as -12.34, in its smallest unit. */
-static int read_amount(const kit_json *in, const char *key, int64_t *to) {
+int read_amount(const kit_json *in, const char *key, int64_t *to) {
   const kit_json *j = kit_json_get(in, key);
   if (kit_json_kind_of(j) != KIT_JSON_NUMBER) return wrong(text_f("%s is missing or no number.", key));
   double n = kit_json_number(j, 0) * (decimals ? 100 : 1);
@@ -48,7 +48,7 @@ static int read_amount(const kit_json *in, const char *key, int64_t *to) {
   return 1;
 }
 
-static row *read_row(const kit_json *in, const char *key, table_id t) {
+row *read_row(const kit_json *in, const char *key, table_id t) {
   const char *s = in_text(in, key, ""), *why = NULL;
   if (!*s) {
     wrong(text_f("%s is missing.", key));
@@ -59,10 +59,10 @@ static row *read_row(const kit_json *in, const char *key, table_id t) {
   return r;
 }
 
-static int has(const kit_json *in, const char *key) { return kit_json_get(in, key) != NULL; }
+int has(const kit_json *in, const char *key) { return kit_json_get(in, key) != NULL; }
 
 /* A name without spaces around it; NULL and a problem when it is empty. */
-static const char *read_name(const kit_json *in, const char *key) {
+const char *read_name(const kit_json *in, const char *key) {
   const char *s = in_text(in, key, "");
   while (*s == ' ') s++;
   size_t n = strlen(s);
@@ -74,7 +74,7 @@ static const char *read_name(const kit_json *in, const char *key) {
 
 /* ---- Payees ---- */
 
-static const char *transfer_payee(const row *account) {
+const char *transfer_payee(const row *account) {
   each_row(T_PAYEES, r) {
     const char *a = text_of(r, PAY_ACCOUNT);
     if (a && !flag(r, DEAD) && !strcmp(a, account->id)) return r->id;
@@ -92,7 +92,7 @@ static const char *make_payee(const char *name, const row *account) {
 }
 
 /* The payee of that id or name; a name nobody has yet makes a new one. "" is no payee: *id is NULL. */
-static int read_payee(const kit_json *in, const char **id) {
+int read_payee(const kit_json *in, const char **id) {
   *id = NULL;
   if (!*in_text(in, "payee", "")) return 1;
   const char *s = read_name(in, "payee");
@@ -861,6 +861,8 @@ int32_t write_tool(const char *tool, const kit_json *in, int only_preview, int *
   if (!strcmp(tool, "transactions.change")) return transactions_change(in);
   if (!strcmp(tool, "budget.change")) return budget_change(in);
   if (!strcmp(tool, "setup.change")) return setup_change(in);
+  if (!strcmp(tool, "schedules.change")) return schedules_change(in);
+  if (!strcmp(tool, "rules.change")) return rules_change(in);
   *known = 0;
   return 0;
 }

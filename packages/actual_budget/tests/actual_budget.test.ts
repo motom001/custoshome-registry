@@ -200,10 +200,10 @@ describe("reading", () => {
   });
   afterAll(() => server.close());
 
-  it("offers nine tools that read and three that change, each of these with a preview", () => {
+  it("offers nine tools that read and five that change, each of these with a preview", () => {
     const kinds = [...actual.tools.values()].map((t) => `${t.kind} ${Boolean(t.preview)}`);
     expect(kinds.filter((k) => k === "read false")).toHaveLength(9);
-    expect(kinds.filter((k) => k === "write true")).toHaveLength(3);
+    expect(kinds.filter((k) => k === "write true")).toHaveLength(5);
   });
 
   it("lists the budget and the accounts with their balances", async () => {
@@ -543,5 +543,278 @@ describe("changing", () => {
       await setup({ action: "payee_merge", payees: ["Landlord"], into: "Employer" }),
     ).toContain("(1 transaction)");
     expect(await actual.run("payees.list")).not.toContain("Landlord");
+  });
+});
+
+/** A monthly instalment far ahead, so that the tests do not depend on today. */
+const loan = (n: number, more: Row = {}, date: object = {}) => ({
+  schedule: { id: `s-${n}`, name: `Loan ${n}`, rule: `sr-${n}`, ...more } as Row,
+  rule: {
+    id: `sr-${n}`,
+    conditions_op: "and",
+    conditions: JSON.stringify([
+      { op: "is", field: "description", value: "p-home" },
+      { op: "is", field: "acct", value: "a-giro" },
+      {
+        op: "isapprox",
+        field: "date",
+        value: {
+          start: "2090-01-15",
+          frequency: "monthly",
+          interval: 1,
+          patterns: [],
+          endMode: "never",
+          ...date,
+        },
+      },
+      { op: "is", field: "amount", value: -10000 * n },
+    ]),
+    actions: JSON.stringify([{ op: "link-schedule", value: `s-${n}` }]),
+  } as Row,
+  next: {
+    id: `n-${n}`,
+    schedule_id: `s-${n}`,
+    local_next_date: 20900115,
+    local_next_date_ts: 5,
+    base_next_date: 20900115,
+    base_next_date_ts: 5,
+  } as Row,
+});
+
+describe("schedules and rules", () => {
+  const past = loan(3, {}, { start: "2024-01-15" });
+  Object.assign(past.next, { local_next_date: 20240215, base_next_date: 20240215 });
+  const loans = [loan(1), loan(2, {}, { endMode: "on_date", endDate: "2091-01-15" }), past];
+  const data = {
+    ...DATA,
+    schedules: loans.map((l) => l.schedule),
+    schedules_next_date: loans.map((l) => l.next),
+    rules: [...DATA.rules!, ...loans.map((l) => l.rule)],
+  };
+  let server: Server;
+  let actual: Awaited<ReturnType<typeof connect>>;
+  beforeEach(async () => {
+    server = await actualServer(data);
+    actual = await connect(server, { key: KEY });
+    return () => server.close();
+  });
+  const schedules = (input: Record<string, unknown>) => actual.run("schedules.change", input);
+  const rules = (input: Record<string, unknown>) => actual.run("rules.change", input);
+  const sentRows = () => rowsOf(server.sent.at(-1)!);
+  const conditions = (id: string) =>
+    JSON.parse(String(sentRows()[`rules/${id}`]!.conditions)) as {
+      field: string;
+      op: string;
+      value: unknown;
+    }[];
+
+  it("lists schedules with id, rhythm and end, and which rules belong to one", async () => {
+    const list = await actual.run("schedules.list");
+    expect(list).toContain(
+      "- Loan 1: next 2090-01-15, payee Landlord, account Checking, monthly on day 15 from 2090-01-15, without end, amount -100.00 (id s-1)\n",
+    );
+    expect(list).toContain(
+      "monthly on day 15 from 2090-01-15, ends on 2091-01-15, amount -200.00 (id s-2)\n",
+    );
+    expect(list).toContain("- Loan 3: next 2024-02-15 (IN THE PAST)");
+    expect(await actual.run("rules.list")).toContain(
+      "link to schedule Loan 1 (id sr-1, belongs to the schedule)\n",
+    );
+  });
+
+  it("changes the end of several schedules in one call, and nothing before it is confirmed", async () => {
+    const input = {
+      action: "update",
+      schedules: [
+        { id: "s-1", end: "2092-06-15" },
+        { id: "Loan 2", end: "2093-01-15" },
+        { id: "s-3", occurrences: 1000 },
+      ],
+    };
+    const preview = await actual.preview("schedules.change", input);
+    expect(preview).toMatch(
+      /^Preview, nothing is changed yet:\n- before: Loan 1: .*without end.*\n {2}after: {2}Loan 1: .*ends on 2092-06-15/,
+    );
+    expect(preview).toContain("ends on 2091-01-15");
+    expect(server.sent).toEqual([]);
+    expect(await schedules(input)).toBe(preview.replace("Preview, nothing is changed yet", "Done"));
+    // Only the rules change: name, account, amount and the coming date stay, also the one that is overdue.
+    expect(Object.keys(sentRows()).sort()).toEqual(["rules/sr-1", "rules/sr-2", "rules/sr-3"]);
+    const old = JSON.parse(String(loans[0]!.rule.conditions)) as { value: object }[];
+    expect(conditions("sr-1")).toEqual([
+      old[0],
+      old[1],
+      { ...old[2], value: { ...old[2]!.value, endMode: "on_date", endDate: "2092-06-15" } },
+      old[3],
+    ]);
+    const list = await actual.run("schedules.list");
+    expect(list).toMatch(/Loan 1: next 2090-01-15.*ends on 2092-06-15/);
+    expect(list).toMatch(/Loan 2: next 2090-01-15.*ends on 2093-01-15/);
+    expect(list).toMatch(/Loan 3: next 2024-02-15.*ends after 1000 times/);
+    expect(await schedules(input)).toContain("Nothing to change");
+  });
+
+  it("adds a schedule with its rule and its next date", async () => {
+    const text = await schedules({
+      action: "add",
+      schedules: [
+        {
+          name: "Savings plan",
+          date: "2090-01-01",
+          amount: -100,
+          amount_to: -50,
+          account: "Checking",
+          transfer_account: "Savings",
+          frequency: "monthly",
+          interval: 3,
+          patterns: [
+            { type: "day", value: -1 },
+            { type: "FR", value: 2 },
+          ],
+          weekend: "before",
+          occurrences: 4,
+          enters_itself: true,
+        },
+      ],
+    });
+    expect(text).toContain(
+      "- new: Savings plan: next 2090-01-13, payee Transfer: Savings, account Checking, every 3 months on the last day and the 2nd Friday from 2090-01-01, ends after 4 times on 2090-10-31, from weekends to the Friday before, amount between -100.00 and -50.00, enters itself",
+    );
+    const rows = Object.entries(sentRows());
+    const [key, schedule] = rows.find(([k]) => k.startsWith("schedules/"))!;
+    const id = key.slice(10);
+    expect(schedule).toMatchObject({ name: "Savings plan", posts_transaction: 1 });
+    const rule = rows.find(([k]) => k === `rules/${String(schedule.rule)}`)![1];
+    expect(JSON.parse(String(rule.actions))).toEqual([{ op: "link-schedule", value: id }]);
+    expect(JSON.parse(String(rule.conditions))).toContainEqual({
+      op: "isbetween",
+      field: "amount",
+      value: { num1: -10000, num2: -5000 },
+    });
+    const next = rows.find(([k]) => k.startsWith("schedules_next_date/"))![1];
+    expect(next).toMatchObject({
+      schedule_id: id,
+      local_next_date: 20900113,
+      base_next_date: 20900113,
+    });
+    expect(next.local_next_date_ts).toBe(next.base_next_date_ts);
+  });
+
+  it("moves the next date, changes amount, payee and name, and deletes", async () => {
+    await schedules({
+      action: "update",
+      schedules: [
+        {
+          id: "s-1",
+          date: "2090-02-28",
+          amount: -99.5,
+          amount_type: "about",
+          payee: "Bank",
+          name: "Car",
+        },
+      ],
+    });
+    expect(conditions("sr-1").find((c) => c.field === "amount")).toEqual({
+      op: "isapprox",
+      field: "amount",
+      value: -9950,
+    });
+    expect(sentRows()["schedules_next_date/n-1"]).toMatchObject({ base_next_date: 20900228 });
+    const list = await actual.run("schedules.list");
+    expect(list).toContain(
+      "- Car: next 2090-02-28, payee Bank, account Checking, monthly on day 28 from 2090-02-28",
+    );
+    expect(list).toContain("amount about -99.50");
+    await schedules({ action: "delete", ids: ["s-1"] });
+    expect(sentRows()).toEqual({
+      "schedules/s-1": { tombstone: 1 },
+      "rules/sr-1": { tombstone: 1 },
+    });
+  });
+
+  it("changes no schedule when one entry does not fit", async () => {
+    const update = (bad: object) =>
+      schedules({
+        action: "update",
+        schedules: [
+          { id: "s-1", amount: -1 },
+          { id: "s-2", ...bad },
+        ],
+      });
+    expect(await update({ end: "2089-01-01" })).toContain(
+      "Schedule 2: With these dates it would never happen",
+    );
+    expect(await update({ end: "soon" })).toContain(
+      'end is never or a date like 2026-12-31, not "soon"',
+    );
+    expect(await update({ name: "Loan 3" })).toContain('already a schedule "Loan 3"');
+    expect(await update({ end: "never", occurrences: 3 })).toContain("either end or occurrences");
+    expect(await update({ account: "", enters_itself: true })).toContain("needs an account");
+    expect(
+      await schedules({ action: "update", schedules: [{ id: "Loan", end: "never" }] }),
+    ).toContain("no schedule");
+    expect(server.sent).toEqual([]);
+  });
+
+  it("adds, changes and deletes rules", async () => {
+    const text = await rules({
+      action: "add",
+      rules: [
+        {
+          match: "any",
+          stage: "post",
+          conditions: [
+            { field: "imported_payee", op: "contains", value: "KIOSK" },
+            { field: "payee", op: "oneOf", values: ["Corner shop", "p-work"] },
+            { field: "amount", op: "gt", amount: 20, direction: "out" },
+          ],
+          actions: [
+            { field: "category", value: "Home/Groceries" },
+            { op: "append-notes", value: "#kiosk" },
+          ],
+        },
+      ],
+    });
+    expect(text).toContain(
+      '- new: if imported payee contains "KIOSK" or payee is one of Corner shop, Employer or amount going out is more than 20.00 → set category Home / Groceries, add "#kiosk" after the notes [post] (id ',
+    );
+    const [key, row] = Object.entries(sentRows())[0]!;
+    expect(row).toMatchObject({ stage: "post", conditions_op: "or" });
+    expect(JSON.parse(String(row.conditions))).toEqual([
+      { op: "contains", field: "imported_description", value: "KIOSK" },
+      { op: "oneOf", field: "description", value: ["p-shop", "p-work"] },
+      { op: "gt", field: "amount", value: 2000, options: { outflow: true } },
+    ]);
+    const id = key.slice(6);
+    const changed = await rules({
+      action: "update",
+      rules: [{ id, actions: [{ field: "category", value: "Fuel" }] }],
+    });
+    expect(changed).toMatch(
+      /before: .*Groceries.*\n {2}after: .*KIOSK.*→ set category Car \/ Fuel \[post\]/,
+    );
+    expect(sentRows()).toEqual({
+      [key]: { actions: '[{"op":"set","field":"category","value":"c-fuel"}]' },
+    });
+    await rules({ action: "delete", ids: [id, "r-1"] });
+    expect(sentRows()).toEqual({ [key]: { tombstone: 1 }, "rules/r-1": { tombstone: 1 } });
+  });
+
+  it("leaves the rule of a schedule alone, and refuses what Actual would not take", async () => {
+    const refused = "belongs to the schedule Loan 1 (id s-1) and stays as it is";
+    expect(await rules({ action: "update", rules: [{ id: "sr-1", match: "any" }] })).toContain(
+      refused,
+    );
+    expect(await rules({ action: "delete", ids: ["r-1", "sr-1"] })).toContain(refused);
+    const add = (condition: object) =>
+      rules({
+        action: "add",
+        rules: [{ conditions: [condition], actions: [{ field: "category", value: "Fuel" }] }],
+      });
+    expect(await add({ field: "payee", value: "Nobody" })).toContain('no payee "Nobody"');
+    expect(await add({ field: "amount", op: "contains", amount: 1 })).toContain(
+      "cannot be compared",
+    );
+    expect(server.sent).toEqual([]);
   });
 });
