@@ -8,49 +8,17 @@ It needs a Hue Bridge of the second generation (the square one) or newer with cu
 
 ## Setting up
 
-The bridge speaks HTTPS only, with a certificate of its own that no public authority signed. You create an application key once with the link button, then trust the bridge's certificate in CustosHome.
+1. In the Hue app, **Settings → Bridges → ⓘ** next to your bridge shows its IP address, for example `192.168.1.40`. Give the bridge a fixed address in your router, so it stays the same.
+2. Enter the address at the connection in CustosHome and click **Connect**.
+3. Press the round button on top of the bridge and click **I pressed it**.
 
-### 1. Find the address of the bridge
+Done: CustosHome fetches the key itself, stores it sealed and tries the connection. If the button did not register, the page says so and you just press it again.
 
-In the Hue app: **Settings → Bridges → ⓘ** next to your bridge shows its IP address, for example `192.168.1.40`. Your router lists it too. Give the bridge a fixed address in your router, so it stays the same.
+**CustosHome checks the certificate too.** The bridge speaks HTTPS only, with a certificate signed by Philips Hue. CustosHome checks that signature and then accepts exactly this certificate at this address. Without the signature (some older bridges) the page shows the number of the bridge and asks whether it is yours. Compare it with the ID in the Hue app. Should the bridge later show another certificate (reset, replaced, or someone in between), every tool stops until you connect again.
 
-### 2. Create the application key
+Hue has no keys that may only read: a key may do everything an app may. The package itself only reads, and the key is never shown to the AI.
 
-Hue has no keys that may only read: an application key may do everything an app may. The package itself only ever reads (it sends nothing but `GET`), and CustosHome keeps the key sealed.
-
-**In the browser:** open `https://192.168.1.40/debug/clip.html` (your address), accept the warning about the certificate for this page, then:
-
-1. URL: `/api`
-2. Message body: `{"devicetype":"custoshome#gateway"}`
-3. Press the round **link button** on top of the bridge.
-4. Within 30 seconds, click **POST**.
-
-**Or in a terminal** of a computer in the home network, the same in one line (`-k` lets curl accept the bridge's own certificate for this one call):
-
-```sh
-curl -k -X POST https://192.168.1.40/api -d '{"devicetype":"custoshome#gateway"}'
-```
-
-Without the button the bridge answers `"link button not pressed"`: press it and send again. With it, the answer holds `"username": "…"`, a long string of letters and digits. **That is the application key.** Copy it once; keep it nowhere else.
-
-### 3. Enter it in CustosHome
-
-Open the package in CustosHome, tab **Settings**:
-
-| Setting                   | What                                                                    |
-| ------------------------- | ----------------------------------------------------------------------- |
-| Address of the Hue Bridge | `https://` and the address from step 1, e.g. `https://192.168.1.40`     |
-| Application key           | the `username` from step 2; sealed by CustosHome, never shown to the AI |
-
-### 4. Trust the certificate
-
-After saving, the Settings tab shows the certificate of the bridge with its SHA-256 fingerprint. Its name (CN) is the ID of your bridge, which the Hue app shows under **Settings → Bridges → ⓘ**. To compare the fingerprint, run on a computer in the home network:
-
-```sh
-openssl s_client -connect 192.168.1.40:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
-```
-
-If it is the same, trust it. From then on CustosHome accepts exactly this certificate at this address. Should the bridge ever show another one (reset, replaced, or someone in between), every tool stops and says so until you check and trust the new one.
+**By hand** still works: with an application key you already have, open "Enter address and key by hand", enter both (the address with `https://`) and trust the certificate there.
 
 ## Tools
 
