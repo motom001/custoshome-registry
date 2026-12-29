@@ -17,6 +17,7 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 | [docker](packages/docker)               | containers, their logs, images, Docker's state, through the mounted socket; removes unused images once you allow it                                                    |
 | [actual_budget](packages/actual_budget) | accounts, transactions, budgets, reports of Actual Budget; adds and changes them, with preview and confirmation                                                        |
 | [adguard_home](packages/adguard_home)   | state, statistics, query log, filter lists, clients, DNS rewrites; read-only through the local API                                                                     |
+| [emqx](packages/emqx)                   | clients, retained messages and who listens to a topic in the MQTT broker EMQX; sends and deletes messages, with preview and confirmation                               |
 | [github](packages/github)               | code scanning alerts, Dependabot alerts, discussions, security advisories, rulesets and Pages of the GitHub repositories you list; writes only after your confirmation |
 | [npm](packages/npm)                     | proxy hosts, redirections, streams, certificates, access lists of Nginx Proxy Manager; read-only                                                                       |
 | [hue](packages/hue)                     | rooms, zones, lights, sensors, scenes and automations of a Philips Hue Bridge; read-only through the local CLIP API v2                                                 |

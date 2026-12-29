@@ -1,0 +1,382 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: emqx
+name: EMQX
+description: Reads the MQTT broker EMQX in the home network through its own API, never through a cloud (clients, who listens to a topic, retained messages, what devices announce to Home Assistant), listens to a topic for a while, and sends or deletes messages after you confirmed.
+de:
+  name: EMQX
+  description: Liest den MQTT-Broker EMQX im Heimnetz über seine eigene API, nie über eine Cloud (Clients, wer auf ein Topic hört, gespeicherte Nachrichten, was Geräte bei Home Assistant anmelden), hört eine Zeit lang bei einem Topic mit und sendet oder löscht Nachrichten nach deiner Bestätigung.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
+code:
+  module: code/emqx.wasm
+  instances: many
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of EMQX
+      type: address
+      required: true
+      example: http://192.168.1.4:18083
+      help: The address of the dashboard of EMQX in the home network, usually port 18083 (not the MQTT port 1883).
+      de:
+        name: Adresse von EMQX
+        help: Die Adresse des Dashboards von EMQX im Heimnetz, meist Port 18083 (nicht der MQTT-Port 1883).
+    - key: api_key
+      name: API key
+      type: text
+      required: true
+      maxLength: 200
+      help: "The API key from System → API Key in the dashboard. The role Viewer is enough for reading; changes and listening need Administrator."
+      de:
+        name: API-Schlüssel
+        help: "Der API Key aus System → API Key im Dashboard. Zum Lesen reicht die Rolle Viewer; Ändern und Mithören brauchen Administrator."
+    - key: secret_key
+      name: Secret key
+      type: secret
+      required: true
+      help: EMQX shows it only once, when the API key is made. CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Geheimer Schlüssel
+        help: Der Secret Key; EMQX zeigt ihn nur einmal, beim Anlegen des API-Schlüssels. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie.
+  tools:
+    - name: system.info
+      title: EMQX overview
+      de:
+        title: EMQX-Überblick
+        description: "Zeigt Version, Laufzeit und Arbeitsspeicher von EMQX, wie viele Clients, Abos und gespeicherte Nachrichten es gibt, Nachrichten pro Sekunde, auf welchen Ports es lauscht, die Lizenz und aktive Alarme."
+      description: Shows version, uptime and memory of EMQX, how many clients, subscriptions and retained messages there are, messages per second, the ports it listens on, the licence and active alarms.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: clients.list
+      title: List clients
+      de:
+        title: Clients auflisten
+        description: "Listet die MQTT-Clients mit Benutzer, IP-Adresse, seit wann sie verbunden oder offline sind, Zahl der Abos und Nachrichten und was verworfen wurde. Filter nach einem Teil von Client-ID, Benutzer oder Adresse."
+      description: Lists the MQTT clients with user, IP address, since when each is connected or offline, how many subscriptions and messages, and what was dropped. Filter by part of the client id, user or address.
+      kind: read
+      input:
+        type: object
+        properties:
+          query:
+            { type: string, maxLength: 200, description: "Part of the client id, user or address." }
+          state:
+            type: string
+            enum: [all, connected, offline]
+            description: "Offline ones are only known while EMQX keeps their session. All unless given."
+          limit: { type: integer, minimum: 1, maximum: 1000, description: 200 unless given. }
+        additionalProperties: false
+    - name: clients.get
+      title: Show a client
+      de:
+        title: Client anzeigen
+        description: "Zeigt einen MQTT-Client mit Verbindung, Protokoll, Keep-Alive, gesendeten, empfangenen und verworfenen Nachrichten und allen Topics, auf die er hört."
+      description: Shows one MQTT client with connection, protocol, keep-alive, messages sent, received and dropped, and every topic it listens to.
+      kind: read
+      input:
+        type: object
+        properties:
+          client:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 1000,
+              description: The exact client id from clients.list.,
+            }
+        required: [client]
+        additionalProperties: false
+    - name: subscriptions.list
+      title: Who listens to a topic
+      de:
+        title: Wer auf ein Topic hört
+        description: "Listet, welche Clients auf welche Topics hören. Mit topic nur die, die eine Nachricht auf genau diesem Topic bekämen, Platzhalter + und # mitgerechnet."
+      description: Lists which clients listen to which topics. With topic only those that would get a message on exactly that topic, wildcards + and # included.
+      kind: read
+      input:
+        type: object
+        properties:
+          topic: { type: string, maxLength: 4096, description: One exact topic without wildcards. }
+          client: { type: string, maxLength: 200, description: Part of a client id. }
+        additionalProperties: false
+    - name: retained.list
+      title: List retained messages
+      de:
+        title: Gespeicherte Nachrichten auflisten
+        description: "Listet die gespeicherten („retained“) Nachrichten, also den letzten Stand, den Geräte im Broker hinterlassen haben, mit Zeit; mit payloads auch den Inhalt. Filter mit den Platzhaltern von MQTT, z. B. zigbee2mqtt/+. Passwörter und Schlüssel im Inhalt sind verdeckt."
+      description: "Lists the retained messages, the last state devices left in the broker, with time; with payloads also their content. Filter with the wildcards of MQTT, such as zigbee2mqtt/+. Passwords and keys in the content are hidden."
+      kind: read
+      input:
+        type: object
+        properties:
+          filter:
+            {
+              type: string,
+              maxLength: 4096,
+              description: "A topic or a filter such as home/+/temperature or home/#.",
+            }
+          payloads:
+            {
+              type: boolean,
+              description: "Show the content too, shortened to 300 characters each.",
+            }
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            description: "300 unless given; with payloads 50, at most 200."
+        additionalProperties: false
+    - name: retained.get
+      title: Show a retained message
+      de:
+        title: Gespeicherte Nachricht anzeigen
+        description: "Zeigt die gespeicherte Nachricht eines Topics ganz, mit Zeit, Absender und QoS. Passwörter und Schlüssel darin sind verdeckt."
+      description: Shows the whole retained message of one topic, with time, sender and QoS. Passwords and keys in it are hidden.
+      kind: read
+      input:
+        type: object
+        properties:
+          topic: { type: string, minLength: 1, maxLength: 4096, description: The exact topic. }
+        required: [topic]
+        additionalProperties: false
+    - name: home_assistant.check
+      title: Check what devices announce to Home Assistant
+      de:
+        title: Anmeldungen bei Home Assistant prüfen
+        description: "Prüft, was Geräte über MQTT bei Home Assistant anmelden (MQTT Discovery): kaputte Einträge, doppelte oder fehlende unique_id, Geräte, die sich offline melden, Befehle, auf die niemand hört, und ob Home Assistant überhaupt zuhört."
+      description: "Checks what devices announce to Home Assistant over MQTT (MQTT discovery): broken entries, a missing or doubled unique_id, devices that say they are offline, commands nobody listens to, and whether Home Assistant listens at all."
+      kind: read
+      input:
+        type: object
+        properties:
+          prefix:
+            {
+              type: string,
+              maxLength: 200,
+              description: The discovery prefix; homeassistant unless given.,
+            }
+          all: { type: boolean, description: List every announced entity too. }
+        additionalProperties: false
+    - name: access.list
+      title: Who may do what
+      de:
+        title: Wer was darf
+        description: "Zeigt, wie sich Clients anmelden, die Benutzer in der eingebauten Datenbank (nie Passwörter), die Regeln, wer welches Topic senden und lesen darf, und wer gesperrt ist."
+      description: Shows how clients sign in, the users of the built-in database (never passwords), the rules who may send and read which topic, and who is banned.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: rules.list
+      title: List rules and connectors
+      de:
+        title: Regeln und Konnektoren auflisten
+        description: "Listet die Regeln von EMQX mit ihrem SQL, die Konnektoren, Aktionen und Quellen und ob sie verbunden sind. Zeigt nie deren Zugangsdaten."
+      description: Lists the rules of EMQX with their SQL, the connectors, actions and sources and whether they are connected. Never shows their credentials.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: topics.listen
+      title: Listen to a topic for a while
+      de:
+        title: Bei einem Topic mithören
+        description: "Lässt EMQX für einige Minuten aufzeichnen, was auf einem Topic gesendet wird (Platzhalter + und # erlaubt); topics.heard zeigt es, auch schon währenddessen. action: start (topic, minutes) oder delete (recording). EMQX hört von selbst auf; die Aufzeichnung bleibt, bis sie gelöscht wird."
+      description: "Lets EMQX record for some minutes what is sent to a topic (wildcards + and # allowed); topics.heard shows it, also while it still listens. action: start (topic, minutes) or delete (recording). EMQX stops by itself; the recording stays until it is deleted, so delete it once it is read."
+      kind: write
+      rights:
+        by: action
+        values:
+          start: [C]
+          delete: [D]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [start, delete] }
+          topic:
+            {
+              type: string,
+              maxLength: 4096,
+              description: "start: a topic or a filter such as zigbee2mqtt/#.",
+            }
+          minutes:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 1440,
+              description: "start: how long, 5 unless given.",
+            }
+          recording:
+            {
+              type: string,
+              maxLength: 100,
+              pattern: "^custoshome_[0-9]+$",
+              description: "delete: the recording from topics.heard.",
+            }
+        required: [action]
+        additionalProperties: false
+    - name: topics.heard
+      title: Show what was heard
+      de:
+        title: Gehörtes anzeigen
+        description: "Zeigt, was eine Aufzeichnung von topics.listen gehört hat: wie viele Nachrichten je Topic und die neuesten mit Zeit, Absender und Inhalt. Lange Inhalte kürzt EMQX. Ohne recording die einzige oder die Liste aller Aufzeichnungen."
+      description: "Shows what a recording of topics.listen heard: how many messages per topic, and the newest with time, sender and content. EMQX shortens long content. Without recording the only one, or the list of all recordings."
+      kind: read
+      input:
+        type: object
+        properties:
+          recording:
+            {
+              type: string,
+              maxLength: 100,
+              pattern: "^custoshome_[0-9]+$",
+              description: The name topics.listen gave.,
+            }
+          limit:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 500,
+              description: "How many messages, 100 unless given.",
+            }
+        additionalProperties: false
+    - name: messages.publish
+      title: Send a message
+      de:
+        title: Nachricht senden
+        description: "Sendet eine MQTT-Nachricht; du siehst vorher, welche Clients sie bekämen. action: send (einmal) oder retain (bleibt im Broker, bis sie ersetzt oder gelöscht wird, und ersetzt die, die dort liegt). Eine Nachricht an ein Gerät kann sofort etwas schalten."
+      description: "Sends an MQTT message; you see first which clients would get it. action: send (once) or retain (stays in the broker until replaced or deleted, and replaces the one that is there). A message to a device can switch something at once."
+      kind: write
+      rights:
+        by: action
+        values:
+          send: [X]
+          retain: [C, U, X]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [send, retain] }
+          topic:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 4096,
+              description: "One exact topic, such as zigbee2mqtt/lamp/set.",
+            }
+          payload:
+            {
+              type: string,
+              maxLength: 100000,
+              description: "The content, plain text or JSON as text.",
+            }
+          qos: { type: integer, minimum: 0, maximum: 2, description: 0 unless given. }
+        required: [action, topic, payload]
+        additionalProperties: false
+    - name: retained.delete
+      title: Delete retained messages
+      de:
+        title: Gespeicherte Nachrichten löschen
+        description: "Löscht gespeicherte Nachrichten von bis zu 100 Topics; du siehst vorher ihren Inhalt. action: delete (still) oder clear (sagt es auch allen, die gerade zuhören, mit einer leeren Nachricht; so entfernt Home Assistant ein Gerät, das es nicht mehr gibt). Fehlt eine der Nachrichten, wird nichts gelöscht."
+      description: "Deletes the retained messages of up to 100 topics; you see their content first. action: delete (silently) or clear (also tells everybody who listens, with an empty message; this is how Home Assistant removes a device that is gone). If one of the messages does not exist, nothing is deleted."
+      kind: write
+      rights:
+        by: action
+        values:
+          delete: [D]
+          clear: [D, X]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [delete, clear] }
+          topics:
+            type: array
+            minItems: 1
+            maxItems: 100
+            description: Exact topics from retained.list.
+            items: { type: string, minLength: 1, maxLength: 4096 }
+        required: [action, topics]
+        additionalProperties: false
+    - name: clients.disconnect
+      title: Disconnect a client
+      de:
+        title: Client trennen
+        description: "Trennt einen MQTT-Client und beendet seine Sitzung. Die meisten Geräte verbinden sich von selbst neu; das hilft, wenn eines hängt."
+      description: Disconnects one MQTT client and ends its session. Most devices connect again by themselves; that helps when one hangs.
+      kind: write
+      rights: [X]
+      input:
+        type: object
+        properties:
+          client:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 1000,
+              description: The exact client id from clients.list.,
+            }
+        required: [client]
+        additionalProperties: false
+    - name: access.change
+      title: Ban or unban
+      de:
+        title: Sperren oder entsperren
+        description: "Sperrt einen Client, einen Benutzer oder eine IP-Adresse, für einige Minuten oder dauerhaft, oder hebt die Sperre auf. Du siehst vorher, welche Clients das hinauswirft."
+      description: Bans a client, a user or an IP address, for some minutes or for good, or lifts the ban. You see first which clients that puts out.
+      kind: write
+      rights:
+        by: action
+        values:
+          ban: [C]
+          unban: [D]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [ban, unban] }
+          by: { type: string, enum: [client, user, address], description: What who names. }
+          who:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 1000,
+              description: "The exact client id, user name or IP address.",
+            }
+          minutes:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 525600,
+              description: "ban: how long; for good unless given.",
+            }
+          reason: { type: string, maxLength: 200, description: "ban: a note for later." }
+        required: [action, by, who]
+        additionalProperties: false
+    - name: rules.change
+      title: Switch rules and connectors
+      de:
+        title: Regeln und Konnektoren schalten
+        description: "Schaltet eine Regel von EMQX an oder aus (rule_on, rule_off) oder verbindet einen Konnektor neu (connector_start). Regeln anlegen, ändern oder löschen geht nur im Dashboard."
+      description: Switches a rule of EMQX on or off (rule_on, rule_off) or connects a connector again (connector_start). Rules are created, edited and deleted only in the dashboard.
+      kind: write
+      rights:
+        by: action
+        values:
+          rule_on: [U]
+          rule_off: [U]
+          connector_start: [X]
+      input:
+        type: object
+        properties:
+          action: { type: string, enum: [rule_on, rule_off, connector_start] }
+          id:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 300,
+              description: "The id of the rule, or the connector as type:name, from rules.list.",
+            }
+        required: [action, id]
+        additionalProperties: false

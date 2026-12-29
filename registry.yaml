@@ -42,6 +42,7 @@ website:
     dns_check: waypoints
     docker: container
     domusvox: box
+    emqx: antenna
     fritzbox: router
     github: shield-check
     google_cast: cast

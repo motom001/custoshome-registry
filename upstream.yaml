@@ -64,6 +64,15 @@ packages:
     note: own app; its tools come live from the MCP server of DomusVox, nothing fixed to watch
     watch: []
 
+  emqx:
+    docs: https://docs.emqx.com/en/emqx/latest/admin/api.html
+    watch:
+      - name: Release
+        kind: release
+        repo: emqx/emqx
+        compare: minor
+        known: "6.3"
+
   fritzbox:
     docs: https://avm.de/service/schnittstellen/
     note: AVM publishes the TR-064 descriptions as PDF without a feed; every FRITZ!Box describes its own actions (/tr64desc.xml)
