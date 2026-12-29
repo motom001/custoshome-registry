@@ -2,11 +2,11 @@
 schema: 1
 id: influxdb
 name: InfluxDB
-description: Reads buckets and databases, measurements, fields, tags and time series of InfluxDB 1, 2 or 3 in the home network, with a read-only token. Every query has a time range and a row limit. Changes nothing.
+description: Reads buckets and databases, measurements, fields, tags and time series of InfluxDB 1, 2 or 3 in the home network. Every query has a time range and a row limit. On InfluxDB 1 it also writes and deletes readings and sets up databases, each with a preview first.
 de:
   name: InfluxDB
-  description: Liest Buckets und Datenbanken, Measurements, Felder, Tags und Zeitreihen von InfluxDB 1, 2 oder 3 im Heimnetz, mit einem Nur-Lese-Token. Jede Abfrage hat einen Zeitbereich und eine Zeilengrenze. Ändert nichts.
-version: 0.2.1
+  description: Liest Buckets und Datenbanken, Measurements, Felder, Tags und Zeitreihen von InfluxDB 1, 2 oder 3 im Heimnetz. Jede Abfrage hat einen Zeitbereich und eine Zeilengrenze. Bei InfluxDB 1 schreibt und löscht es auch Messwerte und richtet Datenbanken ein, immer erst mit Vorschau.
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -53,10 +53,10 @@ code:
       name: User name (InfluxDB 1)
       type: text
       maxLength: 200
-      help: For InfluxDB 1 with sign-in, a user with only READ rights. Leave empty for InfluxDB 2 and 3.
+      help: "For InfluxDB 1 with sign-in: a user with READ rights for reading, with ALL rights on the database for writing and deleting readings too; only an admin can set up databases. Leave empty for InfluxDB 2 and 3."
       de:
         name: Benutzername (InfluxDB 1)
-        help: Bei InfluxDB 1 mit Anmeldung ein Benutzer nur mit READ-Rechten. Bei InfluxDB 2 und 3 leer lassen.
+        help: "Bei InfluxDB 1 mit Anmeldung: zum Lesen ein Benutzer mit READ-Rechten, mit ALL-Rechten auf die Datenbank auch zum Schreiben und Löschen von Messwerten; Datenbanken einrichten kann nur ein Admin. Bei InfluxDB 2 und 3 leer lassen."
     - key: password
       name: Password (InfluxDB 1)
       type: secret
@@ -99,8 +99,8 @@ code:
       title: List buckets and databases
       de:
         title: Buckets und Datenbanken auflisten
-        description: "Listet die Buckets (InfluxDB 2) oder Datenbanken (InfluxDB 1 und 3) mit ihrer Aufbewahrungsdauer."
-      description: Lists the buckets (InfluxDB 2) or databases (InfluxDB 1 and 3) with how long they keep data.
+        description: "Listet die Buckets (InfluxDB 2) oder Datenbanken (InfluxDB 1 und 3) mit ihrer Aufbewahrungsdauer, bei InfluxDB 1 mit allen Aufbewahrungsregeln und Continuous Queries."
+      description: Lists the buckets (InfluxDB 2) or databases (InfluxDB 1 and 3) with how long they keep data, on InfluxDB 1 with every retention policy and continuous query.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: measurements.list
@@ -179,6 +179,13 @@ code:
         properties:
           bucket: *bucket
           measurement: *measurement
+          retention:
+            &retention {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "InfluxDB 1: name of a retention policy from buckets.list; the default one unless given.",
+            }
           fields:
             type: array
             maxItems: 10
@@ -249,4 +256,177 @@ code:
               description: 'One InfluxQL statement, e.g. SELECT mean(value) FROM "°C" WHERE time > now() - 1d GROUP BY time(1h).',
             }
         required: [query]
+        additionalProperties: false
+    - name: data.write
+      title: Write readings
+      de:
+        title: Messwerte schreiben
+        description: "Schreibt bis zu 500 Punkte auf einmal in eine Datenbank von InfluxDB 1; du siehst vorher, was geschrieben und welcher alte Wert überschrieben würde. Ein Punkt mit gleichem Measurement, gleichen Tags und gleicher Zeit ersetzt den Wert, so korrigierst du ihn; nimm dafür die genaue Zeit und alle Tags aus data.query. Zahlen werden in dem Typ geschrieben, den das Feld schon hat. Passt ein Punkt nicht, wird keiner geschrieben."
+      description: "Writes up to 500 points at once into a database of InfluxDB 1; you see first what would be written and which old value would be overwritten. A point with the same measurement, tags and time replaces the value, which is how to correct one; take the exact time and all tags from data.query. Numbers are written in the type the field already has. If one point does not fit, none is written."
+      kind: write
+      rights: [C, U]
+      input:
+        type: object
+        properties:
+          bucket:
+            &database {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: Name of the database.,
+            }
+          retention: *retention
+          points:
+            type: array
+            minItems: 1
+            maxItems: 500
+            items:
+              type: object
+              properties:
+                measurement: *measurement
+                tags:
+                  type: object
+                  maxProperties: 30
+                  additionalProperties: { type: string, minLength: 1, maxLength: 200 }
+                  description: 'All tags of the series, e.g. {"entity_id": "kitchen_temperature"}.'
+                fields:
+                  type: object
+                  minProperties: 1
+                  maxProperties: 30
+                  additionalProperties: { type: [number, string, boolean], maxLength: 2000 }
+                  description: 'The values, e.g. {"value": 21.5}.'
+                time:
+                  {
+                    type: string,
+                    minLength: 2,
+                    maxLength: 40,
+                    description: "When: -1h or an absolute time such as 2026-12-01T08:00:00.123Z, up to nanoseconds; now unless given.",
+                  }
+              required: [measurement, fields]
+              additionalProperties: false
+        required: [bucket, points]
+        additionalProperties: false
+    - name: data.delete
+      title: Delete readings
+      de:
+        title: Messwerte löschen
+        description: "Löscht die Punkte eines Measurements in einem Zeitraum aus einer Datenbank von InfluxDB 1, auf Wunsch nur die mit bestimmten Tags (where); du siehst vorher, wie viele Werte je Feld und Aufbewahrungsregel verschwinden würden. Ganze Punkte gehen, einzelne Felder oder Werte lassen sich nicht auswählen. stop selbst gehört nicht dazu. Ohne retention in allen Aufbewahrungsregeln. Nicht umkehrbar."
+      description: "Deletes the points of one measurement in a time range from a database of InfluxDB 1, only those with certain tags if wished (where); you see first how many values of each field and retention policy would go. Whole points go; single fields or values cannot be chosen. stop itself is not included. Without retention in every retention policy. Cannot be undone."
+      kind: write
+      rights: [D]
+      input:
+        type: object
+        properties:
+          bucket: *database
+          measurement: *measurement
+          retention:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: Only in this retention policy (InfluxDB 1.12 and newer); in all unless given.,
+            }
+          where:
+            type: object
+            maxProperties: 10
+            additionalProperties: { type: string, minLength: 1, maxLength: 200 }
+            description: 'Tags that must have exactly this value, e.g. {"entity_id": "kitchen_temperature"}.'
+          start:
+            {
+              type: string,
+              minLength: 2,
+              maxLength: 40,
+              description: "Start of the range: -1h, -7d or an absolute time.",
+            }
+          stop:
+            {
+              type: string,
+              minLength: 2,
+              maxLength: 40,
+              description: End of the range; now unless given.,
+            }
+        required: [bucket, measurement, start]
+        additionalProperties: false
+    - name: setup.change
+      title: Set up databases
+      de:
+        title: Datenbanken einrichten
+        description: "Richtet InfluxDB 1 ein; du siehst vorher, was passieren würde, mit der genauen Anweisung. action: database_create (bucket, auf Wunsch duration), database_delete, retention_create (retention, duration, default), retention_update (retention mit duration oder default), retention_delete, continuous_query_create (name, fields, every, fn, to_retention; auf Wunsch retention als Quelle und measurement, sonst alle; verdichtet neue Daten laufend für die Langzeit), continuous_query_delete (name), measurement_delete (measurement). Braucht einen Admin von InfluxDB. Gelöschtes ist nicht zurückzuholen, auch nicht, was durch eine kürzere Aufbewahrung wegfällt."
+      description: "Sets up InfluxDB 1; you see first what would happen, with the exact statement. action: database_create (bucket, duration if wished), database_delete, retention_create (retention, duration, default), retention_update (retention with duration or default), retention_delete, continuous_query_create (name, fields, every, fn, to_retention; if wished retention as the source and measurement, else all; keeps condensing new data for the long term), continuous_query_delete (name), measurement_delete (measurement). Needs an admin of InfluxDB. What is deleted cannot be brought back, nor what a shorter retention drops."
+      kind: write
+      rights:
+        by: action
+        values:
+          database_create: [C]
+          database_delete: [D]
+          retention_create: [C, U]
+          retention_update: [U, D]
+          retention_delete: [D]
+          continuous_query_create: [C]
+          continuous_query_delete: [D]
+          measurement_delete: [D]
+      input:
+        type: object
+        properties:
+          action:
+            type: string
+            enum:
+              [
+                database_create,
+                database_delete,
+                retention_create,
+                retention_update,
+                retention_delete,
+                continuous_query_create,
+                continuous_query_delete,
+                measurement_delete,
+              ]
+          bucket: *database
+          retention:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "The retention policy; continuous_query_create: where to read, the default one unless given.",
+            }
+          duration:
+            {
+              type: string,
+              pattern: "^([1-9][0-9]{0,5}[hdw]|forever)$",
+              description: "How long data is kept: 24h, 30d, 520w or forever.",
+            }
+          default:
+            { type: boolean, description: "true makes this retention policy the default one." }
+          name:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: Name of the continuous query.,
+            }
+          measurement:
+            { type: string, minLength: 1, maxLength: 200, description: Name of the measurement. }
+          fields:
+            type: array
+            maxItems: 10
+            items: { type: string, minLength: 1, maxLength: 200 }
+            description: 'continuous_query_create: the fields to condense, e.g. ["value"].'
+          every:
+            {
+              type: string,
+              pattern: "^[1-9][0-9]{0,5}[smhdw]$",
+              description: "continuous_query_create: one value per window of this length, e.g. 1h.",
+            }
+          fn:
+            type: string
+            enum: [mean, median, min, max, sum, count, first, last]
+            description: "continuous_query_create: how a window becomes one value; mean unless given."
+          to_retention:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 200,
+              description: "continuous_query_create: the retention policy that keeps the result.",
+            }
+        required: [action, bucket]
         additionalProperties: false

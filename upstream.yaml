@@ -140,6 +140,11 @@ packages:
         kind: file
         url: https://raw.githubusercontent.com/influxdata/openapi/master/contracts/oss.yml
         known: "sha256:3ce41ed70b23bbe3"
+      - name: Release notes of InfluxDB 1
+        kind: page
+        url: https://docs.influxdata.com/influxdb/v1/about_the_project/release-notes/index.md
+        pattern: "## v(1\\.\\d+)"
+        known: "1.13"
 
   jellyfin:
     docs: https://api.jellyfin.org
