@@ -1,0 +1,14 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; values: patterns for settings, filled from the finding ({host}, {port}).
+- key: "docker.image:ghcr.io/esphome/esphome"
+  name: ESPHome container
+  de: { name: ESPHome-Container }
+  values: { address: "http://{host}:{port}" }
+- key: "docker.image:esphome/esphome"
+  name: ESPHome container
+  de: { name: ESPHome-Container }
+  values: { address: "http://{host}:{port}" }
+- key: "mdns:_esphomebuilder._tcp"
+  name: ESPHome Device Builder
+  de: { name: ESPHome Device Builder }
+  values: { address: "http://{host}:{port}" }
