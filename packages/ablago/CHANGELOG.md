@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- `documents.text` has a new input `compact`: the text comes without the spaces of the page layout and without empty lines, so a bank statement needs far fewer calls. Columns of amounts (money out, money in, balance) are set apart with `|`, an empty one too. Where the columns are not clear, the lines stay aligned and lose only what is blank in all of them. Without `compact` nothing changes.
+
 ## 0.3.1
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

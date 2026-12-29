@@ -3,4 +3,4 @@
 set -euo pipefail
 "$WASI_SDK/bin/clang" --target=wasm32-wasip1 -O2 -mexec-model=reactor -std=gnu11 -Wall -Wextra -Werror \
   -Wl,--import-memory -Wl,--allow-undefined -Wl,--strip-all \
-  -o code/ablago.wasm code/main.c code/json.c
+  -o code/ablago.wasm code/main.c code/compact.c code/json.c
