@@ -1,0 +1,15 @@
+# The MCP server of DomusPagina (POST /mcp, key from the Workbench as bearer token), read by CustosHome.
+address: url
+path: /mcp
+signIn: { kind: token, setting: token }
+# DomusPagina names its tools without groups (list_sites, publish_files …): all of them land in the group "sites",
+# e.g. domuspagina.sites.read_file.
+other: sites
+# DomusPagina marks its reading tools with readOnlyHint, which CustosHome trusts. The list below vouches for the same
+# tools by name. publish_files, upload_link, restart_site and go_back stay writes: hidden from a new connection, with a
+# preview and a confirmation per call.
+read:
+  - "^list_(sites|files)$"
+  - "^read_file$"
+  - "^show_log$"
+limit: 60000

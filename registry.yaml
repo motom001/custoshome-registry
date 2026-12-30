@@ -42,6 +42,7 @@ website:
     adguard_home_sync: layers
     dns_check: waypoints
     docker: container
+    domuspagina: layout-dashboard
     domusvox: box
     esphome: cpu
     fritzbox: router
