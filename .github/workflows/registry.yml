@@ -8,6 +8,7 @@ on:
       [
         "packages/**",
         "registry.yaml",
+        "frame/**",
         "anchors.yaml",
         "catalogue.key",
         ".github/workflows/registry.yml",
@@ -18,6 +19,7 @@ on:
       [
         "packages/**",
         "registry.yaml",
+        "frame/**",
         "anchors.yaml",
         "catalogue.key",
         ".github/workflows/registry.yml",

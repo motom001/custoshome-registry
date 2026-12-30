@@ -31,6 +31,8 @@ website:
   home: https://motom001.github.io/custoshome-website/{lang}/
   manual: https://motom001.github.io/custoshome-website/{lang}/manual/
   logo: logo.svg
+  # Head and foot of custoshome-website, written there by `npm run frame`; catalogue.css belongs to this repository.
+  frame: frame
   kinds:
     mcpUpstream: { en: MCP server passed through, de: Durchgereichter MCP-Server }
     discovery: { en: Findings, de: Funde }
