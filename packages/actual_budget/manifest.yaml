@@ -6,7 +6,7 @@ description: Reads and keeps a budget of Actual Budget over the sync protocol of
 de:
   name: Actual Budget
   description: Liest und pflegt ein Budget von Actual Budget über das Sync-Protokoll deines eigenen Actual-Servers, ohne weiteren Container. Konten, Buchungen, Budgets, Auswertungen; jede Änderung zeigt zuerst eine Vorschau.
-version: 0.2.0
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -350,8 +350,8 @@ code:
       title: Change accounts, categories and payees
       de:
         title: Konten, Kategorien und Empfänger ändern
-        description: "Ändert den Aufbau des Budgets; du siehst vorher, was passieren würde. action: account_create (name, off_budget, balance), account_rename (account, name), account_close (account; mit Saldo dazu transfer_account und bei einem Ziel außerhalb des Budgets category), account_reopen, group_create (name), group_update (group mit name oder hidden), group_delete (group, transfer_category), category_create (name, group), category_update (category mit name, group oder hidden), category_delete (category; ist sie benutzt, dazu transfer_category), payee_rename (payee, name), payee_merge (payees in into), payee_delete (nur unbenutzte), note_set (note für category, group, account oder month). Konten werden geschlossen, nie gelöscht."
-      description: "Changes how the budget is set up; you see first what would happen. action: account_create (name, off_budget, balance), account_rename (account, name), account_close (account; with a balance also transfer_account, and category when that one is off budget), account_reopen, group_create (name), group_update (group with name or hidden), group_delete (group, transfer_category), category_create (name, group), category_update (category with name, group or hidden), category_delete (category; when used also transfer_category), payee_rename (payee, name), payee_merge (payees into into), payee_delete (only unused ones), note_set (note for a category, group, account or month). Accounts are closed, never deleted."
+        description: "Ändert den Aufbau des Budgets; du siehst vorher, was passieren würde. Mehr als eine Änderung gehört in einen einzigen Aufruf mit action many und changes, einer Liste solcher Änderungen (auch gemischt, bis zu 200, der Reihe nach): eine Vorschau, eine Bestätigung; passt eine nicht, wird nichts geändert. action: account_create (name, off_budget, balance), account_rename (account, name), account_close (account; mit Saldo dazu transfer_account und bei einem Ziel außerhalb des Budgets category), account_reopen, group_create (name), group_update (group mit name oder hidden), group_delete (group, transfer_category), category_create (name, group), category_update (category mit name, group oder hidden), category_delete (category; ist sie benutzt, dazu transfer_category), payee_rename (payee, name), payee_merge (payees in into), payee_delete (nur unbenutzte), note_set (note für category, group, account oder month). Konten werden geschlossen, nie gelöscht."
+      description: "Changes how the budget is set up; you see first what would happen. More than one change belongs in a single call with action many and changes, a list of such changes (also mixed, up to 200, done in order): one preview, one confirmation; if one does not fit, nothing is changed. action: account_create (name, off_budget, balance), account_rename (account, name), account_close (account; with a balance also transfer_account, and category when that one is off budget), account_reopen, group_create (name), group_update (group with name or hidden), group_delete (group, transfer_category), category_create (name, group), category_update (category with name, group or hidden), category_delete (category; when used also transfer_category), payee_rename (payee, name), payee_merge (payees into into), payee_delete (only unused ones), note_set (note for a category, group, account or month). Accounts are closed, never deleted."
       kind: write
       rights:
         by: action
@@ -370,6 +370,7 @@ code:
           payee_merge: [D]
           payee_delete: [D]
           note_set: [U]
+          many: [C, U, D]
       input:
         type: object
         properties:
@@ -391,6 +392,7 @@ code:
                 payee_merge,
                 payee_delete,
                 note_set,
+                many,
               ]
           name: { type: string, maxLength: 200, description: The new name. }
           account: { type: string, maxLength: 200, description: Name or id of an account. }
@@ -428,6 +430,84 @@ code:
               maxLength: 5000,
               description: "note_set: the whole note, Markdown; empty clears it.",
             }
+          changes:
+            type: array
+            maxItems: 200
+            description: "many: the changes, each with its own action and what that action needs."
+            items:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                    [
+                      account_create,
+                      account_rename,
+                      account_close,
+                      account_reopen,
+                      group_create,
+                      group_update,
+                      group_delete,
+                      category_create,
+                      category_update,
+                      category_delete,
+                      payee_rename,
+                      payee_merge,
+                      payee_delete,
+                      note_set,
+                    ]
+                name: { type: string, maxLength: 200, description: The new name. }
+                account: { type: string, maxLength: 200, description: Name or id of an account. }
+                group:
+                  { type: string, maxLength: 200, description: Name or id of a category group. }
+                category:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "Name, Group/Name or id of a category.",
+                  }
+                payee: { type: string, maxLength: 200, description: Name or id of a payee. }
+                off_budget:
+                  {
+                    type: boolean,
+                    description: "account_create: the account does not count for the budget.",
+                  }
+                balance: { type: number, description: "account_create: the balance to start with." }
+                hidden: { type: boolean, description: Hide or show a group or category. }
+                transfer_account:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "account_close: where the balance goes.",
+                  }
+                transfer_category:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "Where transactions and budgets of a deleted category go.",
+                  }
+                payees:
+                  {
+                    type: array,
+                    maxItems: 100,
+                    items: { type: string, maxLength: 200 },
+                    description: "payee_merge: the payees that disappear.",
+                  }
+                into:
+                  {
+                    type: string,
+                    maxLength: 200,
+                    description: "payee_merge: the payee that stays.",
+                  }
+                month: { type: string, maxLength: 7, description: "note_set: YYYY-MM" }
+                note:
+                  {
+                    type: string,
+                    maxLength: 5000,
+                    description: "note_set: the whole note, Markdown; empty clears it.",
+                  }
+              required: [action]
+              additionalProperties: false
         required: [action]
         additionalProperties: false
     - name: schedules.change

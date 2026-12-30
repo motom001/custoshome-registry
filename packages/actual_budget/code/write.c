@@ -786,16 +786,21 @@ static void payee_change(const char *action, const kit_json *in) {
     const row *into = read_own_payee(in, "into");
     const kit_json *list = kit_json_get(in, "payees");
     if (into && !kit_json_first(list)) wrong("payees is missing.");
+    int merged = 0;
     for (const kit_json *e = kit_json_first(list); e && !problem; e = kit_json_next(e)) {
       const char *why = NULL;
       const row *p = by_name(T_PAYEES, kit_json_text(e, ""), EXACT, &why);
       if (!p) wrong(why);
       else if (text_of(p, PAY_ACCOUNT)) wrong(text_f("%s belongs to an account and stays as it is.", payee_label(p->id)));
       if (problem || p == into) continue;
-      kit_addf(&lines, "- payee %s (%d transaction%s) goes into %s\n", payee_label(p->id), payee_uses(p), plural(payee_uses(p)), payee_label(into->id));
+      if (!merged++) kit_addf(&lines, "- payee %s takes over: ", payee_label(into->id));
+      kit_addf(&lines, "%s%s (%d transaction%s)", merged > 1 ? ", " : "", payee_label(p->id), payee_uses(p), plural(payee_uses(p)));
       each_row(T_PAYEE_MAP, r) if (same_text(text_of(r, MAP_TO), p->id)) set_text(T_PAYEE_MAP, r->id, MAP_TO, into->id);
       set_number(T_PAYEES, p->id, DEAD, 1);
+      for (int i = 0; i < transaction_count; i++) /* what comes later in the same call counts them there */
+        if (same_text(transactions[i].payee, p->id)) transactions[i].payee = into->id;
     }
+    if (merged) kit_add(&lines, "\n");
     return;
   }
   const row *p = read_own_payee(in, "payee");
@@ -843,7 +848,7 @@ static void note_set(const kit_json *in) {
   kit_addf(&lines, "- note of %s: \"%s\" → \"%s\"\n", what ? what : "?", old ? old : "", note);
 }
 
-static int32_t setup_change(const kit_json *in) {
+static void setup_one(const kit_json *in) {
   const char *action = in_text(in, "action", "");
   if (!strcmp(action, "account_create")) account_create(in);
   else if (!strncmp(action, "account_", 8)) account_change(action, in);
@@ -851,7 +856,54 @@ static int32_t setup_change(const kit_json *in) {
   else if (!strcmp(action, "group_delete") || !strncmp(action, "category_", 9)) category_change(action, in);
   else if (!strncmp(action, "payee_", 6)) payee_change(action, in);
   else if (!strcmp(action, "note_set")) note_set(in);
-  else wrong("Unknown action.");
+  else wrong(*action ? "Unknown action." : "action is missing.");
+}
+
+/* "3 changes: 2 payee_merge, 1 note_set": stands first, for a long list may not be shown whole to the person. */
+static void add_overview(const kit_json *list, int n) {
+  kit_text all = lines;
+  lines = kit_text_new(KIT_RESULT_MAX - 400);
+  kit_addf(&lines, "%d change%s: ", n, plural(n));
+  int kinds = 0;
+  for (const kit_json *c = kit_json_first(list); c; c = kit_json_next(c)) {
+    const char *action = in_text(c, "action", "");
+    int before = 0, count = 0;
+    for (const kit_json *o = kit_json_first(list), *seen = o; o; o = kit_json_next(o)) {
+      if (o == c) seen = NULL; /* from here on it is this one or later */
+      if (strcmp(in_text(o, "action", ""), action)) continue;
+      count++;
+      if (seen) before++;
+    }
+    if (!before) kit_addf(&lines, "%s%d %s", kinds++ ? ", " : "", count, action);
+  }
+  kit_add(&lines, "\n");
+  kit_add(&lines, all.data);
+}
+
+/* Many changes in one go. Each sees what the ones before it did; all that does not fit is told at once. */
+static void setup_many(const kit_json *list) {
+  kit_text all = kit_text_new(4000);
+  int n = 0, wrongs = 0, stale = 0;
+  if (!kit_json_first(list)) wrong("changes is missing.");
+  for (const kit_json *c = kit_json_first(list); c && wrongs < 20; c = kit_json_next(c)) {
+    const char *action = in_text(c, "action", "");
+    int before = change_count;
+    if (stale) sums_budget();
+    setup_one(c);
+    /* Payees, names and notes move no money. */
+    stale = change_count != before && strncmp(action, "payee_", 6) && strcmp(action, "account_rename") && strcmp(action, "note_set");
+    n++;
+    if (!problem) continue;
+    kit_addf(&all, "%sChange %d: %s", wrongs++ ? "\n" : "", n, problem);
+    problem = NULL;
+  }
+  if (wrongs) wrong(all.data);
+  else if (change_count) add_overview(list, n);
+}
+
+static int32_t setup_change(const kit_json *in) {
+  if (!strcmp(in_text(in, "action", ""), "many")) setup_many(kit_json_get(in, "changes"));
+  else setup_one(in);
   return done(NULL);
 }
 

@@ -544,6 +544,51 @@ describe("changing", () => {
     ).toContain("(1 transaction)");
     expect(await actual.run("payees.list")).not.toContain("Landlord");
   });
+
+  it("tidies up many payees, categories, accounts and notes with one confirmation", async () => {
+    const changes = [
+      { action: "payee_merge", payees: ["Landlord"], into: "Employer" },
+      { action: "payee_rename", payee: "Employer", name: "Landlord" },
+      { action: "payee_rename", payee: "Corner shop", name: "Corner" },
+      { action: "category_create", name: "Snacks", group: "Home" },
+      { action: "category_delete", category: "Groceries", transfer_category: "Snacks" },
+      { action: "account_rename", account: "Cash", name: "Purse" },
+      { action: "note_set", account: "Purse", note: "In the drawer" },
+    ];
+    const preview = await actual.preview("setup.change", { action: "many", changes });
+    expect(preview).toContain(
+      ":\n7 changes: 1 payee_merge, 2 payee_rename, 1 category_create, 1 category_delete, 1 account_rename, 1 note_set\n- ",
+    );
+    expect(preview).toContain("- payee Employer takes over: Landlord (1 transaction)\n");
+    expect(preview).toContain("- payee Employer is now called Landlord\n");
+    expect(server.sent).toEqual([]);
+    const text = await actual.run("setup.change", { action: "many", changes });
+    expect(text).toBe(preview.replace("Preview, nothing is changed yet", "Done"));
+    expect(server.sent).toHaveLength(1);
+    const rows = rowsOf(server.sent[0]!);
+    expect(rows["payee_mapping/p-home"]).toEqual({ targetId: "p-work" });
+    expect(rows["payees/p-work"]).toEqual({ name: "Landlord" });
+    // The money of the deleted category goes to the one made in the same call.
+    expect(await actual.run("budget.get", { month: "2025-01" })).toContain(
+      "- Snacks: budgeted 500.00",
+    );
+  });
+
+  it("changes nothing when some of many do not fit, and says all of it", async () => {
+    const text = await nothing("setup.change", {
+      action: "many",
+      changes: [
+        { action: "payee_merge", payees: ["Landlord"], into: "Employer" },
+        { action: "payee_delete", payee: "Employer" },
+        { action: "payee_rename", payee: "Nobody", name: "Somebody" },
+        { action: "payee_rename", payee: "Employer", name: "Corner shop" },
+      ],
+    });
+    expect(text).toMatch(/Change 2: Employer is used by \d+ transactions; merge it/);
+    expect(text).toContain('Change 3: There is no payee "Nobody".');
+    expect(text).toContain('Change 4: There is already "Corner shop"');
+    expect(await nothing("setup.change", { action: "many" })).toContain("changes is missing");
+  });
 });
 
 /** A monthly instalment far ahead, so that the tests do not depend on today. */

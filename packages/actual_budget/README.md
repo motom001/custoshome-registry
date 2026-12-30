@@ -35,7 +35,7 @@ For several budgets add one connection each. With `https` and a self-signed cert
 | `actual_budget.schedules.list`      | planned and recurring transactions with rhythm and end, what is overdue                                      |
 | `actual_budget.transactions.change` | add, change and delete up to 100 transactions at once, with splits and transfers                             |
 | `actual_budget.budget.change`       | set and move amounts, copy last month, keep overspending in the category, hold money for next month          |
-| `actual_budget.setup.change`        | create, rename, close and merge accounts, categories and payees; write notes                                 |
+| `actual_budget.setup.change`        | create, rename, close and merge accounts, categories and payees; write notes; up to 200 changes at once      |
 | `actual_budget.schedules.change`    | add, change and delete up to 100 schedules at once: amount, payee, account, next date, rhythm, weekends, end |
 | `actual_budget.rules.change`        | add, change and delete up to 100 rules at once, with conditions and actions                                  |
 
@@ -44,6 +44,7 @@ For several budgets add one connection each. With `https` and a self-signed cert
 - **All or nothing:** when one entry of a list does not fit, nothing is changed. Everything else that goes with a change, such as the other side of a transfer or the parts of a split, goes along.
 - **Undo:** Actual's own undo does not know changes of the package. Make a backup in Actual (Settings, Export data) before large changes.
 - **Rules** of Actual are not applied to transactions the package adds. The preview says when a transaction has no category and where the last one with this payee went.
+- **Tidying up payees:** merging, renaming and deleting many of them, also mixed, is one call with one confirmation (`many`). The changes run in order, so a payee can first take in others and then get its clean name. If some do not fit, nothing is changed and you see all the reasons at once.
 - **Schedules:** what you do not name stays as it is, so the end of several instalments can be changed in one go. When only the end changes, the coming date stays, too, also one that is overdue. An end after a number of times counts from the first day; a new date starts the count anew.
 - **Rules that belong to a schedule** are neither changed nor deleted by `rules.change`; change the schedule instead. Rules that split transactions or use templates get new actions only in Actual.
 - **Money going out is negative,** as in Actual. "This month" and "today" follow the clock in UTC.
