@@ -69,6 +69,11 @@ packages:
         pattern: "## (v[\\d.]+) API changes"
         known: "v1.57"
 
+  domuspagina:
+    docs: https://github.com/motom001/domuspagina
+    note: own app; its tools come live from the MCP server of DomusPagina, nothing fixed to watch
+    watch: []
+
   domusvox:
     docs: https://github.com/motom001/custoshome-registry/tree/main/packages/domusvox
     note: own app; its tools come live from the MCP server of DomusVox, nothing fixed to watch
