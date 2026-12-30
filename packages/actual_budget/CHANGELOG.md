@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Payees, categories, groups, accounts and notes: up to 200 changes in one call with one preview and one confirmation, also mixed (`setup.change` with `many`). Before, each needed its own.
+- What does not fit in such a list is told all at once.
+
 ## 0.2.0
 
 - Schedules can be added, changed and deleted, up to 100 at once: name, amount, payee, account, next date, rhythm, weekends, end and whether Actual enters them itself (`schedules.change`).

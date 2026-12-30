@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.0
+
+- Empfänger, Kategorien, Gruppen, Konten und Notizen: bis zu 200 Änderungen in einem Aufruf mit einer Vorschau und einer Bestätigung, auch gemischt (`setup.change` mit `many`). Bisher brauchte jede ihre eigene.
+- Was in einer solchen Liste nicht passt, wird auf einmal genannt.
+
 ## 0.2.0
 
 - Terminpläne lassen sich anlegen, ändern und löschen, bis zu 100 auf einmal: Name, Betrag, Empfänger, Konto, nächster Termin, Rhythmus, Wochenenden, Ende und ob Actual sie selbst bucht (`schedules.change`).
