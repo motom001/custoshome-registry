@@ -12,4 +12,12 @@ read:
   - "^list_(sites|files)$"
   - "^read_file$"
   - "^show_log$"
+# upload_link answers with an address good for one ZIP file. The assistant never gets it: it hands the file to CustosHome,
+# which asks the person and then sends the file there itself, below the address in the settings. Needs a CustosHome with
+# uploads (custoshome #162); an older one ignores this and passes the address of DomusPagina on, as before.
+uploads:
+  - tool: upload_link
+    path: '/upload/[\w-]+'
+    maxMB: 50
+    endings: [zip]
 limit: 60000
