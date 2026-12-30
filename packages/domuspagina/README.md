@@ -15,6 +15,6 @@ They appear as `domuspagina.sites.<tool>`.
 - **Reading** (`list_sites`, `list_files`, `read_file`, `show_log`): open to a new connection.
 - **Changing** (`publish_files`, `upload_link`, `restart_site`, `go_back`): a new connection does not see them. Allow them in the rights matrix; then each call shows a preview and waits for your confirmation.
 
-`publish_files` sends only the changed files. For a whole ZIP file `upload_link` gives an address that is good once and for ten minutes; the ZIP file goes straight to DomusPagina, not through CustosHome. A new version takes over only once it answers, and the versions before stay.
+`publish_files` sends only the changed files. A whole ZIP file (at most 50 MB) goes through CustosHome with `upload_link`: the assistant sends it to an address of CustosHome, you see its name and size under **Approvals**, and after your yes CustosHome passes it on. If the assistant cannot reach that address, you drop the file into the request yourself. A new version takes over only once it answers, and the versions before stay.
 
 The assistant cannot remove a page and never sees secret settings such as keys; a person fills those in in DomusPagina.
