@@ -177,6 +177,15 @@ const labels = (service: string, more: object = {}) => ({
   ...more,
 });
 const STATES = [
+  // Kept by an update: no service of its own that is down.
+  {
+    Names: ["/garden-custoshome-old"],
+    Image: "example/garden:1",
+    ImageID: id("a"),
+    State: "exited",
+    Status: "Exited (0) 2 minutes ago",
+    Labels: {},
+  },
   {
     Id: "aa11",
     Names: ["/garden"],
@@ -229,6 +238,8 @@ let refused = false;
 /** Whether the proxy lets images be removed, as CustosHome does for this package; others refuse it. */
 let removing = false;
 const deleted: string[] = [];
+/** What CustosHome answers to a step of an update; without it, the proxy knows no such steps. */
+let updating: { status: number; body: unknown } | null = null;
 
 let server: Server;
 let proxy: string;
@@ -243,6 +254,10 @@ beforeAll(async () => {
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? "/", "http://proxy");
+    if (updating && url.pathname.startsWith("/custoshome/")) {
+      res.statusCode = updating.status;
+      return json(updating.body);
+    }
     if (req.method === "DELETE" && removing) {
       if (req.url === `/images/${id("e")}`) {
         res.statusCode = 409;
@@ -353,14 +368,25 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await tools.get(name)!.run(input)).text;
 
 describe("docker package", () => {
-  it("offers fourteen tools, only images.remove changes something", () => {
+  const CHANGES = [
+    "docker.containers.forget",
+    "docker.containers.replace",
+    "docker.containers.restore",
+    "docker.images.pull",
+    "docker.images.remove",
+  ];
+  it("offers nineteen tools; what changes something is locked until allowed", () => {
     expect([...tools.keys()].sort()).toEqual([
+      "docker.containers.forget",
       "docker.containers.inspect",
       "docker.containers.list",
       "docker.containers.logs",
+      "docker.containers.replace",
+      "docker.containers.restore",
       "docker.containers.stats",
       "docker.discovery.findings",
       "docker.images.list",
+      "docker.images.pull",
       "docker.images.remove",
       "docker.networks.list",
       "docker.projects.compose",
@@ -368,11 +394,13 @@ describe("docker package", () => {
       "docker.service.items",
       "docker.service.sensors",
       "docker.system.info",
+      "docker.updates.list",
       "docker.volumes.list",
     ]);
     for (const [name, t] of tools) {
-      expect(t.kind, name).toBe(name === "docker.images.remove" ? "write" : "read");
-      expect(Boolean(t.preview), name).toBe(name === "docker.images.remove");
+      expect(t.kind, name).toBe(CHANGES.includes(name) ? "write" : "read");
+      expect(Boolean(t.preview), name).toBe(CHANGES.includes(name));
+      if (CHANGES.includes(name)) expect(t.assistant, name).toBe("none");
     }
   });
 
@@ -770,6 +798,117 @@ describe("docker package", () => {
     expect(await run("docker.projects.compose", { project: "nothing" })).toBe(
       "No compose stack named nothing.",
     );
+  });
+});
+
+describe("updating a container", () => {
+  const PLAN = {
+    step: "replace",
+    container: "weather",
+    image: "example/weather:1.2",
+    to: "example/weather:1.3",
+    image_id: id("b"),
+    to_id: id("c"),
+    kept: "weather-custoshome-old",
+  };
+  const input = { container: "weather", tag: "1.3" };
+  beforeEach(() => {
+    asked.length = 0;
+    updating = null;
+  });
+  afterAll(() => {
+    updating = null;
+  });
+
+  it("previews with a request that only reads", async () => {
+    updating = { status: 200, body: PLAN };
+    const p = String(await tools.get("docker.containers.replace")!.preview!(input));
+    expect(p).toContain(
+      "Would move weather from example/weather:1.2 (bbbbbbbbbbbb) to example/weather:1.3 (cccccccccccc).",
+    );
+    expect(p).toContain("kept, stopped, as weather-custoshome-old");
+    expect(p).toContain("back up first");
+    expect(asked).toEqual(["GET /custoshome/containers/weather/replace?tag=1.3"]);
+  });
+
+  it("takes each step and names its job", async () => {
+    updating = { status: 202, body: { ...PLAN, job: 7 } };
+    for (const [tool, step, says] of [
+      ["images.pull", "pull?tag=1.3", "Pulling the image example/weather:1.3 for weather"],
+      ["containers.replace", "replace?tag=1.3", "Moving weather from"],
+      ["containers.restore", "restore", "Bringing back the old container of weather"],
+      ["containers.forget", "forget", "Removing weather-custoshome-old"],
+    ] as const) {
+      asked.length = 0;
+      const r = await tools
+        .get(`docker.${tool}`)!
+        .run(step.includes("tag") ? input : { container: "weather" });
+      expect(asked).toEqual([`POST /custoshome/containers/weather/${step}`]);
+      expect(r.text).toContain(says);
+      expect(r.text).toContain("updates.list says when job 7 is done");
+      expect(r.data).toMatchObject({ container: "weather", job: 7 });
+      expect(r.failed).not.toBe(true);
+    }
+  });
+
+  it("passes on why CustosHome refuses, and says when it is too old", async () => {
+    const replace = tools.get("docker.containers.replace")!;
+    updating = { status: 409, body: { message: "weather does not run." } };
+    const r = await replace.run(input);
+    expect(r).toMatchObject({ failed: true, text: "weather does not run. Nothing was changed." });
+    updating = {
+      status: 403,
+      body: { message: "refused by CustosHome: path not on the reading list" },
+    };
+    expect((await replace.run(input)).text).toContain("update CustosHome first");
+    updating = null;
+    expect((await replace.run(input)).failed).toBe(true);
+  });
+
+  it("sends nothing for a name or tag that is none", async () => {
+    for (const bad of [
+      { container: "../weather" },
+      { container: "weather", tag: "1.3&image=evil" },
+      { container: "weather", tag: "evil:1" },
+    ])
+      expect((await tools.get("docker.containers.replace")!.run(bad)).failed).toBe(true);
+    expect(asked).toEqual([]);
+  });
+
+  it("lists what runs and what is kept", async () => {
+    updating = {
+      status: 200,
+      body: {
+        jobs: [
+          {
+            id: 7,
+            step: "pull",
+            container: "weather",
+            image: "example/weather:1.3",
+            state: "failed",
+            says: "no space left on device.",
+            started: "2026-12-31T10:00:00.000Z",
+            ended: "2026-12-31T10:01:00.000Z",
+          },
+        ],
+        kept: [
+          {
+            container: "garden",
+            image: "example/garden:2",
+            state: "running",
+            status: "Up 2 minutes (healthy)",
+            kept: "garden-custoshome-old",
+            kept_image: "example/garden:1",
+          },
+        ],
+      },
+    };
+    const r = await tools.get("docker.updates.list")!.run({});
+    expect(r.text).toContain("job 7, pull weather: failed, no space left on device.");
+    expect(r.text).toContain("garden-custoshome-old with example/garden:1, for garden");
+    expect(r.data).toEqual(updating.body);
+    updating = null;
+    expect((await tools.get("docker.updates.list")!.run({})).failed).toBe(true);
   });
 });
 
