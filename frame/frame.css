@@ -116,7 +116,7 @@
 }
 .ch-cols {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+  grid-template-columns: 1.8fr 1fr 1fr 1fr;
   gap: 28px;
 }
 .ch-foot h2 {
@@ -128,7 +128,7 @@
 .ch-foot p {
   margin: 0;
 }
-.ch-brand + p {
+.ch-brand ~ p {
   margin-top: 12px;
 }
 .ch-foot ul {
