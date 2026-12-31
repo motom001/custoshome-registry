@@ -1,6 +1,0 @@
-# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
-# Found by the package network_discovery (mDNS).
-- key: "mdns:_smb._tcp"
-  name: Windows share (SMB)
-  de: { name: Windows-Freigabe (SMB) }
-  values: { server: "{host}:{port}" }

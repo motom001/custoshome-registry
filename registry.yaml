@@ -70,7 +70,6 @@ website:
     printer: printer
     reolink: cctv
     sftp: folder-lock
-    smb: folder-open
     tls_check: shield-check
     tvheadend: tv
     ugreen: hard-drive
