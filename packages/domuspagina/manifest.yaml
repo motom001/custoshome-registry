@@ -8,7 +8,7 @@ description: Passes the tools of DomusPagina's own MCP server through, so the as
 de:
   name: DomusPagina
   description: Reicht die Werkzeuge des MCP-Servers von DomusPagina durch, damit der Assistent die kleinen Seiten des Zuhauses liest und neue Fassungen veröffentlicht, mit den Rechten und Bestätigungen von CustosHome.
-version: 0.1.0
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001

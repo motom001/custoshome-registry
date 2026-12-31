@@ -17,6 +17,7 @@ const upstream = read("contents/upstream.yaml") as {
   separator?: string;
   other: string;
   read: string[];
+  uploads: { tool: string; path: string; maxMB: number; endings: string[] }[];
 };
 const reads = (tool: string) => upstream.read.some((r) => new RegExp(r, "u").test(tool));
 
@@ -31,6 +32,15 @@ describe("domuspagina pass-through", () => {
     expect(upstream.path).toBe("/mcp");
     expect(upstream.signIn.kind).toBe("token");
     expect(types[upstream.signIn.setting]).toBe("secret");
+  });
+
+  it("lets CustosHome pass a ZIP file on to the address DomusPagina names", () => {
+    expect(upstream.uploads).toHaveLength(1);
+    const [upload] = upstream.uploads;
+    expect(upload).toMatchObject({ tool: "upload_link", maxMB: 50, endings: ["zip"] });
+    const path = new RegExp(`(?:${upload!.path})$`, "u");
+    expect(path.exec("/upload/made-up_token123")?.[0]).toBe("/upload/made-up_token123");
+    expect(path.test("/upload/made-up/../mcp")).toBe(false);
   });
 
   it("puts every tool into the group sites", () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- More names count as secrets and stay hidden: every value whose name ends with key (such as WEP and encryption keys) and SNMP communities.
+
 ## 0.4.2
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

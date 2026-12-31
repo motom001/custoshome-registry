@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- The keys of Z-Wave, Zigbee and Thread networks are hidden in every answer, also as a list or deep inside, and so are lists of secrets.
+
 ## 0.6.0
 
 - Set up a whole home through the assistant: `home_assistant.setup.change` creates, changes and deletes up to 100 floors, areas, labels, categories, helpers, zones, people, tags, dashboards, resources, credentials, blueprints, entities, devices or integrations in one call, with one preview and one confirmation. Nothing is created twice, and one entry that fails does not stop the others.
