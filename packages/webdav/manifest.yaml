@@ -8,7 +8,7 @@ description: Lists, stores and downloads files on your NAS and servers over WebD
 de:
   name: Dateien über WebDAV
   description: Listet Dateien auf deinem NAS und deinen Servern über WebDAV auf, legt welche ab und lädt sie herunter, nur unterhalb des Ordners, den du einträgst, und mit den Rechten und Bestätigungen von CustosHome.
-version: 0.1.0
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
