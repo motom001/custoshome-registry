@@ -18,6 +18,7 @@ describe("home_assistant manifest", () => {
   it("brings code with an address and a sealed token, and no pass-through any more", () => {
     expect(manifest.contents).toEqual({
       home: "contents/home.yaml",
+      service: "contents/service.yaml",
       discovery: "contents/discovery.yaml",
     });
     const types = Object.fromEntries(manifest.code.settings.map((s) => [s.key, s.type]));
@@ -25,7 +26,7 @@ describe("home_assistant manifest", () => {
     expect(manifest.code.addresses).toEqual(["url"]);
   });
 
-  it("keeps the tool count small: 18 tools for all of Home Assistant", () => {
-    expect(manifest.code.tools).toHaveLength(18);
+  it("keeps the tool count small: 20 tools for all of Home Assistant", () => {
+    expect(manifest.code.tools).toHaveLength(20);
   });
 });

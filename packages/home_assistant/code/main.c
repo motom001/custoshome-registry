@@ -29,6 +29,9 @@ IMPORT("net") int32_t basis_net(const char *json, int32_t len, const char *body,
 IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
+
+#include "service.h"
+
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 /* The result may hold at most 64,000 characters: text and data share it. */
@@ -2885,6 +2888,114 @@ static int32_t automations_change(const JValue *input) {
 
 /* ---- ABI ---- */
 
+/* ---- How Home Assistant is doing (service 1, ADR 0004 of CustosHome) ---- */
+
+#define CORE "home_assistant:core"
+
+static int32_t service_unreadable(const char *question, int32_t status) {
+  service_begin(question);
+  if (strcmp(question, "items")) return service_send(1);
+  ServiceItem it = service_item(CORE, "Home Assistant", "app");
+  char detail[40];
+  snprintf(detail, sizeof detail, "HTTP %d", (int)status);
+  if (status == 401 || status == 403) service_because(&it, "unknown", "access_denied", NULL);
+  else if (status == -2) service_because(&it, "unknown", "certificate_changed", NULL);
+  else if (status < 0) service_because(&it, "down", "not_reachable", NULL);
+  else service_because(&it, "unknown", "answer_unusable", detail);
+  service_put(&it);
+  return service_send(1);
+}
+
+/* What only the WebSocket API tells; -1: this user may not read it, or it did not answer. */
+typedef struct {
+  int repairs, urgent, failed;
+  char domains[160]; /* the integrations that failed, by domain: their titles can be names or addresses */
+} Troubles;
+
+static Troubles troubles(void) {
+  Troubles x = {.repairs = -1, .urgent = -1, .failed = -1};
+  const char *cmds[] = {"{\"type\":\"repairs/list_issues\"}", "{\"type\":\"config_entries/get\"}"};
+  if (!ws_run(cmds, 2)) return x;
+  JValue *issues = ws_ok(0) ? json_get(ws_res(0), "issues") : NULL;
+  if (issues && issues->type == J_ARRAY) {
+    x.repairs = x.urgent = 0;
+    for (JValue *i = issues->child; i; i = i->next) {
+      if (json_str(i, "dismissed_version", NULL) || json_true(i, "ignored")) continue;
+      x.repairs++;
+      x.urgent += is(json_str(i, "severity", ""), "critical") || is(json_str(i, "severity", ""), "error");
+    }
+  }
+  JValue *entries = ws_ok(1) ? ws_res(1) : NULL;
+  if (entries && entries->type == J_ARRAY) {
+    x.failed = 0;
+    for (JValue *e = entries->child; e; e = e->next) {
+      const char *state = json_str(e, "state", "");
+      if (json_str(e, "disabled_by", NULL) || !(is(state, "setup_error") || is(state, "setup_retry") ||
+                                                is(state, "migration_error") || is(state, "failed_unload")))
+        continue;
+      size_t n = strlen(x.domains);
+      const char *domain = json_str(e, "domain", "?");
+      if (!strstr(x.domains, domain) && n + strlen(domain) + 3 < sizeof x.domains)
+        snprintf(x.domains + n, sizeof x.domains - n, "%s%s", n ? ", " : "", domain);
+      x.failed++;
+    }
+  }
+  return x;
+}
+
+static int32_t service_items(void) {
+  int32_t status;
+  JValue *config = call("GET", "/api/config", NULL, &status);
+  if (!config) return service_unreadable("items", status);
+  ServiceItem it = service_item(CORE, "Home Assistant", "app");
+  it.version = json_str(config, "version", NULL);
+  it.github = "home-assistant/core";
+  /* What Home Assistant found out itself; there is no such entity without its Supervisor. */
+  JValue *update = call("GET", "/api/states/update.home_assistant_core_update", NULL, &status);
+  if (is(json_str(update, "state", ""), "on") || is(json_str(update, "state", ""), "off")) {
+    it.reported = 1;
+    it.update = is(json_str(update, "state", ""), "on");
+    if (it.update) it.newest = json_str(json_get(update, "attributes"), "latest_version", NULL);
+  }
+  const char *state = json_str(config, "state", NULL);
+  if (state && strcmp(state, "RUNNING")) service_because(&it, "unknown", "starting", state);
+  Troubles x = troubles();
+  if (x.failed > 0) service_because(&it, "degraded", "integration_failed", x.domains);
+  if (x.urgent > 0) {
+    char detail[20];
+    snprintf(detail, sizeof detail, "%d", x.urgent);
+    service_because(&it, "degraded", "repair_needed", detail);
+  }
+  service_begin("items");
+  service_put(&it);
+  return service_send(0);
+}
+
+static int32_t service_sensors(void) {
+  int32_t status;
+  if (!load(&status)) return service_unreadable("sensors", status);
+  int devices = 0, off = 0, updates = 0;
+  for (JValue *e = states->child; e; e = e->next) {
+    if (is_device(e)) {
+      devices++;
+      off += !reachable(e);
+    }
+    updates += domain_is(json_str(e, "entity_id", ""), "update") && is(json_str(e, "state", ""), "on");
+  }
+  Troubles x = troubles();
+  service_begin("sensors");
+  service_number("home_assistant:updates", CORE, "Updates waiting", "Wartende Updates", 1, updates, NULL,
+                 "{\"max\":0}");
+  service_number("home_assistant:repairs", CORE, "Open repairs", "Offene Reparaturen", x.repairs >= 0, x.repairs, NULL,
+                 "{\"max\":0}");
+  service_number("home_assistant:failed_integrations", CORE, "Integrations that do not load",
+                 "Integrationen, die nicht laden", x.failed >= 0, x.failed, NULL, "{\"max\":0}");
+  service_number("home_assistant:devices", CORE, "Devices", "Geräte", 1, devices, NULL, NULL);
+  service_number("home_assistant:unreachable", CORE, "Devices not reachable", "Nicht erreichbare Geräte", 1, off, NULL,
+                 NULL);
+  return service_send(0);
+}
+
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
 
 /* The package reacts to no event of the app. */
@@ -2917,6 +3028,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "history.get")) return history_get(in);
   if (!strcmp(tool, "system.info")) return system_info();
   preview_mode = json_true(call_json, "preview");
+  if (!strcmp(tool, "service.items")) return service_items();
+  if (!strcmp(tool, "service.sensors")) return service_sensors();
   if (!strcmp(tool, "config.read")) return config_read(in);
   if (!strcmp(tool, "automations.read")) return automations_read(in);
   if (!strcmp(tool, "data.read")) return data_read(in);

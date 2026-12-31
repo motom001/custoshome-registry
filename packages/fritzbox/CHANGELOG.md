@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- New tools `service.items` and `service.sensors`: the state and the reason of the box, the internet and the telephony, FRITZ!OS, speed and quality of the line, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.
+- New tools `service.wifi` (devices of each Wi-Fi network with its name) and `service.phones` (which phone numbers are registered, which handsets are connected), apart from the rest so you can allow them one by one.
+
 ## 0.1.5
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

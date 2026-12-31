@@ -1,0 +1,94 @@
+# What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
+# schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
+- { key: "service.items:1", name: "State of Home Assistant", tool: service.items }
+- { key: "service.sensors:1", name: "Numbers of Home Assistant", tool: service.sensors }
+- key: "service.help.not_reachable:1"
+  name: "Home Assistant does not answer"
+  means: "CustosHome does not reach Home Assistant in the home network."
+  steps:
+    - "Check that the device or container Home Assistant runs on is on."
+    - "Check that the address in the settings of the connection is right."
+    - "Restart Home Assistant."
+  de:
+    name: "Home Assistant antwortet nicht"
+    means: "CustosHome erreicht Home Assistant im Heimnetz nicht."
+    steps:
+      - "Prüfen, ob das Gerät oder der Container an ist, auf dem Home Assistant läuft."
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "Home Assistant neu starten."
+- key: "service.help.access_denied:1"
+  name: "Access refused"
+  means: "Home Assistant refuses the token of the connection. It may have been deleted."
+  steps:
+    - "Create a new long-lived access token in the profile of the Home Assistant user, under Security."
+    - "Enter it in the settings of the connection."
+  de:
+    name: "Zugriff abgelehnt"
+    means: "Home Assistant lehnt das Token der Verbindung ab. Vielleicht wurde es gelöscht."
+    steps:
+      - "Im Profil des Home-Assistant-Benutzers unter Sicherheit ein neues langlebiges Zugriffstoken anlegen."
+      - "Es in den Einstellungen der Verbindung eintragen."
+- key: "service.help.certificate_changed:1"
+  name: "Certificate not trusted"
+  means: "Home Assistant shows another certificate than the one CustosHome trusts, or none is trusted yet. CustosHome asks nothing until you decide."
+  steps:
+    - "Check whether you renewed the certificate or replaced the device."
+    - "If so, open the settings of the connection in CustosHome and trust the new certificate."
+    - "If not, find out what answers at this address before you trust it."
+  de:
+    name: "Zertifikat nicht vertraut"
+    means: "Home Assistant zeigt ein anderes Zertifikat als das, dem CustosHome vertraut, oder es ist noch keinem vertraut. CustosHome fragt nichts ab, bis du entscheidest."
+    steps:
+      - "Prüfen, ob du das Zertifikat erneuert oder das Gerät getauscht hast."
+      - "Falls ja, in CustosHome die Einstellungen der Verbindung öffnen und dem neuen Zertifikat vertrauen."
+      - "Falls nein, herausfinden, was unter dieser Adresse antwortet, bevor du ihm vertraust."
+- key: "service.help.answer_unusable:1"
+  name: "Answer not understood"
+  means: "Home Assistant answered with something the package does not understand, so the state is unknown."
+  steps:
+    - "Check that the address in the settings of the connection is the right one."
+    - "Check that Home Assistant and the package are up to date."
+  de:
+    name: "Antwort nicht verstanden"
+    means: "Home Assistant hat etwas geantwortet, was das Paket nicht versteht. Der Zustand ist deshalb unbekannt."
+    steps:
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "Prüfen, ob Home Assistant und das Paket aktuell sind."
+- key: "service.help.starting:1"
+  name: "Home Assistant is not ready"
+  means: "Home Assistant is starting or shutting down. Until it runs, its values say little."
+  steps:
+    - "Wait a few minutes and look again."
+    - "If it stays like this, look into the log of Home Assistant."
+  de:
+    name: "Home Assistant ist nicht bereit"
+    means: "Home Assistant startet gerade oder fährt herunter. Bis es läuft, sagen seine Werte wenig."
+    steps:
+      - "Ein paar Minuten warten und wieder nachsehen."
+      - "Bleibt es dabei, ins Log von Home Assistant sehen."
+- key: "service.help.integration_failed:1"
+  name: "An integration does not load"
+  means: "Home Assistant runs, but at least one integration could not be set up. Its devices are missing or stand still."
+  steps:
+    - "Open Settings, Devices & services in Home Assistant and look for the integration with the error."
+    - "Check that its device or service is on and reachable."
+    - "Reload the integration."
+  de:
+    name: "Eine Integration lädt nicht"
+    means: "Home Assistant läuft, aber mindestens eine Integration ließ sich nicht einrichten. Ihre Geräte fehlen oder bleiben stehen."
+    steps:
+      - "In Home Assistant Einstellungen, Geräte & Dienste öffnen und die Integration mit dem Fehler suchen."
+      - "Prüfen, ob ihr Gerät oder Dienst an und erreichbar ist."
+      - "Die Integration neu laden."
+- key: "service.help.repair_needed:1"
+  name: "Home Assistant asks for a repair"
+  means: "Home Assistant found a serious problem and lists it under Repairs."
+  steps:
+    - "Open Settings, System, Repairs in Home Assistant."
+    - "Follow what the entry says."
+  de:
+    name: "Home Assistant bittet um eine Reparatur"
+    means: "Home Assistant hat ein ernstes Problem gefunden und führt es unter Reparaturen auf."
+    steps:
+      - "In Home Assistant Einstellungen, System, Reparaturen öffnen."
+      - "Dem folgen, was im Eintrag steht."

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.8.0
+
+- Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und laufende Version von Docker und jedem Container, und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Ein Container behält seine Kennung, wenn er neu angelegt wird. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+
 ## 0.7.1
 
 - Über `images.remove` entscheidet nur noch eine Stelle, die Berechtigungen: für KI-Assistenten gesperrt, bis du in der Zeile dieses Werkzeugs das **Löschen** erlaubst; das ganze Paket zu erlauben öffnet es nicht. Die Variable `CUSTOSHOME_DOCKER_REMOVE_IMAGES` entfällt; nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

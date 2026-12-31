@@ -11,6 +11,7 @@ import {
   readCode,
 } from "@basis-app/packages";
 import { type HomeTool, homeProblems } from "../../../scripts/home.ts";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -174,7 +175,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await call(name, input)).text;
 
 describe("home_assistant standard tools", () => {
-  it("offers the seven tools of level 1, all read-only", () => {
+  it("offers the nine tools of level 1, all read-only", () => {
     const level1 = [...tools.keys()].filter(
       (n) => n.split(".").length === 3 && !/\.(read|change)$/u.test(n),
     );
@@ -185,9 +186,39 @@ describe("home_assistant standard tools", () => {
       "home_assistant.history.get",
       "home_assistant.rooms.list",
       "home_assistant.scenes.list",
+      "home_assistant.service.items",
+      "home_assistant.service.sensors",
       "home_assistant.system.info",
     ]);
     expect(level1.every((n) => tools.get(n)!.kind === "read" && !tools.get(n)!.preview)).toBe(true);
+  });
+
+  it("says how it is doing without the WebSocket API too: what it cannot read stays unknown", async () => {
+    const { data } = await call("home_assistant.service.items");
+    expect(serviceProblems("items", data, "home_assistant")).toEqual([]);
+    expect(data).toEqual({
+      items: [
+        {
+          id: "home_assistant:core",
+          name: "Home Assistant",
+          kind: "app",
+          status: "ok",
+          reasons: [],
+          version: "2026.12.1",
+          lookup: { from: "github", repo: "home-assistant/core" },
+        },
+      ],
+    });
+    const sensors = await call("home_assistant.service.sensors");
+    expect(serviceProblems("sensors", sensors.data)).toEqual([]);
+    const values = (sensors.data as { sensors: Array<{ id: string; value: number }> }).sensors;
+    expect(values.map((s) => [s.id.slice("home_assistant:".length), s.value])).toEqual([
+      ["updates", 0],
+      ["repairs", null],
+      ["failed_integrations", null],
+      ["devices", 6],
+      ["unreachable", 1],
+    ]);
   });
 
   it("lists areas with their floor and devices", async () => {

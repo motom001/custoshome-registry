@@ -32,6 +32,9 @@ IMPORT("net") int32_t basis_net(const char *json, int32_t len, const char *body,
 IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
+
+#include "service.h"
+
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 IMPORT("store_read") int32_t basis_store_read(const char *key, int32_t key_len);
 IMPORT("store_write") int32_t basis_store_write(const char *key, int32_t key_len, const char *value, int32_t len);
@@ -2127,6 +2130,213 @@ static int32_t network_change(const JValue *input) {
 
 /* ---- ABI ---- */
 
+/* ---- How the network is doing (service 1, ADR 0004 of CustosHome) ---- */
+
+#define CONTROLLER "omada:controller"
+/* The newest firmware is one question per device; more than this many would take too long. */
+#define FIRMWARE_MAX 60
+
+/* The controller as the one item when it cannot be read; why is in `problem`. */
+static int32_t service_unreadable(const char *question) {
+  service_begin(question);
+  if (strcmp(question, "items")) return service_send(1);
+  ServiceItem it = service_item(CONTROLLER, "Omada Controller", "app");
+  if (contains(problem, "certificate")) service_because(&it, "unknown", "certificate_changed", NULL);
+  else if (contains(problem, "cannot be reached")) service_because(&it, "down", "not_reachable", NULL);
+  else if (contains(problem, "does not accept") || contains(problem, "refused"))
+    service_because(&it, "unknown", "access_denied", NULL);
+  else service_because(&it, "unknown", "answer_unusable", NULL);
+  service_put(&it);
+  return service_send(1);
+}
+
+static int several_sites(void) { return sites && sites->child && sites->child->next; }
+
+/* A name, with its site when there are several. */
+static void named(char *to, size_t size, const char *name, const JValue *site) {
+  if (several_sites()) snprintf(to, size, "%s (%s)", name, json_str(site, "name", "?"));
+  else snprintf(to, size, "%s", name);
+}
+
+/* The WAN ports of a gateway, or NULL. */
+static JValue *wan_ports(const JValue *site, const JValue *gateway) {
+  const char *mac = json_str(gateway, "mac", "");
+  if (strcmp(json_str(gateway, "type", ""), "gateway") || !safe_part(mac)) return NULL;
+  char path[300];
+  snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/gateways/%s/wan-status", omada_id, site_id(site), mac);
+  JValue *ports = json_get(get(path), "result");
+  return ports && ports->type == J_ARRAY ? ports->child : NULL;
+}
+
+/* Is this port an internet line? A port in the mode WAN is one even without its cable; where the controller names no
+ * mode, a port without link and address is a spare one. */
+static int is_line(const JValue *p) {
+  if (json_get(p, "mode")) return json_num(p, "mode", 1) == 0;
+  return json_num(p, "status", 0) == 1 || *json_str(p, "ip", "");
+}
+
+static void line_id(char *to, size_t size, const JValue *gateway, const JValue *p) {
+  const char *name = json_str(p, "name", json_str(p, "portDesc", "WAN"));
+  if (json_get(p, "port")) snprintf(to, size, "omada:wan/%s/%.0f", json_str(gateway, "mac", ""), json_num(p, "port", 0));
+  else snprintf(to, size, "omada:wan/%s/%s", json_str(gateway, "mac", ""), name);
+}
+
+static int line_online(const JValue *p) {
+  int linked = json_num(p, "status", 0) == 1;
+  return linked && json_num(p, "internetState", json_num(p, "internetStatus", linked)) == 1;
+}
+
+static int32_t service_items(const JValue *input) {
+  (void)input;
+  if (!load_sites()) return service_unreadable("items");
+  JValue *info = json_get(call("GET", "/api/info", NULL), "result");
+  service_begin("items");
+  ServiceItem controller = service_item(CONTROLLER, "Omada Controller", "app");
+  controller.version = json_str(info, "controllerVer", NULL);
+  int asked = 0;
+  Text unread = {.max = 150};
+  EACH_SITE(s, NULL) {
+    JValue *devices = site_devices(s);
+    if (!devices) add(&unread, "%s%s", unread.len ? ", " : "", json_str(s, "name", "?"));
+    for (JValue *d = devices ? devices->child : NULL; d; d = d->next) {
+      const char *mac = json_str(d, "mac", "");
+      if (!safe_part(mac)) continue;
+      char id[120], name[200], path[400];
+      snprintf(id, sizeof id, "omada:%s", mac);
+      named(name, sizeof name, json_str(d, "name", mac), s);
+      ServiceItem it = service_item(id, name, "device");
+      switch ((int)json_num(d, "status", -1)) {
+        case 1: break;
+        case 0: service_because(&it, "down", "disconnected", NULL); break;
+        case 2: service_because(&it, "unknown", "pending", NULL); break;
+        case 3: service_because(&it, "degraded", "heartbeat_missed", NULL); break;
+        case 4: service_because(&it, "degraded", "isolated", NULL); break;
+        default: service_because(&it, "unknown", "answer_unusable", NULL);
+      }
+      it.version = json_str(d, "firmwareVersion", NULL);
+      if (asked++ < FIRMWARE_MAX) {
+        snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/devices/%s/latest-firmware-info", omada_id, site_id(s),
+                 mac);
+        JValue *fw = json_get(get(path), "result");
+        const char *now = json_str(fw, "curFwVer", it.version), *last = json_str(fw, "lastFwVer", NULL);
+        if (now && last && *last) {
+          it.reported = 1;
+          it.update = strcmp(now, last) != 0;
+          if (it.update) it.newest = last;
+        }
+      }
+      service_put(&it);
+      for (JValue *p = wan_ports(s, d); p; p = p->next) {
+        if (!is_line(p)) continue;
+        char text[120];
+        line_id(id, sizeof id, d, p);
+        snprintf(text, sizeof text, "Internet %s", json_str(p, "name", json_str(p, "portDesc", "WAN")));
+        named(name, sizeof name, text, s);
+        ServiceItem line = service_item(id, name, "other");
+        if (json_num(p, "status", 0) != 1) service_because(&line, "down", "no_link", NULL);
+        else if (!line_online(p)) service_because(&line, "down", "internet_down", NULL);
+        service_put(&line);
+      }
+    }
+  }
+  if (unread.len) service_because(&controller, "unknown", "answer_unusable", unread.s);
+  service_put(&controller);
+  return service_send(0);
+}
+
+static int32_t service_sensors(const JValue *input) {
+  (void)input;
+  if (!load_sites()) return service_unreadable("sensors");
+  service_begin("sensors");
+  EACH_SITE(s, NULL) {
+    char path[300], id[200], name[200], de[200];
+    snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/dashboard/overview-diagram", omada_id, site_id(s));
+    JValue *o = json_get(get(path), "result");
+    static const struct {
+      const char *key, *field, *name, *de, *all;
+    } COUNTS[] = {
+        {"clients", "totalClientNum", "Connected clients", "Verbundene Clients", NULL},
+        {"clients_wired", "wiredClientNum", "Wired clients", "Clients am Kabel", NULL},
+        {"clients_wifi", "wirelessClientNum", "Wi-Fi clients", "Clients im WLAN", NULL},
+        {"guests", "guestNum", "Guests", "Gäste", NULL},
+        {"gateways", "connectedGatewayNum", "Connected gateways", "Verbundene Gateways", "totalGatewayNum"},
+        {"switches", "connectedSwitchNum", "Connected switches", "Verbundene Switches", "totalSwitchNum"},
+        {"access_points", "connectedApNum", "Connected access points", "Verbundene Access Points", "totalApNum"},
+    };
+    for (size_t i = 0; i < sizeof COUNTS / sizeof *COUNTS; i++) {
+      char normal[40];
+      snprintf(id, sizeof id, "omada:%s/%s", site_id(s), COUNTS[i].key);
+      named(name, sizeof name, COUNTS[i].name, s);
+      named(de, sizeof de, COUNTS[i].de, s);
+      int limit = COUNTS[i].all && json_get(o, COUNTS[i].all);
+      if (limit) snprintf(normal, sizeof normal, "{\"min\":%.0f}", json_num(o, COUNTS[i].all, 0));
+      service_number(id, CONTROLLER, name, de, json_get(o, COUNTS[i].field) != NULL, json_num(o, COUNTS[i].field, 0),
+                     NULL, limit ? normal : NULL);
+    }
+    JValue *devices = site_devices(s);
+    for (JValue *d = devices ? devices->child : NULL; d; d = d->next)
+      for (JValue *p = wan_ports(s, d); p; p = p->next) {
+        if (!is_line(p)) continue;
+        char line[120], text[150];
+        const char *port = json_str(p, "name", json_str(p, "portDesc", "WAN"));
+        line_id(line, sizeof line, d, p);
+        snprintf(id, sizeof id, "%s/online", line);
+        snprintf(text, sizeof text, "Internet %s online", port);
+        named(name, sizeof name, text, s);
+        service_flag(id, line, name, name, line_online(p), 1);
+        snprintf(id, sizeof id, "%s/latency", line);
+        snprintf(text, sizeof text, "Latency of %s", port);
+        named(name, sizeof name, text, s);
+        snprintf(text, sizeof text, "Latenz von %s", port);
+        named(de, sizeof de, text, s);
+        service_number(id, line, name, de, json_get(p, "latency") != NULL, json_num(p, "latency", 0), "ms", NULL);
+        snprintf(id, sizeof id, "%s/loss", line);
+        snprintf(text, sizeof text, "Packet loss of %s", port);
+        named(name, sizeof name, text, s);
+        snprintf(text, sizeof text, "Paketverlust von %s", port);
+        named(de, sizeof de, text, s);
+        service_number(id, line, name, de, json_get(p, "loss") != NULL, json_num(p, "loss", 0), "%", NULL);
+      }
+  }
+  return service_send(0);
+}
+
+/* The clients of the site at hand, for service_ssid. */
+static JValue *wifi_clients;
+static const JValue *wifi_site;
+
+/* One Wi-Fi network with how many clients it has now. */
+static int service_ssid(JValue *s, JValue *g, JValue *x, void *data) {
+  (void)g;
+  (void)data;
+  if (s != wifi_site) {
+    char path[300];
+    snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/clients", omada_id, site_id(s));
+    wifi_clients = get_all(path);
+    wifi_site = s;
+  }
+  const char *ssid = json_str(x, "name", "?");
+  int n = 0;
+  for (JValue *c = wifi_clients ? wifi_clients->child : NULL; c; c = c->next)
+    n += json_true(c, "wireless") && !strcmp(json_str(c, "ssid", ""), ssid);
+  char id[200], text[150], name[200], de[200];
+  snprintf(id, sizeof id, "omada:%s/wifi/%s", site_id(s), json_str(x, "id", json_str(x, "ssidId", ssid)));
+  snprintf(text, sizeof text, "Clients in %s", ssid);
+  named(name, sizeof name, text, s);
+  snprintf(text, sizeof text, "Clients im WLAN %s", ssid);
+  named(de, sizeof de, text, s);
+  service_number(id, CONTROLLER, name, de, wifi_clients != NULL, n, NULL, NULL);
+  return 0;
+}
+
+static int32_t service_wifi(const JValue *input) {
+  (void)input;
+  if (!load_sites()) return service_unreadable("sensors");
+  service_begin("sensors");
+  each_ssid(NULL, service_ssid, NULL, NULL);
+  return service_send(0);
+}
+
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
 
 /* The package reacts to no event of the app. */
@@ -2163,13 +2373,16 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
     return say("Client id and client secret of the Omada controller are missing in the settings of the package.");
   size_t n = strlen(address);
   while (n && address[n - 1] == '/') ((char *)address)[--n] = 0;
-  if (!find_omada_id())
+  const char *tool = json_str(request, "tool", "");
+  const char *question = !strcmp(tool, "service.items") ? "items" : !strncmp(tool, "service.", 8) ? "sensors" : NULL;
+  int known = find_omada_id();
+  if (question && (!known || !sign_in(0))) return service_unreadable(question);
+  if (!known)
     return say(*problem ? problem
                         : "The Omada controller did not name its id. Enter the Omada ID from Settings, Platform "
                           "Integration, Open API in the settings of the package.");
-  if (!sign_in(0)) return say(problem);
+  if (!question && !sign_in(0)) return say(problem);
 
-  const char *tool = json_str(request, "tool", "");
   const JValue *in = json_get(request, "input");
   preview_mode = json_true(request, "preview");
   static const struct {
@@ -2181,6 +2394,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
       {"network.read", network_read},         {"api.read", api_read},
       {"network.change", network_change},     {"api.change", api_change},
       {"discovery.findings", discovery_findings_tool},
+      {"service.items", service_items},       {"service.sensors", service_sensors},
+      {"service.wifi", service_wifi},
   };
   for (size_t i = 0; i < sizeof TOOLS / sizeof *TOOLS; i++)
     if (!strcmp(tool, TOOLS[i].name)) return TOOLS[i].run(in);

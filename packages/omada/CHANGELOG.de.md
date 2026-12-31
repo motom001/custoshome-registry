@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.5.0
+
+- Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und Firmware des Controllers, jedes Netzwerkgeräts und jeder Internetleitung, die Zahl der Clients und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+- Neues Werkzeug `service.wifi`: die Clients je WLAN mit dessen Namen, getrennt vom Rest, damit du es einzeln erlauben kannst.
+
 ## 0.4.3
 
 - Mehr Namen gelten als Geheimnis und bleiben ausgeblendet: jeder Wert, dessen Name auf key endet (etwa WEP- und Verschlüsselungs-Schlüssel), und SNMP-Communitys.

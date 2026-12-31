@@ -40,6 +40,9 @@ IMPORT("net_header") int32_t basis_net_header(const char *name, int32_t len);
 IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
+
+#include "service.h"
+
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 #define API "https://api.github.com"
@@ -2308,6 +2311,148 @@ static int32_t access_check(void) {
 
 /* ---- ABI ---- */
 
+/* ---- How the repositories are doing (service 1, ADR 0004 of CustosHome) ---- */
+
+/* So many repositories in one question: with more GitHub may take too long. */
+#define SERVICE_REPOS 10
+#define NEW_DAYS 7
+
+typedef struct {
+  int found, archived, alerts_off;
+  const char *trouble; /* the reason nothing is known, or NULL */
+  int alerts, critical, high, pulls, issues, fresh; /* -1: the token may not read it */
+} RepoState;
+static RepoState repo_states[REPOS_MAX];
+
+static int total_of(const JValue *repository, const char *key) {
+  const JValue *v = json_get(repository, key);
+  return v && v->type == J_OBJECT ? (int)json_num(v, "totalCount", -1) : -1;
+}
+
+/* Asks GraphQL for all repositories, ten at a time. A part the token may not read is null and stays unknown; the names
+ * went through valid_repo, so they hold nothing that could end their quotes. */
+static void load_repo_states(void) {
+  time_t since = time(NULL) - NEW_DAYS * 86400;
+  struct tm tm;
+  char from[32];
+  gmtime_r(&since, &tm);
+  strftime(from, sizeof from, "%Y-%m-%dT%H:%M:%SZ", &tm);
+  const char *stop = NULL;
+  for (int start = 0; start < repo_count; start += SERVICE_REPOS) {
+    int end = start + SERVICE_REPOS < repo_count ? start + SERVICE_REPOS : repo_count;
+    Text q = {0}, body = {0};
+    puts_(&q, "query{");
+    for (int i = start; i < end; i++) {
+      const char *slash = strchr(repos[i], '/');
+      add(&q,
+          "r%d:repository(owner:\"%.*s\",name:\"%s\",followRenames:false){isArchived hasVulnerabilityAlertsEnabled "
+          "pullRequests(states:OPEN){totalCount} issues(states:OPEN){totalCount} "
+          "fresh:issues(first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{createdAt}} "
+          "vulnerabilityAlerts(first:100,states:OPEN){totalCount nodes{securityVulnerability{severity}}}} ",
+          i, (int)(slash - repos[i]), repos[i], slash + 1);
+    }
+    puts_(&q, "}");
+    puts_(&body, "{\"query\":");
+    jstr(&body, str(&q));
+    puts_(&body, "}");
+    JValue *data = NULL;
+    if (!stop) {
+      Answer a = http("POST", "/graphql", body.s);
+      const JValue *first = a.status == 200 ? items_of(a.json, "errors") : NULL;
+      if (a.status == 200) data = json_get(a.json, "data");
+      if (a.limited || !strcmp(json_str(first, "type", ""), "RATE_LIMITED")) stop = "rate_limited";
+      else if (a.status == -2) stop = "certificate_changed";
+      else if (a.status < 0) stop = "not_reachable";
+      else if (a.status == 401 || a.status == 403) stop = "access_denied";
+      else if (!data || data->type != J_OBJECT) stop = "answer_unusable";
+    }
+    for (int i = start; i < end; i++) {
+      RepoState *r = &repo_states[i];
+      *r = (RepoState){.trouble = stop, .alerts = -1, .pulls = -1, .issues = -1, .fresh = -1};
+      char key[16];
+      snprintf(key, sizeof key, "r%d", i);
+      const JValue *v = stop ? NULL : json_get(data, key);
+      if (stop || !v || v->type != J_OBJECT) {
+        if (!stop) r->trouble = "repository_not_found";
+        continue;
+      }
+      r->found = 1;
+      r->archived = json_true(v, "isArchived");
+      const JValue *on = json_get(v, "hasVulnerabilityAlertsEnabled");
+      r->alerts_off = on && on->type == J_FALSE;
+      r->pulls = total_of(v, "pullRequests");
+      r->issues = total_of(v, "issues");
+      const JValue *fresh = json_get(v, "fresh");
+      if (fresh && fresh->type == J_OBJECT) {
+        r->fresh = 0;
+        /* Times of GitHub are all in UTC and of one length, so their text sorts like the time. */
+        for (JValue *n = items_of(fresh, "nodes"); n; n = n->next)
+          r->fresh += strcmp(json_str(n, "createdAt", ""), from) >= 0;
+      }
+      if (!r->alerts_off) r->alerts = total_of(v, "vulnerabilityAlerts");
+      for (JValue *n = items_of(json_get(v, "vulnerabilityAlerts"), "nodes"); n; n = n->next) {
+        const char *severity = path_str(n, "securityVulnerability", "severity", "");
+        r->critical += !strcmp(severity, "CRITICAL");
+        r->high += !strcmp(severity, "HIGH");
+      }
+    }
+  }
+}
+
+/* Whether nothing at all was read, so the answer counts as failed. */
+static int nothing_read(void) {
+  for (int i = 0; i < repo_count; i++)
+    if (repo_states[i].found) return 0;
+  return 1;
+}
+
+static int32_t service_items(void) {
+  load_repo_states();
+  service_begin("items");
+  for (int i = 0; i < repo_count; i++) {
+    const RepoState *r = &repo_states[i];
+    char id[300], detail[100];
+    snprintf(id, sizeof id, "github:%s", repos[i]);
+    ServiceItem it = service_item(id, repos[i], "repository");
+    if (r->trouble) service_because(&it, "unknown", r->trouble, NULL);
+    else if (!r->archived && r->alerts_off) service_because(&it, "unknown", "alerts_off", NULL);
+    else if (!r->archived && r->alerts < 0) service_because(&it, "unknown", "alerts_not_readable", NULL);
+    else if (!r->archived && r->alerts > 0) {
+      snprintf(detail, sizeof detail, "%d open, %d critical, %d high", r->alerts, r->critical, r->high);
+      service_because(&it, "degraded", "dependabot_alerts", detail);
+    }
+    service_put(&it);
+  }
+  return service_send(nothing_read());
+}
+
+static int32_t service_sensors(void) {
+  load_repo_states();
+  service_begin("sensors");
+  for (int i = 0; i < repo_count; i++) {
+    const RepoState *r = &repo_states[i];
+    if (!r->found) continue;
+    char item[300], id[340], name[300], de[300];
+    snprintf(item, sizeof item, "github:%s", repos[i]);
+    const struct {
+      const char *key, *name, *de, *normal;
+      int value;
+    } VALUES[] = {
+        {"alerts", "open Dependabot alerts", "offene Dependabot-Warnungen", "{\"max\":0}", r->alerts},
+        {"pulls", "open pull requests", "offene Pull Requests", NULL, r->pulls},
+        {"issues", "open issues", "offene Issues", NULL, r->issues},
+        {"new_issues", "new issues in 7 days", "neue Issues in 7 Tagen", NULL, r->fresh},
+    };
+    for (size_t k = 0; k < sizeof VALUES / sizeof *VALUES; k++) {
+      snprintf(id, sizeof id, "%s/%s", item, VALUES[k].key);
+      snprintf(name, sizeof name, "%s: %s", repos[i], VALUES[k].name);
+      snprintf(de, sizeof de, "%s: %s", repos[i], VALUES[k].de);
+      service_number(id, item, name, de, VALUES[k].value >= 0, VALUES[k].value, NULL, VALUES[k].normal);
+    }
+  }
+  return service_send(nothing_read());
+}
+
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
 
 /* The package reacts to no event of the app. */
@@ -2342,6 +2487,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
     return failed(&why);
   }
 
+  if (!strcmp(tool_name, "service.items")) return service_items();
+  if (!strcmp(tool_name, "service.sensors")) return service_sensors();
   if (!strcmp(tool_name, "access.check")) return access_check();
   if (!strcmp(tool_name, "code_scanning.list")) return code_list(in);
   if (!strcmp(tool_name, "code_scanning.get")) return code_get(in);

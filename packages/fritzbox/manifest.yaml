@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes an AVM FRITZ!Box in the home
 de:
   name: FRITZ!Box
   description: Liest und ändert, wo du es erlaubst, eine AVM FRITZ!Box im Heimnetz über TR-064, nie über MyFRITZ! oder eine andere Cloud (Internetleitung, WLAN, Geräte im Heimnetz, Mesh, Portfreigaben, DECT, Smart Home, Anrufe, Anrufbeantworter, Ereignisse, Updates und jede weitere Aktion von TR-064).
-version: 0.1.5
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -18,6 +18,7 @@ categories:
 icon: package
 dependencies: {}
 contents:
+  service: contents/service.yaml
   discovery: contents/discovery.yaml
 code:
   module: code/fritzbox.wasm
@@ -223,3 +224,35 @@ code:
         required:
           - action
         additionalProperties: false
+    - name: service.items
+      title: "State of the FRITZ!Box, internet and telephony"
+      de:
+        title: "Zustand von FRITZ!Box, Internet und Telefonie"
+        description: "Sagt, ob die Box antwortet, das Internet verbunden ist und die Internetrufnummern angemeldet sind, und warum nicht, mit FRITZ!OS und dem Update, das die Box selbst meldet. Sagt nur, wie viele Nummern nicht angemeldet sind, nicht welche. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says whether the box answers, the internet is connected and the internet phone numbers are registered, and why not, with FRITZ!OS and the update the box itself reports. Says only how many numbers are not registered, not which. In the shared language of service.items.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.sensors
+      title: "Numbers of the box and the internet line"
+      de:
+        title: "Zahlen der Box und der Internetleitung"
+        description: "Nennt die Geschwindigkeit der Leitung, den DSL-Störabstand, wie lange Box und Verbindung laufen und wie viele Geräte online sind. Ohne Namen und Rufnummern."
+      description: "Gives the speed of the line, the DSL noise margin, how long box and connection are up and how many devices are online. Without names and numbers. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.wifi
+      title: "Devices of each Wi-Fi network"
+      de:
+        title: "Geräte je WLAN"
+        description: "Sagt für jedes WLAN, ob es an ist und wie viele Geräte es hat, mit seinem Namen. Ein eigenes Werkzeug, damit du die Namen unter Berechtigungen für dich behalten kannst."
+      description: "Says for every Wi-Fi network whether it is on and how many devices it has, with its name. A tool of its own, so you can keep the names to yourself under Rights. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.phones
+      title: "Phone numbers and handsets"
+      de:
+        title: "Rufnummern und Mobilteile"
+        description: "Sagt für jede Internetrufnummer, ob sie beim Anbieter angemeldet ist, und für jedes DECT-Mobilteil, ob es verbunden ist, mit voller Nummer und Namen. Ob IP-Telefone an der Box angemeldet sind, sagt TR-064 nicht. Ein eigenes Werkzeug, damit du die Nummern unter Berechtigungen für dich behalten kannst."
+      description: "Says for every internet phone number whether it is registered at its provider and for every DECT handset whether it is connected, with full number and name. Whether IP phones are signed in at the box is not in TR-064. A tool of its own, so you can keep the numbers to yourself under Rights. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

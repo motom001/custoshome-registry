@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- New tools `service.items` and `service.sensors`: the state, the reason and the running version of AdGuard Home, its most important numbers, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.
+
 ## 0.3.1
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

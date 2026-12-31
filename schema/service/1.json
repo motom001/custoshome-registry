@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/motom001/custoshome-registry/schema/service/1.json",
+  "title": "service 1: what a package says about the state of its service",
+  "description": "Answers (structured content) of the tools a package declares in contents/service.yaml. Fields not named here are allowed. See ADR 0004 of CustosHome.",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*:.+$",
+      "description": "Starts with the short name of the system and a colon, unique within one connection, the same after a restart or an update."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reason": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "Fixed; contents/service.yaml holds the help for it."
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For people, such as \"2 of 5\"."
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["id", "name", "kind", "status", "reasons", "version"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "kind": {
+          "enum": ["container", "device", "app", "repository", "other"]
+        },
+        "status": {
+          "enum": ["ok", "degraded", "down", "unknown"]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason"
+          }
+        },
+        "version": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The running version; null when it is not known."
+        },
+        "reported": {
+          "type": "object",
+          "required": ["update", "version"],
+          "additionalProperties": false,
+          "description": "What the system itself says about updates.",
+          "properties": {
+            "update": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": ["string", "null"],
+              "description": "The newer version; null when the system does not name it."
+            }
+          }
+        },
+        "lookup": {
+          "description": "Where a newest version can be looked up. The package and CustosHome do not look it up.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["from", "image", "tag"],
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "const": "image"
+                },
+                "image": {
+                  "type": "string",
+                  "pattern": "^[^/]+\\.[^/]+/.+$",
+                  "description": "With its registry: docker.io/library/postgres."
+                },
+                "tag": {
+                  "type": ["string", "null"]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["from", "repo"],
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "const": "github"
+                },
+                "repo": {
+                  "type": "string",
+                  "pattern": "^[^/]+/[^/]+$"
+                }
+              }
+            }
+          ]
+        },
+        "image": {
+          "type": "object",
+          "required": ["name", "tag", "digest"],
+          "additionalProperties": false,
+          "description": "Containers only.",
+          "properties": {
+            "name": {
+              "type": ["string", "null"]
+            },
+            "tag": {
+              "type": ["string", "null"]
+            },
+            "digest": {
+              "type": ["string", "null"],
+              "pattern": "^sha256:[0-9a-f]+$"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reasons": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reasons": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "sensor": {
+      "type": "object",
+      "required": ["id", "item", "name", "name_de", "value", "unit"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "item": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "name_de": {
+          "$ref": "#/$defs/name"
+        },
+        "value": {
+          "type": ["number", "string", "boolean", "null"]
+        },
+        "unit": {
+          "type": ["string", "null"]
+        },
+        "normal": {
+          "description": "What counts as normal; left out when nothing does.",
+          "oneOf": [
+            {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["is"],
+              "additionalProperties": false,
+              "properties": {
+                "is": {
+                  "type": ["number", "string", "boolean"]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "items": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      }
+    },
+    "sensors": {
+      "type": "object",
+      "required": ["sensors"],
+      "properties": {
+        "sensors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sensor"
+          }
+        }
+      }
+    }
+  }
+}

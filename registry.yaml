@@ -2,7 +2,7 @@
 source: https://github.com/motom001/custoshome-registry
 archives: archives/
 publisher: de.custoshome
-kinds: [mcpUpstream, discovery, home, fileStorage]
+kinds: [mcpUpstream, discovery, home, fileStorage, service]
 recommended: [docker, home_assistant, homey, omada, ugreen]
 no_update: []
 categories:
@@ -37,6 +37,7 @@ website:
     mcpUpstream: { en: MCP server passed through, de: Durchgereichter MCP-Server }
     discovery: { en: Findings, de: Funde }
     fileStorage: { en: Files on servers, de: Dateien auf Servern }
+    service: { en: State of the service, de: Zustand des Dienstes }
   # Icons (Lucide, site/icons of @basis-app/packages) per package; they win over the manifests' placeholder.
   icons:
     ablago: archive
