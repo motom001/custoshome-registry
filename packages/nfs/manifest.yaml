@@ -1,0 +1,73 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+# A package without code: CustosHome itself speaks NFS (content kind fileStorage) and offers the tools under this
+# package. The keys of the settings are fixed; CustosHome reads them by name.
+schema: 1
+id: nfs
+name: Files over NFS
+description: Lists, stores and downloads files on your NAS and servers over NFS, only below the folder you name and with the rights and confirmations of CustosHome.
+de:
+  name: Dateien über NFS
+  description: Listet Dateien auf deinem NAS und deinen Servern über NFS auf, legt welche ab und lädt sie herunter, nur unterhalb des Ordners, den du einträgst, und mit den Rechten und Bestätigungen von CustosHome.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [storage]
+icon: files
+dependencies: {}
+# One connection per server.
+instances: many
+contents:
+  fileStorage: contents/storage.yaml
+  discovery: contents/discovery.yaml
+settings:
+  - key: server
+    name: Server
+    type: text
+    required: true
+    example: 192.168.1.20
+    help: "Address of the server. It must offer NFS version 3."
+    de:
+      help: "Adresse des Servers. Er muss NFS in Version 3 anbieten."
+  - key: share
+    name: Shared folder
+    type: text
+    required: true
+    example: /volume1/documents
+    help: The folder as the server shares it, with its whole path. A NAS shows it with the NFS rights of the folder.
+    de:
+      name: Freigegebener Ordner
+      help: Der Ordner, wie der Server ihn freigibt, mit ganzem Pfad. Ein NAS zeigt ihn bei den NFS-Rechten des Ordners.
+  - key: folder
+    name: Start folder
+    type: text
+    required: true
+    example: /Invoices
+    help: The assistant reaches only this folder and what is below it. "/" is everything the server shares there.
+    de:
+      name: Startordner
+      help: Der Assistent erreicht nur diesen Ordner und alles darunter. „/“ ist alles, was der Server dort freigibt.
+  - key: uid
+    name: Number of the user
+    type: number
+    min: 0
+    max: 4294967294
+    step: 1
+    default: 1000
+    help: As whom the server treats CustosHome (uid). Files that are stored belong to this user.
+    de:
+      name: Nummer des Benutzers
+      help: Als wen der Server CustosHome behandelt (uid). Abgelegte Dateien gehören diesem Benutzer.
+  - key: gid
+    name: Number of the group
+    type: number
+    min: 0
+    max: 4294967294
+    step: 1
+    default: 1000
+    help: The group to it (gid), on many NAS 100.
+    de:
+      name: Nummer der Gruppe
+      help: Die Gruppe dazu (gid), auf vielen NAS 100.

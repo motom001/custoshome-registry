@@ -1,0 +1,71 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+# A package without code: CustosHome itself speaks SFTP (content kind fileStorage) and offers the tools under this
+# package. The keys of the settings are fixed; CustosHome reads them by name.
+schema: 1
+id: sftp
+name: Files over SFTP
+description: Lists, stores and downloads files on your NAS and servers over SFTP, only below the folder you name and with the rights and confirmations of CustosHome.
+de:
+  name: Dateien über SFTP
+  description: Listet Dateien auf deinem NAS und deinen Servern über SFTP auf, legt welche ab und lädt sie herunter, nur unterhalb des Ordners, den du einträgst, und mit den Rechten und Bestätigungen von CustosHome.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [storage]
+icon: files
+dependencies: {}
+# One connection per server.
+instances: many
+contents:
+  fileStorage: contents/storage.yaml
+  discovery: contents/discovery.yaml
+settings:
+  - key: server
+    name: Server
+    type: text
+    required: true
+    example: 192.168.1.20
+    help: "Address of the server, with the port behind it if it is not the usual one (22)."
+    de:
+      help: "Adresse des Servers, mit dem Port dahinter, wenn es nicht der übliche ist (22)."
+  - key: folder
+    name: Start folder
+    type: text
+    required: true
+    example: /documents
+    help: The assistant reaches only this folder and what is below it. "/" is everything the user may see on the server.
+    de:
+      name: Startordner
+      help: Der Assistent erreicht nur diesen Ordner und alles darunter. „/“ ist alles, was der Benutzer auf dem Server sehen darf.
+  - key: user
+    name: User
+    type: text
+    required: true
+    help: Best a user of its own on the server that may reach only this folder.
+    de:
+      name: Benutzer
+      help: Am besten ein eigener Benutzer auf dem Server, der nur an diesen Ordner darf.
+  - key: password
+    name: Password
+    type: secret
+    help: Stored sealed, never shown again and never seen by the assistant. With a private key this is its passphrase, if it has one.
+    de:
+      name: Passwort
+      help: Wird versiegelt gespeichert, nie wieder gezeigt und vom Assistenten nie gesehen. Mit einem privaten Schlüssel ist es dessen Passphrase, falls er eine hat.
+  - key: private_key
+    name: Private key
+    type: secret
+    help: "Instead of a password: the whole key with its first and last line (-----BEGIN … PRIVATE KEY-----)."
+    de:
+      name: Privater Schlüssel
+      help: "Statt eines Passworts: der ganze Schlüssel mit erster und letzter Zeile (-----BEGIN … PRIVATE KEY-----)."
+  - key: fingerprint
+    name: Fingerprint of the server
+    type: text
+    help: "Mostly empty. Needed when the server got a new key: Test connection shows the fingerprint. Compare it with the server first, then enter it here."
+    de:
+      name: Fingerabdruck des Servers
+      help: "Meist leer. Nötig, wenn der Server einen neuen Schlüssel hat: „Verbindung testen“ zeigt den Fingerabdruck. Vergleiche ihn erst mit dem Server und trag ihn dann hier ein."

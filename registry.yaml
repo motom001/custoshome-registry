@@ -48,8 +48,8 @@ website:
     domuspagina: layout-dashboard
     domusvox: box
     esphome: cpu
-    file_storage: files
     fritzbox: router
+    ftp: folder-sync
     github: shield-check
     go2rtc: cctv
     google_cast: cast
@@ -61,12 +61,16 @@ website:
     netcup_ccp: server
     network_discovery: wifi
     network_scan: scan-text
+    nfs: folder-tree
     npm: globe
     omada: network
     printer: printer
     reolink: cctv
+    sftp: folder-lock
+    smb: folder-open
     tls_check: shield-check
     tvheadend: tv
     ugreen: hard-drive
+    webdav: cloud
     xoro_satip: satellite-dish
     zigbee2mqtt: radio
