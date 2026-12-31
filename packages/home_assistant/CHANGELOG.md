@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- New tools `service.items` and `service.sensors`: the state, the reason and the running version of Home Assistant, waiting updates, open repairs and integrations that do not load, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.
+
 ## 0.6.1
 
 - The keys of Z-Wave, Zigbee and Thread networks are hidden in every answer, also as a list or deep inside, and so are lists of secrets.

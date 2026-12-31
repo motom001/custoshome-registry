@@ -1,6 +1,6 @@
 # Home Assistant
 
-Lets your assistant use all of Home Assistant through CustosHome with 18 tools: read devices, rooms, registries, integrations, repairs, logs, energy, add-ons, history and statistics; switch and set things; rename entities and devices and put them into areas; create, change and delete automations, scripts and scenes, areas, helpers, dashboards and more, many at once; and set up integrations. Every change shows a preview with before and after and waits for your confirmation, behind the rights matrix and the log of CustosHome. One connection in claude.ai is enough for Home Assistant and every other system of the home.
+Lets your assistant use all of Home Assistant through CustosHome with 20 tools: read devices, rooms, registries, integrations, repairs, logs, energy, add-ons, history and statistics; switch and set things; rename entities and devices and put them into areas; create, change and delete automations, scripts and scenes, areas, helpers, dashboards and more, many at once; and set up integrations. Every change shows a preview with before and after and waits for your confirmation, behind the rights matrix and the log of CustosHome. One connection in claude.ai is enough for Home Assistant and every other system of the home.
 
 ## Set up
 
@@ -41,6 +41,8 @@ The package reads the REST API and the WebSocket API of Home Assistant (`/api/we
 | `home_assistant.dashboards.change`   | write what is on a dashboard, whole or view by view                                                                                                                                |
 | `home_assistant.automations.change`  | create, change and delete automations, scripts and scenes, up to 50 at once; switch automations on and off; run them                                                               |
 | `home_assistant.api.change`          | any other command of the WebSocket API or POST and DELETE of the REST API                                                                                                          |
+| `home_assistant.service.items`       | says whether Home Assistant runs, whether integrations fail to load or a serious repair is open, which version runs and which update Home Assistant itself reports                 |
+| `home_assistant.service.sensors`     | counts waiting updates, open repairs, integrations that do not load, devices and devices not reachable                                                                             |
 
 - **Many at once:** one preview and one confirmation for the whole list. What exists already is not created twice, so the same list can be sent again; an entry that fails is named and does not stop the others.
 - **Deleting** shows which automations, scripts and scenes use the entry. It can only be undone with a backup of Home Assistant; make one first (action `backup.create` or `backup.create_automatic` through `home_assistant.home.change`).

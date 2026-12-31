@@ -1,6 +1,6 @@
 # Home Assistant
 
-Lässt deinen Assistenten ganz Home Assistant über CustosHome nutzen, mit 18 Werkzeugen: Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf und Statistiken lesen; schalten und einstellen; Entitäten und Geräte umbenennen und Bereichen zuordnen; Automationen, Skripte und Szenen, Bereiche, Helfer, Dashboards und mehr anlegen, ändern und löschen, viele auf einmal; Integrationen einrichten. Jede Änderung zeigt eine Vorschau mit vorher und nachher und wartet auf deine Bestätigung, hinter der Rechte-Matrix und dem Protokoll von CustosHome. Eine Verbindung in claude.ai reicht für Home Assistant und alle anderen Systeme des Zuhauses.
+Lässt deinen Assistenten ganz Home Assistant über CustosHome nutzen, mit 20 Werkzeugen: Geräte, Räume, Register, Integrationen, Reparaturen, Logs, Energie, Add-ons, Verlauf und Statistiken lesen; schalten und einstellen; Entitäten und Geräte umbenennen und Bereichen zuordnen; Automationen, Skripte und Szenen, Bereiche, Helfer, Dashboards und mehr anlegen, ändern und löschen, viele auf einmal; Integrationen einrichten. Jede Änderung zeigt eine Vorschau mit vorher und nachher und wartet auf deine Bestätigung, hinter der Rechte-Matrix und dem Protokoll von CustosHome. Eine Verbindung in claude.ai reicht für Home Assistant und alle anderen Systeme des Zuhauses.
 
 ## Einrichten
 
@@ -41,6 +41,8 @@ Das Paket liest die REST-API und die WebSocket-API von Home Assistant (`/api/web
 | `home_assistant.dashboards.change`   | den Inhalt eines Dashboards schreiben, ganz oder Ansicht für Ansicht                                                                                                                         |
 | `home_assistant.automations.change`  | Automationen, Skripte und Szenen anlegen, ändern und löschen, bis zu 50 auf einmal; Automationen ein- und ausschalten; sie ausführen                                                         |
 | `home_assistant.api.change`          | jeder weitere Befehl der WebSocket-API oder POST und DELETE der REST-API                                                                                                                     |
+| `home_assistant.service.items`       | sagt, ob Home Assistant läuft, ob Integrationen nicht laden oder eine ernste Reparatur offen ist, welche Version läuft und welches Update Home Assistant selbst meldet                       |
+| `home_assistant.service.sensors`     | zählt wartende Updates, offene Reparaturen, Integrationen, die nicht laden, Geräte und nicht erreichbare Geräte                                                                              |
 
 - **Viele auf einmal:** eine Vorschau und eine Bestätigung für die ganze Liste. Was es schon gibt, wird nicht doppelt angelegt, dieselbe Liste kann also noch einmal kommen; ein Eintrag, der scheitert, wird genannt und hält die anderen nicht auf.
 - **Löschen** zeigt, welche Automationen, Skripte und Szenen den Eintrag nutzen. Rückgängig macht es nur ein Backup von Home Assistant; leg vorher eines an (Aktion `backup.create` oder `backup.create_automatic` über `home_assistant.home.change`).

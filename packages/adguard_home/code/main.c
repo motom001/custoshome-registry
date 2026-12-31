@@ -28,6 +28,9 @@ IMPORT("net") int32_t basis_net(const char *json, int32_t len, const char *body,
 IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
+
+#include "service.h"
+
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 /* The result may hold at most 64,000 characters, text and data together. */
@@ -1330,6 +1333,60 @@ static int32_t rewrites_list(void) {
 
 /* ---- ABI ---- */
 
+/* ---- How AdGuard Home is doing (service 1, ADR 0004 of CustosHome) ---- */
+
+#define SERVER "adguard_home:server"
+
+static int32_t service_unreadable(const char *question, int32_t status) {
+  service_begin(question);
+  if (strcmp(question, "items")) return service_send(1);
+  ServiceItem it = service_item(SERVER, "AdGuard Home", "app");
+  char detail[40];
+  snprintf(detail, sizeof detail, "HTTP %d", (int)status);
+  if (status == 401 || status == 403) service_because(&it, "unknown", "access_denied", NULL);
+  else if (status == -2) service_because(&it, "unknown", "certificate_changed", NULL);
+  else if (status == -100) service_because(&it, "unknown", "answer_unusable", NULL);
+  else if (status < 0) service_because(&it, "down", "not_reachable", NULL);
+  else service_because(&it, "unknown", "answer_unusable", detail);
+  service_put(&it);
+  return service_send(1);
+}
+
+static int32_t service_items(void) {
+  int32_t status;
+  JValue *s = get("/status", &status);
+  if (!s) return service_unreadable("items", status);
+  service_begin("items");
+  ServiceItem it = service_item(SERVER, "AdGuard Home", "app");
+  it.version = json_str(s, "version", NULL);
+  it.github = "AdguardTeam/AdGuardHome";
+  if (!json_get(s, "running")) service_because(&it, "unknown", "answer_unusable", NULL);
+  else if (!on(s, "running")) service_because(&it, "down", "not_running", NULL);
+  else if (!on(s, "protection_enabled")) {
+    char detail[60] = "";
+    double paused = json_num(s, "protection_disabled_duration", 0);
+    if (paused > 0) snprintf(detail, sizeof detail, "for another %.0f minutes", paused / 60000 + 0.5);
+    service_because(&it, "degraded", "protection_off", detail);
+  }
+  service_put(&it);
+  return service_send(0);
+}
+
+static int32_t service_sensors(void) {
+  int32_t status;
+  JValue *s = get("/stats", &status);
+  if (!s) return service_unreadable("sensors", status);
+  double total = json_num(s, "num_dns_queries", 0), blocked = json_num(s, "num_blocked_filtering", 0);
+  service_begin("sensors");
+  service_number("adguard_home:queries", SERVER, "DNS queries in the time of the statistics",
+                 "DNS-Anfragen im Zeitraum der Statistik", json_get(s, "num_dns_queries") != NULL, total, NULL, NULL);
+  service_number("adguard_home:blocked", SERVER, "Share of blocked queries", "Anteil geblockter Anfragen", total > 0,
+                 total > 0 ? 100 * blocked / total : 0, "%", NULL);
+  service_number("adguard_home:answer_time", SERVER, "Average time of an answer", "Mittlere Antwortzeit",
+                 json_get(s, "avg_processing_time") != NULL, json_num(s, "avg_processing_time", 0) * 1000, "ms", NULL);
+  return service_send(0);
+}
+
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
 
 /* The package reacts to no event of the app. */
@@ -1361,6 +1418,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "filters.list")) return filters_list();
   if (!strcmp(tool, "clients.list")) return clients_list();
   if (!strcmp(tool, "rewrites.list")) return rewrites_list();
+  if (!strcmp(tool, "service.items")) return service_items();
+  if (!strcmp(tool, "service.sensors")) return service_sensors();
   if (!strcmp(tool, "discovery.findings")) return discovery_findings();
   return fail("Unknown tool.");
 }

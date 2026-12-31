@@ -10,6 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -142,6 +143,8 @@ let base: string;
 const asked: string[] = [];
 let tools: Map<string, PackageToolHandle>;
 let password = PASSWORD;
+/** Fields of the status that a test changes. */
+let status: Record<string, unknown> = {};
 const answers: string[] = [];
 
 beforeAll(async () => {
@@ -155,7 +158,7 @@ beforeAll(async () => {
     if (req.method !== "GET") return void res.writeHead(405).end();
     const url = new URL(req.url ?? "/", "http://agh");
     const p = url.pathname;
-    if (p === "/control/status") return json(STATUS);
+    if (p === "/control/status") return json({ ...STATUS, ...status });
     if (p === "/control/filtering/status") return json(FILTERING);
     if (p === "/control/safebrowsing/status") return json({ enabled: true });
     if (p === "/control/parental/status") return json({ enabled: false });
@@ -265,7 +268,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await call(name, input)).text;
 
 describe("adguard_home package", () => {
-  it("offers eight tools, all read-only", () => {
+  it("offers ten tools, all read-only", () => {
     expect([...tools.keys()].sort()).toEqual([
       "adguard_home.clients.list",
       "adguard_home.discovery.findings",
@@ -273,10 +276,68 @@ describe("adguard_home package", () => {
       "adguard_home.filters.list",
       "adguard_home.querylog.list",
       "adguard_home.rewrites.list",
+      "adguard_home.service.items",
+      "adguard_home.service.sensors",
       "adguard_home.stats.get",
       "adguard_home.system.info",
     ]);
     expect([...tools.values()].every((t) => t.kind === "read" && !t.preview)).toBe(true);
+  });
+
+  it("says how it is doing and what it measured, in service 1", async () => {
+    const items = async () => {
+      const r = await call("adguard_home.service.items");
+      expect(serviceProblems("items", r.data, "adguard_home")).toEqual([]);
+      return r.data.items;
+    };
+    const server = {
+      id: "adguard_home:server",
+      name: "AdGuard Home",
+      kind: "app",
+      version: "v0.107.99",
+      lookup: { from: "github", repo: "AdguardTeam/AdGuardHome" },
+    };
+    expect(await items()).toEqual([{ ...server, status: "ok", reasons: [] }]);
+    status = { protection_enabled: false, protection_disabled_duration: 600_000 };
+    expect(await items()).toEqual([
+      {
+        ...server,
+        status: "degraded",
+        reasons: [{ id: "protection_off", detail: "for another 10 minutes" }],
+      },
+    ]);
+    status = { running: false };
+    expect(await items()).toEqual([
+      { ...server, status: "down", reasons: [{ id: "not_running" }] },
+    ]);
+    status = {};
+
+    const sensors = await call("adguard_home.service.sensors");
+    expect(serviceProblems("sensors", sensors.data)).toEqual([]);
+    const values = sensors.data.sensors as Array<{ id: string; value: number; unit: string }>;
+    expect(values.map((s) => [s.id, Math.round(s.value * 10) / 10, s.unit])).toEqual([
+      ["adguard_home:queries", 12345, null],
+      ["adguard_home:blocked", 10, "%"],
+      ["adguard_home:answer_time", 12.3, "ms"],
+    ]);
+  });
+
+  it("says that the sign-in is refused, instead of guessing", async () => {
+    password = "wrong";
+    try {
+      const r = await call("adguard_home.service.items");
+      expect(serviceProblems("items", r.data, "adguard_home")).toEqual([]);
+      expect(r).toMatchObject({
+        failed: true,
+        data: { items: [{ status: "unknown", reasons: [{ id: "access_denied" }] }] },
+      });
+      expect(await call("adguard_home.service.sensors")).toMatchObject({
+        failed: true,
+        data: { sensors: [] },
+      });
+    } finally {
+      password = PASSWORD;
+    }
   });
 
   it("gives MAC addresses of DHCP leases and clients set up as findings for the page Found", async () => {

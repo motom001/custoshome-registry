@@ -8,6 +8,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
@@ -448,7 +449,7 @@ const framed = (text: string) => {
 };
 
 describe("github package", () => {
-  it("offers thirteen read tools and eight write tools with a preview, the alert change locked", () => {
+  it("offers fifteen read tools and eight write tools with a preview, the alert change locked", () => {
     const all = [...tools.values()].map((t) => [t.name.slice(7), t.kind, Boolean(t.preview)]);
     expect(all).toEqual([
       ["access.check", "read", false],
@@ -472,6 +473,8 @@ describe("github package", () => {
       ["rulesets.edit", "write", true],
       ["pages.get", "read", false],
       ["pages.set", "write", true],
+      ["service.items", "read", false],
+      ["service.sensors", "read", false],
     ]);
     // Locked for AI assistants until its own row is allowed; `level: none` would lock the only admin out for good (#84).
     const change = tools.get("github.code_scanning.change")!;
@@ -486,6 +489,145 @@ describe("github package", () => {
     expect(source.match(/DELETE/g)).toHaveLength(1);
     expect(source).toContain('const char *method = on ? "PUT" : "DELETE";');
     expect(source.match(/"mutation/g)).toHaveLength(2);
+  });
+
+  describe("service 1", () => {
+    const ago = (days: number) => ({
+      createdAt: `${new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 19)}Z`,
+    });
+    const severity = (s: string) => ({ securityVulnerability: { severity: s } });
+    const good = {
+      isArchived: false,
+      hasVulnerabilityAlertsEnabled: true,
+      pullRequests: { totalCount: 2 },
+      issues: { totalCount: 30 },
+      fresh: { nodes: [ago(1), ago(6), ago(8)] },
+      vulnerabilityAlerts: { totalCount: 0, nodes: [] },
+    };
+    const service = async (question: "items" | "sensors") => {
+      const r = (await call(`service.${question}`)) as unknown as {
+        failed?: true;
+        data: Record<string, Array<Record<string, unknown>>>;
+      };
+      expect(
+        serviceProblems(question, r.data, question === "items" ? "github" : undefined),
+      ).toEqual([]);
+      return { failed: r.failed, list: r.data[question]! };
+    };
+
+    it("counts alerts, pull requests, issues and new issues of every repository in one request", async () => {
+      special = () => ({
+        json: {
+          data: {
+            r0: good,
+            r1: {
+              ...good,
+              vulnerabilityAlerts: {
+                totalCount: 3,
+                nodes: [severity("CRITICAL"), severity("HIGH"), severity("LOW")],
+              },
+            },
+          },
+        },
+      });
+      const items = await service("items");
+      expect(items).toEqual({
+        failed: undefined,
+        list: [
+          {
+            id: `github:${APP}`,
+            name: APP,
+            kind: "repository",
+            status: "ok",
+            reasons: [],
+            version: null,
+          },
+          {
+            id: `github:${LIB}`,
+            name: LIB,
+            kind: "repository",
+            status: "degraded",
+            reasons: [{ id: "dependabot_alerts", detail: "3 open, 1 critical, 1 high" }],
+            version: null,
+          },
+        ],
+      });
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.body!.query).toContain(
+        'repository(owner:"example-owner",name:"example-app"',
+      );
+      const sensors = await service("sensors");
+      expect(sensors.list.map((s) => s.value)).toEqual([0, 2, 30, 2, 3, 2, 30, 2]);
+    });
+
+    it("keeps what the token may not read unknown, one repository apart from the other", async () => {
+      special = () => ({
+        json: {
+          data: {
+            r0: {
+              ...good,
+              pullRequests: null,
+              issues: null,
+              fresh: null,
+              vulnerabilityAlerts: null,
+            },
+            r1: null,
+          },
+          errors: [{ type: "FORBIDDEN", message: "Resource not accessible" }],
+        },
+      });
+      const items = await service("items");
+      expect(items.failed).toBeUndefined();
+      expect(items.list.map((i) => [i.status, i.reasons])).toEqual([
+        ["unknown", [{ id: "alerts_not_readable" }]],
+        ["unknown", [{ id: "repository_not_found" }]],
+      ]);
+      expect((await service("sensors")).list.map((s) => s.value)).toEqual([null, null, null, null]);
+      special = () => ({
+        json: {
+          data: {
+            r0: { ...good, hasVulnerabilityAlertsEnabled: false },
+            r1: { ...good, isArchived: true, hasVulnerabilityAlertsEnabled: false },
+          },
+        },
+      });
+      expect((await service("items")).list.map((i) => i.reasons)).toEqual([
+        [{ id: "alerts_off" }],
+        [],
+      ]);
+    });
+
+    it("says why nothing is known", async () => {
+      for (const [reply, reason] of [
+        [{ status: 401, json: { message: "Bad credentials" } }, "access_denied"],
+        [{ fail: true }, "not_reachable"],
+        [{ json: { errors: [{ type: "RATE_LIMITED" }] } }, "rate_limited"],
+        [{ json: "odd" }, "answer_unusable"],
+      ] as const) {
+        special = () => reply as Reply;
+        const r = await service("items");
+        expect(r.failed, reason).toBe(true);
+        expect(r.list.map((i) => [i.status, i.reasons])).toEqual(
+          [APP, LIB].map(() => ["unknown", [{ id: reason }]]),
+        );
+      }
+    });
+
+    it("asks for ten repositories at a time", async () => {
+      settings = {
+        ...settings,
+        repos: Array.from({ length: 23 }, (_, i) => `example-owner/r-${i}`).join("\n"),
+      };
+      special = (a) => ({
+        json: {
+          data: Object.fromEntries(
+            [...a.body!.query.matchAll(/(r\d+):repository/g)].map((m) => [m[1], good]),
+          ),
+        },
+      });
+      expect((await service("items")).list.every((i) => i.status === "ok")).toBe(true);
+      expect(asked).toHaveLength(3);
+    });
   });
 
   describe("repositories and token", () => {

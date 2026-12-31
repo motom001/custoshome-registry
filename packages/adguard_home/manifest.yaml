@@ -6,7 +6,7 @@ description: Reads state, statistics, query log, filter lists, clients and DNS r
 de:
   name: AdGuard Home
   description: Liest Zustand, Statistik, Abfrageprotokoll, Filterlisten, Clients und DNS-Umschreibungen von AdGuard Home im Heimnetz über seine lokale API, nie über eine Cloud. Ändert nichts.
-version: 0.3.1
+version: 0.4.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -16,6 +16,7 @@ categories: [network]
 icon: package
 dependencies: {}
 contents:
+  service: contents/service.yaml
   discovery: contents/discovery.yaml
 code:
   module: code/adguard_home.wasm
@@ -142,5 +143,21 @@ code:
         title: DNS-Umschreibungen auflisten
         description: "Listet die DNS-Umschreibungen, Domain und Antwort, und ob jede an ist."
       description: Lists the DNS rewrites, domain and answer, and whether each is on.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.items
+      title: "State of AdGuard Home"
+      de:
+        title: "Zustand von AdGuard Home"
+        description: "Sagt, ob AdGuard Home läuft und schützt, warum nicht, und welche Version läuft. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says whether AdGuard Home runs and protects, why not, and which version runs. In the shared language of service.items.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.sensors
+      title: "Numbers of AdGuard Home"
+      de:
+        title: "Zahlen von AdGuard Home"
+        description: "Nennt die Zahl der DNS-Anfragen, den Anteil der geblockten und die mittlere Antwortzeit als Messwerte."
+      description: "Gives the number of DNS queries, the share of blocked ones and the average answer time as measured values. In the shared language of service.sensors.list."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

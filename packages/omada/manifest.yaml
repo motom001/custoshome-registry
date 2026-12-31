@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes the network of a TP-Link Oma
 de:
   name: Omada
   description: Liest und ändert, wo du es erlaubst, das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, Clients, WLANs, VLANs, Switch-Ports, Firewall, Firmware und jeder weitere Endpunkt der Open API).
-version: 0.4.3
+version: 0.5.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -17,6 +17,7 @@ categories:
 icon: package
 dependencies: {}
 contents:
+  service: contents/service.yaml
   discovery: contents/discovery.yaml
 code:
   module: code/omada.wasm
@@ -387,3 +388,27 @@ code:
           - method
           - path
         additionalProperties: false
+    - name: service.items
+      title: "State of the network"
+      de:
+        title: "Zustand des Netzwerks"
+        description: "Sagt für den Controller, jedes Gateway, jeden Switch und Access Point und jede Internetleitung, ob sie arbeiten und warum nicht, mit der laufenden Firmware und der neueren, die der Controller meldet. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says for the controller, every gateway, switch and access point and every internet line whether it works and why not, with the running firmware and the newer one the controller reports. In the shared language of service.items.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.sensors
+      title: "Numbers of the network"
+      de:
+        title: "Zahlen des Netzwerks"
+        description: "Zählt die Clients (Kabel, WLAN, Gäste) und die verbundenen Geräte und nennt Latenz und Paketverlust jeder Internetleitung. Ohne Namen der WLANs."
+      description: "Counts the clients (wired, Wi-Fi, guests) and the connected devices, and gives latency and packet loss of every internet line. Without names of Wi-Fi networks. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.wifi
+      title: "Clients of each Wi-Fi network"
+      de:
+        title: "Clients je WLAN"
+        description: "Zählt die Clients jedes WLANs, mit dem Namen des WLANs. Ein eigenes Werkzeug, damit du die Namen unter Berechtigungen für dich behalten kannst."
+      description: "Counts the clients of every Wi-Fi network, with the name of the network. A tool of its own, so you can keep the names to yourself under Rights. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

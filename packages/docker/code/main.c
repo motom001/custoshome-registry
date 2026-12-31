@@ -27,6 +27,8 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
+#include "service.h"
+
 /* The result may hold at most 64,000 characters; keep room for the closing line. */
 #define RESULT_MAX 60000
 
@@ -1359,6 +1361,161 @@ static int32_t discovery_findings(void) {
   return finish(&t);
 }
 
+/* ---- How Docker and its containers are doing (service 1, ADR 0004 of CustosHome) ---- */
+
+#define ENGINE "docker:engine"
+
+/* The engine as the one item when it cannot be read. */
+static int32_t engine_unreadable(const char *question, int32_t status) {
+  service_begin(question);
+  if (strcmp(question, "items")) return service_send(1);
+  ServiceItem it = service_item(ENGINE, "Docker", "app");
+  char detail[40];
+  snprintf(detail, sizeof detail, "Docker answered %d", (int)status);
+  if (status < 0) service_because(&it, "down", "not_reachable", NULL);
+  else if (status == 401 || status == 403) service_because(&it, "unknown", "access_denied", NULL);
+  else service_because(&it, "unknown", "answer_unusable", detail);
+  service_put(&it);
+  return service_send(1);
+}
+
+static const char *label(const JValue *c, const char *name) { return json_str(json_get(c, "Labels"), name, NULL); }
+
+/* The name of an image as it was asked for. The list names a container by the id of its image once the tag points to a
+ * newer one; its own settings still hold the name. Only that name is taken from them. */
+static const char *asked_image(const JValue *c) {
+  const char *name = json_str(c, "Image", "");
+  const char *id = json_str(c, "Id", "");
+  if (strncmp(name, "sha256:", 7) || !valid_name(id)) return name;
+  char path[200];
+  snprintf(path, sizeof path, "/containers/%s/json", id);
+  int32_t status;
+  JValue *full = get_json(path, &status);
+  return json_str(json_get(full, "Config"), "Image", name);
+}
+
+/* "ghcr.io/example/app:1.2@sha256:…" in its name and tag; the tag is "latest" when none is given. */
+static void split_image(const char *s, char *name, size_t size, char *tag, size_t tag_size) {
+  snprintf(name, size, "%s", s);
+  char *at = strchr(name, '@');
+  if (at) *at = 0;
+  char *slash = strrchr(name, '/');
+  char *colon = strchr(slash ? slash : name, ':');
+  snprintf(tag, tag_size, "%s", colon ? colon + 1 : at ? "" : "latest");
+  if (colon) *colon = 0;
+}
+
+/* The digest of an image under this name, or NULL: it was built here and is in no registry. */
+static const char *digest_of(const JValue *image, const char *name) {
+  JValue *list = json_get(image, "RepoDigests");
+  size_t n = strlen(name);
+  for (JValue *d = list && list->type == J_ARRAY ? list->child : NULL; d; d = d->next)
+    if (d->type == J_STRING && !strncmp(d->string, name, n) && d->string[n] == '@') return d->string + n + 1;
+  return NULL;
+}
+
+/* With its registry, as docker pull reads it: "postgres" is docker.io/library/postgres. 0: in no public place. */
+static int with_registry(const char *name, char *to, size_t size) {
+  const char *slash = strchr(name, '/');
+  size_t host = slash ? (size_t)(slash - name) : 0;
+  if (host && memchr(name, '.', host)) snprintf(to, size, "%s", name);
+  else if (host && (memchr(name, ':', host) || !strncmp(name, "localhost/", 10))) return 0;
+  else snprintf(to, size, "docker.io/%s%s", slash ? "" : "library/", name);
+  return 1;
+}
+
+/* A tag that names a version: "17", "v4.8.3", "2026.12.2"; not "latest" or "next". */
+static int is_version(const char *tag) {
+  if (*tag == 'v') tag++;
+  return *tag >= '0' && *tag <= '9';
+}
+
+/* Stays the same when the container is made anew: compose project and service, else its name. */
+static void container_id(const JValue *c, char *to, size_t size) {
+  const char *project = project_of(c), *service = label(c, "com.docker.compose.service");
+  const char *number = label(c, "com.docker.compose.container-number");
+  if (!project || !service) snprintf(to, size, "docker:%s", first_name(c));
+  else if (number && strcmp(number, "1")) snprintf(to, size, "docker:%s/%s/%s", project, service, number);
+  else snprintf(to, size, "docker:%s/%s", project, service);
+}
+
+static int one_off(const JValue *c) {
+  const char *v = label(c, "com.docker.compose.oneoff");
+  return v && !strcmp(v, "True");
+}
+
+static int unhealthy(const JValue *c) { return strstr(json_str(c, "Status", ""), "(unhealthy)") != NULL; }
+
+static int32_t service_items(void) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return engine_unreadable("items", status);
+  JValue *images = get_json("/images/json", &status);
+  JValue *info = get_json("/info", &status);
+  service_begin("items");
+  ServiceItem engine = service_item(ENGINE, "Docker", "app");
+  engine.version = json_str(info, "ServerVersion", NULL);
+  service_put(&engine);
+  for (JValue *c = list->child; c; c = c->next) {
+    if (one_off(c)) continue;
+    char id[300], name[300], tag[140], full[340];
+    container_id(c, id, sizeof id);
+    ServiceItem it = service_item(id, first_name(c), "container");
+    const char *state = json_str(c, "State", ""), *says = json_str(c, "Status", "");
+    if (!strcmp(state, "running")) {
+      if (unhealthy(c)) service_because(&it, "degraded", "unhealthy", NULL);
+      else if (strstr(says, "(health: starting)")) service_because(&it, "unknown", "starting", NULL);
+    } else if (!strcmp(state, "restarting")) service_because(&it, "down", "restarting", says);
+    else if (!strcmp(state, "paused")) service_because(&it, "down", "paused", NULL);
+    else if (*state) service_because(&it, "down", "stopped", says);
+    else service_because(&it, "unknown", "answer_unusable", NULL);
+
+    const char *asked = asked_image(c);
+    const JValue *image = NULL;
+    for (JValue *i = images && images->type == J_ARRAY ? images->child : NULL; i && !image; i = i->next)
+      if (uses(c, i)) image = i;
+    it.image = 1;
+    if (strncmp(asked, "sha256:", 7)) {
+      split_image(asked, name, sizeof name, tag, sizeof tag);
+      it.image_name = name;
+      it.image_tag = *tag ? tag : NULL;
+      it.image_digest = digest_of(image, name);
+      if (it.image_digest && with_registry(name, full, sizeof full)) {
+        it.lookup_image = full;
+        it.lookup_tag = it.image_tag;
+      }
+      if (is_version(tag)) it.version = tag;
+    }
+    /* Images on top of Ubuntu inherit the label with the version of Ubuntu: that is not the version of the app. */
+    const char *base = label(c, "org.opencontainers.image.ref.name");
+    if (!it.version && !(base && !strcmp(base, "ubuntu"))) it.version = label(c, "org.opencontainers.image.version");
+    service_put(&it);
+  }
+  return service_send(0);
+}
+
+static int32_t service_sensors(void) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return engine_unreadable("sensors", status);
+  int running = 0, stopped = 0, ill = 0;
+  for (JValue *c = list->child; c; c = c->next) {
+    if (one_off(c)) continue;
+    if (strcmp(json_str(c, "State", ""), "running")) stopped++;
+    else {
+      running++;
+      ill += unhealthy(c);
+    }
+  }
+  service_begin("sensors");
+  service_number("docker:running", ENGINE, "Running containers", "Laufende Container", 1, running, NULL, NULL);
+  service_number("docker:stopped", ENGINE, "Containers that do not run", "Container, die nicht laufen", 1, stopped, NULL,
+                 NULL);
+  service_number("docker:unhealthy", ENGINE, "Containers that report a problem", "Container, die ein Problem melden", 1,
+                 ill, NULL, "{\"max\":0}");
+  return service_send(0);
+}
+
 /* ---- ABI ---- */
 
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
@@ -1395,6 +1552,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "images.list")) return images_list(in);
   if (!strcmp(tool, "images.remove")) return images_remove(in, json_true(call, "preview"));
   if (!strcmp(tool, "system.info")) return system_info();
+  if (!strcmp(tool, "service.items")) return service_items();
+  if (!strcmp(tool, "service.sensors")) return service_sensors();
   if (!strcmp(tool, "discovery.findings")) return discovery_findings();
   return fail("Unknown tool.");
 }

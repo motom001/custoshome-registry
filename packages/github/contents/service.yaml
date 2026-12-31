@@ -1,0 +1,114 @@
+# What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
+# schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
+- { key: "service.items:1", name: "State of the repositories", tool: service.items }
+- { key: "service.sensors:1", name: "Numbers of the repositories", tool: service.sensors }
+- key: "service.help.not_reachable:1"
+  name: "GitHub does not answer"
+  means: "CustosHome does not reach GitHub, so nothing is known about the repositories."
+  steps:
+    - "Check that the home has internet."
+    - "Look at githubstatus.com for an outage."
+  de:
+    name: "GitHub antwortet nicht"
+    means: "CustosHome erreicht GitHub nicht, über die Repositorys ist deshalb nichts bekannt."
+    steps:
+      - "Prüfen, ob das Internet geht."
+      - "Auf githubstatus.com nach einer Störung sehen."
+- key: "service.help.access_denied:1"
+  name: "Token refused"
+  means: "GitHub refuses the token of the connection. It may have ended or been deleted."
+  steps:
+    - "Create a new fine-grained token with the same rights on GitHub."
+    - "Enter it in the settings of the connection."
+  de:
+    name: "Token abgelehnt"
+    means: "GitHub lehnt den Token der Verbindung ab. Vielleicht ist er abgelaufen oder gelöscht."
+    steps:
+      - "Auf GitHub einen neuen fein eingestellten Token mit denselben Rechten anlegen."
+      - "Ihn in den Einstellungen der Verbindung eintragen."
+- key: "service.help.answer_unusable:1"
+  name: "Answer not understood"
+  means: "GitHub answered with something the package does not understand, so the state is unknown."
+  steps:
+    - "Look at githubstatus.com for an outage."
+    - "Check that the package is up to date."
+  de:
+    name: "Antwort nicht verstanden"
+    means: "GitHub hat etwas geantwortet, was das Paket nicht versteht. Der Zustand ist deshalb unbekannt."
+    steps:
+      - "Auf githubstatus.com nach einer Störung sehen."
+      - "Prüfen, ob das Paket aktuell ist."
+- key: "service.help.certificate_changed:1"
+  name: "Certificate not trusted"
+  means: "What answers at the address of GitHub shows a certificate that is not the one of GitHub."
+  steps:
+    - "Check whether a proxy or a filter in the home network opens encrypted connections."
+    - "Do not enter the token anywhere until this is clear."
+  de:
+    name: "Zertifikat nicht vertraut"
+    means: "Was unter der Adresse von GitHub antwortet, zeigt ein Zertifikat, das nicht das von GitHub ist."
+    steps:
+      - "Prüfen, ob ein Proxy oder Filter im Heimnetz verschlüsselte Verbindungen aufmacht."
+      - "Den Token nirgends eintragen, bis das geklärt ist."
+- key: "service.help.rate_limited:1"
+  name: "Too many requests"
+  means: "GitHub answers this token only a limited number of times an hour, and the limit is reached."
+  steps:
+    - "Wait up to an hour."
+    - "Let the monitoring ask less often."
+  de:
+    name: "Zu viele Anfragen"
+    means: "GitHub beantwortet diesem Token nur eine begrenzte Zahl von Anfragen je Stunde, und die Grenze ist erreicht."
+    steps:
+      - "Bis zu einer Stunde warten."
+      - "Die Überwachung seltener fragen lassen."
+- key: "service.help.repository_not_found:1"
+  name: "Repository not found"
+  means: "The token does not reach this repository, or it was renamed, moved or deleted."
+  steps:
+    - "Check the name in the settings of the connection."
+    - "Check on GitHub that the token is allowed for this repository."
+  de:
+    name: "Repository nicht gefunden"
+    means: "Der Token erreicht dieses Repository nicht, oder es wurde umbenannt, verschoben oder gelöscht."
+    steps:
+      - "Den Namen in den Einstellungen der Verbindung prüfen."
+      - "Auf GitHub prüfen, ob der Token für dieses Repository gilt."
+- key: "service.help.dependabot_alerts:1"
+  name: "Open Dependabot alerts"
+  means: "The repository uses at least one package with a known vulnerability."
+  steps:
+    - "Open the Dependabot alerts of the repository, the critical ones first."
+    - "Merge the pull request of Dependabot, or raise the version by hand."
+    - "Dismiss an alert that does not apply, with a reason."
+  de:
+    name: "Offene Dependabot-Warnungen"
+    means: "Das Repository nutzt mindestens ein Paket mit einer bekannten Schwachstelle."
+    steps:
+      - "Die Dependabot-Warnungen des Repositorys öffnen, die kritischen zuerst."
+      - "Den Pull Request von Dependabot mergen oder die Version von Hand anheben."
+      - "Eine Warnung, die nicht zutrifft, mit Begründung schließen."
+- key: "service.help.alerts_off:1"
+  name: "Dependabot alerts are off"
+  means: "GitHub does not check the packages of this repository for known vulnerabilities, so nothing is known about them."
+  steps:
+    - "Open the settings of the repository on GitHub, under Advanced Security."
+    - "Switch the Dependabot alerts on."
+  de:
+    name: "Dependabot-Warnungen sind aus"
+    means: "GitHub prüft die Pakete dieses Repositorys nicht auf bekannte Schwachstellen. Darüber ist deshalb nichts bekannt."
+    steps:
+      - "Auf GitHub die Einstellungen des Repositorys öffnen, unter Advanced Security."
+      - "Die Dependabot-Warnungen einschalten."
+- key: "service.help.alerts_not_readable:1"
+  name: "Dependabot alerts not readable"
+  means: "The token may not read the Dependabot alerts of this repository, so it is unknown whether there are any."
+  steps:
+    - 'Give the token the right "Dependabot alerts: Read" on GitHub.'
+    - "Test the connection in CustosHome again."
+  de:
+    name: "Dependabot-Warnungen nicht lesbar"
+    means: "Der Token darf die Dependabot-Warnungen dieses Repositorys nicht lesen. Ob es welche gibt, ist deshalb unbekannt."
+    steps:
+      - "Dem Token auf GitHub das Recht „Dependabot alerts: Read“ geben."
+      - "Die Verbindung in CustosHome noch einmal testen."

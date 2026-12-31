@@ -1,0 +1,126 @@
+# What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
+# schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
+- {
+    key: "service.items:1",
+    name: "State of the FRITZ!Box, internet and telephony",
+    tool: service.items,
+  }
+- {
+    key: "service.sensors:1",
+    name: "Numbers of the box and the internet line",
+    tool: service.sensors,
+  }
+- { key: "service.sensors:1", name: "Devices of each Wi-Fi network", tool: service.wifi }
+- { key: "service.sensors:1", name: "Phone numbers and handsets", tool: service.phones }
+- key: "service.help.not_reachable:1"
+  name: "The FRITZ!Box does not answer"
+  means: "CustosHome does not reach the FRITZ!Box in the home network."
+  steps:
+    - "Check that the box is on and in the same network as CustosHome."
+    - "Check that the address in the settings of the connection is right."
+    - "Restart the FRITZ!Box."
+  de:
+    name: "Die FRITZ!Box antwortet nicht"
+    means: "CustosHome erreicht die FRITZ!Box im Heimnetz nicht."
+    steps:
+      - "Prüfen, ob die Box an und im selben Netz wie CustosHome ist."
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "Die FRITZ!Box neu starten."
+- key: "service.help.access_denied:1"
+  name: "Access refused"
+  means: "The FRITZ!Box refuses the user of the connection, or this user lacks a right."
+  steps:
+    - "Check the user name and the password in the settings of the connection."
+    - 'Give the user the right "FRITZ!Box settings", for telephony also the right for voice messages and the call list.'
+    - "After several wrong attempts the box waits longer and longer; wait a few minutes."
+  de:
+    name: "Zugriff abgelehnt"
+    means: "Die FRITZ!Box lehnt den Benutzer der Verbindung ab, oder ihm fehlt ein Recht."
+    steps:
+      - "Benutzername und Kennwort in den Einstellungen der Verbindung prüfen."
+      - "Dem Benutzer das Recht „FRITZ!Box Einstellungen“ geben, für Telefonie auch das für Sprachnachrichten und Anrufliste."
+      - "Nach mehreren falschen Versuchen wartet die Box immer länger; ein paar Minuten warten."
+- key: "service.help.certificate_changed:1"
+  name: "Certificate not trusted"
+  means: "The FRITZ!Box shows another certificate than the one CustosHome trusts, or none is trusted yet. CustosHome asks nothing until you decide."
+  steps:
+    - "Check whether you renewed the certificate or replaced the device."
+    - "If so, open the settings of the connection in CustosHome and trust the new certificate."
+    - "If not, find out what answers at this address before you trust it."
+  de:
+    name: "Zertifikat nicht vertraut"
+    means: "Die FRITZ!Box zeigt ein anderes Zertifikat als das, dem CustosHome vertraut, oder es ist noch keinem vertraut. CustosHome fragt nichts ab, bis du entscheidest."
+    steps:
+      - "Prüfen, ob du das Zertifikat erneuert oder das Gerät getauscht hast."
+      - "Falls ja, in CustosHome die Einstellungen der Verbindung öffnen und dem neuen Zertifikat vertrauen."
+      - "Falls nein, herausfinden, was unter dieser Adresse antwortet, bevor du ihm vertraust."
+- key: "service.help.answer_unusable:1"
+  name: "Answer not understood"
+  means: "The FRITZ!Box did not say this in a way the package understands, so the state is unknown."
+  steps:
+    - "Check that access for applications is on (Home Network, Network, Network Settings)."
+    - "Check that FRITZ!OS and the package are up to date."
+  de:
+    name: "Antwort nicht verstanden"
+    means: "Die FRITZ!Box hat das nicht so gesagt, dass das Paket es versteht. Der Zustand ist deshalb unbekannt."
+    steps:
+      - "Prüfen, ob der Zugriff für Anwendungen an ist (Heimnetz, Netzwerk, Netzwerkeinstellungen)."
+      - "Prüfen, ob FRITZ!OS und das Paket aktuell sind."
+- key: "service.help.line_down:1"
+  name: "No signal on the line"
+  means: "The line itself (DSL, cable, fibre or the network cable to the modem) has no signal."
+  steps:
+    - "Check the cable between the box and the wall socket."
+    - "Restart the box."
+    - "Ask your internet provider about an outage."
+  de:
+    name: "Kein Signal auf der Leitung"
+    means: "Die Leitung selbst (DSL, Kabel, Glasfaser oder das Netzwerkkabel zum Modem) hat kein Signal."
+    steps:
+      - "Das Kabel zwischen Box und Anschlussdose prüfen."
+      - "Die Box neu starten."
+      - "Beim Internetanbieter nach einer Störung fragen."
+- key: "service.help.internet_down:1"
+  name: "No internet"
+  means: "The line has a signal, but the box is not connected to the internet."
+  steps:
+    - "Look into the events of the box (System, Events) for the reason."
+    - "Check the sign-in data of your internet provider in the box."
+    - "Restart the box."
+    - "Ask your internet provider about an outage."
+  de:
+    name: "Kein Internet"
+    means: "Die Leitung hat Signal, aber die Box ist nicht mit dem Internet verbunden."
+    steps:
+      - "In den Ereignissen der Box (System, Ereignisse) nach dem Grund sehen."
+      - "Die Zugangsdaten des Internetanbieters in der Box prüfen."
+      - "Die Box neu starten."
+      - "Beim Internetanbieter nach einer Störung fragen."
+- key: "service.help.number_not_registered:1"
+  name: "Phone number not registered"
+  means: "At least one internet phone number is not registered at its provider. Calls to it do not arrive."
+  steps:
+    - "Check first whether the internet works."
+    - "Open Telephony, Telephone Numbers in the box and look which number has no green light."
+    - "Check the sign-in data of this number."
+    - "Ask the provider of the number about an outage."
+  de:
+    name: "Rufnummer nicht angemeldet"
+    means: "Mindestens eine Internetrufnummer ist bei ihrem Anbieter nicht angemeldet. Anrufe an sie kommen nicht an."
+    steps:
+      - "Zuerst prüfen, ob das Internet geht."
+      - "In der Box Telefonie, Eigene Rufnummern öffnen und nachsehen, welche Nummer kein grünes Licht hat."
+      - "Die Anmeldedaten dieser Nummer prüfen."
+      - "Beim Anbieter der Nummer nach einer Störung fragen."
+- key: "service.help.number_unknown:1"
+  name: "State of a phone number unknown"
+  means: "The box does not say whether at least one phone number is registered."
+  steps:
+    - "Open Telephony, Telephone Numbers in the box and look at the state there."
+    - "Call the number from outside."
+  de:
+    name: "Zustand einer Rufnummer unbekannt"
+    means: "Die Box sagt bei mindestens einer Rufnummer nicht, ob sie angemeldet ist."
+    steps:
+      - "In der Box Telefonie, Eigene Rufnummern öffnen und den Zustand dort ansehen."
+      - "Die Nummer von außen anrufen."

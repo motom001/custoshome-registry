@@ -10,7 +10,7 @@ description: "Reads and, where you allow it, sets up and changes Home Assistant 
 de:
   name: Home Assistant
   description: "Liest Home Assistant und richtet es ein, wo du es erlaubst, mit wenigen Werkzeugen: Geräte, Bereiche, Helfer, Automationen, Skripte, Szenen, Dashboards, Integrationen, Verlauf und mehr, viele Einträge auf einmal, jede Änderung mit Vorschau und deiner Bestätigung."
-version: 0.6.1
+version: 0.7.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -20,6 +20,7 @@ categories: [smart_home]
 icon: package
 dependencies: {}
 contents:
+  service: contents/service.yaml
   home: contents/home.yaml
   discovery: contents/discovery.yaml
 code:
@@ -680,3 +681,19 @@ code:
           body:
             description: "With path: the JSON body."
         additionalProperties: false
+    - name: service.items
+      title: "State of Home Assistant"
+      de:
+        title: "Zustand von Home Assistant"
+        description: "Sagt, ob Home Assistant läuft, ob Integrationen nicht laden oder eine ernste Reparatur offen ist, welche Version läuft und welches Update Home Assistant selbst meldet. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says whether Home Assistant runs, whether integrations fail to load or a serious repair is open, which version runs and which update Home Assistant itself reports. In the shared language of service.items.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.sensors
+      title: "Numbers of Home Assistant"
+      de:
+        title: "Zahlen von Home Assistant"
+        description: "Zählt wartende Updates, offene Reparaturen, Integrationen, die nicht laden, Geräte und nicht erreichbare Geräte."
+      description: "Counts waiting updates, open repairs, integrations that do not load, devices and devices not reachable. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }

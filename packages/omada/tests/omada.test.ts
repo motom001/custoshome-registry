@@ -10,6 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -98,6 +99,7 @@ let controller: string;
 const asked: string[] = [];
 const bodies: string[] = [];
 let valid = "token-1";
+let secretSetting = SECRET;
 let issued = 0;
 let tools: Map<string, PackageToolHandle>;
 const answers: string[] = [];
@@ -383,7 +385,7 @@ beforeAll(async () => {
   runner.useSettings(async () => ({
     address: controller,
     client_id: CLIENT,
-    client_secret: SECRET,
+    client_secret: secretSetting,
   }));
   await runner.load([
     { id: "omada", name: "Omada", version: "0.1.0", module, code: code!, confirmed: [controller] },
@@ -399,7 +401,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
 };
 
 describe("omada package", () => {
-  it("offers few tools: seven read, two write with a preview", () => {
+  it("offers few tools: ten read, two write with a preview", () => {
     expect([...tools.keys()].sort()).toEqual([
       "omada.api.change",
       "omada.api.read",
@@ -410,6 +412,9 @@ describe("omada package", () => {
       "omada.network.change",
       "omada.network.overview",
       "omada.network.read",
+      "omada.service.items",
+      "omada.service.sensors",
+      "omada.service.wifi",
     ]);
     for (const [name, t] of tools) {
       const write = name.endsWith(".change");
@@ -431,6 +436,42 @@ describe("omada package", () => {
       client_id: CLIENT,
       client_secret: SECRET,
     });
+  });
+
+  it("says how the network is doing, in service 1, with the names of Wi-Fi networks apart", async () => {
+    const { data } = await tools.get("omada.service.items")!.run({});
+    expect(serviceProblems("items", data, "omada")).toEqual([]);
+    const items = (data as { items: Array<Record<string, unknown>> }).items;
+    // WAN2 has neither link nor address nor a mode: a spare port, no internet line.
+    expect(items.map((i) => [i.id, i.name, i.kind, i.status, i.version])).toEqual([
+      ["omada:AA-00-00-00-00-01", "Gateway", "device", "ok", "2.2.6"],
+      ["omada:wan/AA-00-00-00-00-01/WAN1", "Internet WAN1", "other", "ok", null],
+      ["omada:AA-00-00-00-00-02", "Switch office", "device", "ok", "5.0.1"],
+      ["omada:AA-00-00-00-00-03", "AP attic", "device", "down", null],
+      ["omada:controller", "Omada Controller", "app", "ok", "5.15.0"],
+    ]);
+    expect(items[2]!.reported).toEqual({ update: true, version: "5.0.3" });
+    expect(items[0]!.reported).toEqual({ update: false, version: null });
+    expect(items[3]!.reasons).toEqual([{ id: "disconnected" }]);
+
+    const sensors = await tools.get("omada.service.sensors")!.run({});
+    expect(serviceProblems("sensors", sensors.data)).toEqual([]);
+    const values = (sensors.data as { sensors: Array<Record<string, unknown>> }).sensors;
+    expect(values.map((s) => s.value)).toEqual([102, 1, 101, 0, 1, 1, 1, true, 12, 0]);
+    expect(values[6]!.normal).toEqual({ min: 2 });
+
+    const wifi = await tools.get("omada.service.wifi")!.run({});
+    expect(serviceProblems("sensors", wifi.data)).toEqual([]);
+    expect(
+      (wifi.data as { sensors: Array<Record<string, unknown>> }).sensors.map((s) => [
+        s.name,
+        s.value,
+      ]),
+    ).toEqual([
+      ["Clients in Home", 1],
+      ["Clients in Guests", 0],
+    ]);
+    expect(JSON.stringify([data, sensors.data])).not.toMatch(/Clients in|IoT/);
   });
 
   it("lists network devices", async () => {
@@ -696,6 +737,30 @@ describe("omada package", () => {
       "The Omada controller refused: No permission. (-1005). Changing needs an Open API application with the role Admin (or a role that may change this site).",
     );
     expect(changes.length).toBe(before + 1);
+  });
+
+  it("says why the controller cannot be read, instead of guessing", async () => {
+    // Another secret on both sides: the made-up controller refuses it and the package has no token for it.
+    secretSetting = "made-up-wrong-secret";
+    valid = "none";
+    try {
+      const r = await tools.get("omada.service.items")!.run({});
+      expect(serviceProblems("items", r.data, "omada")).toEqual([]);
+      expect(r).toMatchObject({
+        failed: true,
+        data: {
+          items: [
+            { id: "omada:controller", status: "unknown", reasons: [{ id: "access_denied" }] },
+          ],
+        },
+      });
+      expect(await tools.get("omada.service.wifi")!.run({})).toMatchObject({
+        failed: true,
+        data: { sensors: [] },
+      });
+    } finally {
+      secretSetting = SECRET;
+    }
   });
 
   it("never shows the client secret", () => {
