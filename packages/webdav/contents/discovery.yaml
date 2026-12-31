@@ -1,0 +1,10 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# Found by the package network_discovery (mDNS).
+- key: "mdns:_webdavs._tcp"
+  name: WebDAV server
+  de: { name: WebDAV-Server }
+  values: { server: "https://{host}:{port}/" }
+- key: "mdns:_webdav._tcp"
+  name: WebDAV server without encryption
+  de: { name: WebDAV-Server ohne Verschlüsselung }
+  values: { server: "http://{host}:{port}/" }

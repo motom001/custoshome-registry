@@ -14,41 +14,39 @@ interface Setting {
   options?: { value: string; label: string; de: { label: string } }[];
   de: { help?: string };
 }
-const manifest = read("manifest.yaml") as {
-  instances: string;
-  contents: Record<string, string>;
-  settings: Setting[];
-};
+const manifest = read("manifest.yaml") as { instances: string; settings: Setting[] };
 const setting = (key: string) => manifest.settings.find((s) => s.key === key)!;
 
-describe("file_storage", () => {
-  it("brings the settings CustosHome reads by name, with sealed secrets", () => {
+describe("ftp", () => {
+  it("brings the settings CustosHome reads by name", () => {
     expect(manifest.settings.map((s) => [s.key, s.type])).toEqual([
       ["protocol", "choice"],
       ["server", "text"],
       ["folder", "text"],
       ["user", "text"],
       ["password", "secret"],
-      ["private_key", "secret"],
       ["fingerprint", "text"],
     ]);
     // The start folder is a decision, never left out.
     expect(setting("folder").required).toBe(true);
     expect(manifest.instances).toBe("many");
-    expect(manifest.contents).toEqual({ fileStorage: "contents/storage.yaml" });
-    expect(read("contents/storage.yaml")).toEqual({ maxMB: 200 });
+    expect(read("contents/storage.yaml")).toEqual({
+      protocols: ["ftps", "ftps_implicit", "ftp"],
+      maxMB: 200,
+    });
   });
 
-  it("starts with SFTP and warns of plain FTP in both languages", () => {
-    const protocol = setting("protocol");
-    expect(protocol.default).toBe("sftp");
-    expect(protocol.options!.map((o) => o.value)).toEqual([
-      "sftp",
-      "webdav",
-      "ftps",
-      "ftps_implicit",
-      "ftp",
+  it("fills in the address of a server found in the network", () => {
+    const signs = read("contents/discovery.yaml") as { key: string; values: object }[];
+    expect(signs.map((s) => [s.key, s.values])).toEqual([
+      ["mdns:_ftp._tcp", { server: "{host}:{port}" }],
     ]);
+  });
+
+  it("starts encrypted and warns of plain FTP in both languages", () => {
+    const protocol = setting("protocol");
+    expect(protocol.default).toBe("ftps");
+    expect(protocol.options!.map((o) => o.value)).toEqual(["ftps", "ftps_implicit", "ftp"]);
     const ftp = protocol.options!.at(-1)!;
     expect(ftp.label).toContain("not encrypted");
     expect(ftp.de.label).toContain("unverschlüsselt");
