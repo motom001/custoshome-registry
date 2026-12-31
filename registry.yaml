@@ -2,7 +2,7 @@
 source: https://github.com/motom001/custoshome-registry
 archives: archives/
 publisher: de.custoshome
-kinds: [mcpUpstream, discovery, home]
+kinds: [mcpUpstream, discovery, home, fileStorage]
 # "For the start": only packages that help in any home, whatever brands it has. CustosHome itself shows the first three,
 # so network_discovery stands behind them: it hears nothing until CustosHome runs in the network of the host.
 recommended: [docker, network_scan, tls_check, network_discovery, dns_check]
@@ -38,6 +38,7 @@ website:
   kinds:
     mcpUpstream: { en: MCP server passed through, de: Durchgereichter MCP-Server }
     discovery: { en: Findings, de: Funde }
+    fileStorage: { en: Files on servers, de: Dateien auf Servern }
   # Icons (Lucide, site/icons of @basis-app/packages) per package; they win over the manifests' placeholder.
   icons:
     ablago: archive
@@ -49,6 +50,7 @@ website:
     domuspagina: layout-dashboard
     domusvox: box
     esphome: cpu
+    file_storage: files
     fritzbox: router
     github: shield-check
     go2rtc: cctv

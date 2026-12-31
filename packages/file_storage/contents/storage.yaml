@@ -1,0 +1,3 @@
+# Files on servers over SFTP, FTPS, FTP and WebDAV, spoken by CustosHome itself (custoshome #179).
+# Largest file to store or download, in MB.
+maxMB: 200
