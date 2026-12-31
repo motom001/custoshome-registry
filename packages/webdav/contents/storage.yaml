@@ -1,0 +1,4 @@
+# Files on servers, spoken by CustosHome itself (custoshome #179, #184).
+# What it speaks here, and the largest file to store or download, in MB.
+protocols: [webdav]
+maxMB: 200

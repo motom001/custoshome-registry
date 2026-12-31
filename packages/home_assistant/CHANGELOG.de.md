@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.0
+
+- Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und laufende Version von Home Assistant, wartende Updates, offene Reparaturen und Integrationen, die nicht laden, und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+
 ## 0.6.1
 
 - Die Schlüssel von Z-Wave-, Zigbee- und Thread-Netzen sind in jeder Antwort ausgeblendet, auch als Liste oder tief verschachtelt, ebenso Listen von Geheimnissen.

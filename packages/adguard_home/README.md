@@ -29,6 +29,8 @@ With `https` and a self-signed certificate, check and trust its fingerprint in t
 | `adguard_home.clients.list`       | clients set up with addresses, tags and own settings; clients AdGuard Home only saw                       |
 | `adguard_home.discovery.findings` | MAC and IP addresses of DHCP leases and clients set up, for the page "Found" of CustosHome                |
 | `adguard_home.rewrites.list`      | DNS rewrites, domain and answer, on or off                                                                |
+| `adguard_home.service.items`      | says whether AdGuard Home runs and protects, why not, and which version runs                              |
+| `adguard_home.service.sensors`    | gives the number of DNS queries, the share of blocked ones and the average answer time as measured values |
 
 Each tool answers with a short text and with structured data (`structuredContent` in MCP) that holds the same and more as fields: numbers, ISO 8601 times, durations in milliseconds (`_ms`), and for each query the client, the question, what AdGuard Home did (`action`: `answered`, `allowed`, `blocked`, `safe_search`, `rewritten`, `error`), the rules with their list, the answer and the upstream. A list that does not fit into one answer is cut by whole entries with `truncated` and `total`. Addresses of filter lists come without user, password and query, and own upstreams of a client only as a count, since they may carry a key.
 

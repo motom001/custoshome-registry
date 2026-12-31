@@ -1,0 +1,137 @@
+# What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
+# schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
+- { key: "service.items:1", name: "State of the network", tool: service.items }
+- { key: "service.sensors:1", name: "Numbers of the network", tool: service.sensors }
+- { key: "service.sensors:1", name: "Clients of each Wi-Fi network", tool: service.wifi }
+- key: "service.help.not_reachable:1"
+  name: "The Omada controller does not answer"
+  means: "CustosHome does not reach the Omada controller in the home network."
+  steps:
+    - "Check that the controller, or the device its software runs on, is on."
+    - "Check that the address in the settings of the connection is right."
+    - "Restart the Omada controller."
+  de:
+    name: "Der Omada-Controller antwortet nicht"
+    means: "CustosHome erreicht den Omada-Controller im Heimnetz nicht."
+    steps:
+      - "Prüfen, ob der Controller an ist oder das Gerät, auf dem seine Software läuft."
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "Den Omada-Controller neu starten."
+- key: "service.help.access_denied:1"
+  name: "Access refused"
+  means: "The controller refuses the client ID or the client secret of the connection."
+  steps:
+    - "Open Global View, Settings, Platform Integration, Open API on the controller and check the application."
+    - "Enter its client ID and client secret in the settings of the connection."
+  de:
+    name: "Zugriff abgelehnt"
+    means: "Der Controller lehnt die Client-ID oder das Client-Secret der Verbindung ab."
+    steps:
+      - "Auf dem Controller Globale Ansicht, Einstellungen, Plattform-Integration, Open API öffnen und die Anwendung prüfen."
+      - "Client-ID und Client-Secret in den Einstellungen der Verbindung eintragen."
+- key: "service.help.certificate_changed:1"
+  name: "Certificate not trusted"
+  means: "The controller shows another certificate than the one CustosHome trusts, or none is trusted yet. CustosHome asks nothing until you decide."
+  steps:
+    - "Check whether you renewed the certificate or replaced the device."
+    - "If so, open the settings of the connection in CustosHome and trust the new certificate."
+    - "If not, find out what answers at this address before you trust it."
+  de:
+    name: "Zertifikat nicht vertraut"
+    means: "Der Controller zeigt ein anderes Zertifikat als das, dem CustosHome vertraut, oder es ist noch keinem vertraut. CustosHome fragt nichts ab, bis du entscheidest."
+    steps:
+      - "Prüfen, ob du das Zertifikat erneuert oder das Gerät getauscht hast."
+      - "Falls ja, in CustosHome die Einstellungen der Verbindung öffnen und dem neuen Zertifikat vertrauen."
+      - "Falls nein, herausfinden, was unter dieser Adresse antwortet, bevor du ihm vertraust."
+- key: "service.help.answer_unusable:1"
+  name: "Answer not understood"
+  means: "The controller answered with something the package does not understand, so the state is unknown."
+  steps:
+    - "Check that the address in the settings of the connection is the right one."
+    - "Check that the controller and the package are up to date."
+  de:
+    name: "Antwort nicht verstanden"
+    means: "Der Controller hat etwas geantwortet, was das Paket nicht versteht. Der Zustand ist deshalb unbekannt."
+    steps:
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "Prüfen, ob der Controller und das Paket aktuell sind."
+- key: "service.help.disconnected:1"
+  name: "Device not connected"
+  means: "The controller has lost the connection to this device. It may be off, or its cable is loose."
+  steps:
+    - "Check that the device has power and its cable is plugged in."
+    - "Look at the switch port or the uplink the device hangs on."
+    - "Restart the device."
+  de:
+    name: "Gerät nicht verbunden"
+    means: "Der Controller hat die Verbindung zu diesem Gerät verloren. Vielleicht ist es aus oder das Kabel ist lose."
+    steps:
+      - "Prüfen, ob das Gerät Strom hat und sein Kabel steckt."
+      - "Den Switch-Port oder den Uplink ansehen, an dem das Gerät hängt."
+      - "Das Gerät neu starten."
+- key: "service.help.heartbeat_missed:1"
+  name: "Device answers irregularly"
+  means: "The device has missed its regular messages to the controller. It may still work."
+  steps:
+    - "Wait a few minutes and look again."
+    - "Check the cable or the radio link to the device."
+    - "Restart the device."
+  de:
+    name: "Gerät meldet sich unregelmäßig"
+    means: "Das Gerät hat seine regelmäßigen Meldungen an den Controller ausgelassen. Vielleicht arbeitet es trotzdem."
+    steps:
+      - "Ein paar Minuten warten und wieder nachsehen."
+      - "Das Kabel oder die Funkverbindung zum Gerät prüfen."
+      - "Das Gerät neu starten."
+- key: "service.help.isolated:1"
+  name: "Access point is cut off"
+  means: "The access point has no way to the gateway, so its Wi-Fi leads nowhere."
+  steps:
+    - "Check the cable of the access point, or its wireless uplink."
+    - "Restart the access point."
+  de:
+    name: "Access Point ist abgeschnitten"
+    means: "Der Access Point hat keinen Weg zum Gateway, sein WLAN führt deshalb nirgendwohin."
+    steps:
+      - "Das Kabel des Access Points oder seinen Funk-Uplink prüfen."
+      - "Den Access Point neu starten."
+- key: "service.help.pending:1"
+  name: "Device waits to be adopted"
+  means: "The device is in the network but the controller does not manage it yet."
+  steps:
+    - "Open the device in the controller and adopt it."
+    - "If you do not know it, find out where it comes from first."
+  de:
+    name: "Gerät wartet auf die Aufnahme"
+    means: "Das Gerät ist im Netz, aber der Controller verwaltet es noch nicht."
+    steps:
+      - "Das Gerät im Controller öffnen und aufnehmen."
+      - "Kennst du es nicht, zuerst herausfinden, woher es kommt."
+- key: "service.help.no_link:1"
+  name: "No signal at the internet port"
+  means: "Nothing answers at this internet port of the gateway: the cable is loose or the modem is off."
+  steps:
+    - "Check the cable between the gateway and the modem."
+    - "Check that the modem is on."
+    - "If nothing belongs there, switch the port off as an internet port."
+  de:
+    name: "Kein Signal am Internet-Port"
+    means: "An diesem Internet-Port des Gateways antwortet nichts: Das Kabel ist lose oder das Modem ist aus."
+    steps:
+      - "Das Kabel zwischen Gateway und Modem prüfen."
+      - "Prüfen, ob das Modem an ist."
+      - "Gehört dort nichts hin, den Port als Internet-Port ausschalten."
+- key: "service.help.internet_down:1"
+  name: "No internet"
+  means: "The cable has a signal, but the gateway reaches nothing on the internet over this line."
+  steps:
+    - "Restart the modem and wait until it is ready."
+    - "Check the sign-in data of the line in the controller."
+    - "Ask your internet provider about an outage."
+  de:
+    name: "Kein Internet"
+    means: "Das Kabel hat Signal, aber das Gateway erreicht über diese Leitung nichts im Internet."
+    steps:
+      - "Das Modem neu starten und warten, bis es bereit ist."
+      - "Die Zugangsdaten der Leitung im Controller prüfen."
+      - "Beim Internetanbieter nach einer Störung fragen."

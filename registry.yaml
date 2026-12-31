@@ -2,8 +2,10 @@
 source: https://github.com/motom001/custoshome-registry
 archives: archives/
 publisher: de.custoshome
-kinds: [mcpUpstream, discovery, home, fileStorage]
-recommended: [docker, home_assistant, homey, omada, ugreen]
+kinds: [mcpUpstream, discovery, home, fileStorage, service]
+# "For the start": only packages that help in any home, whatever brands it has. CustosHome itself shows the first three,
+# so network_discovery stands behind them: it hears nothing until CustosHome runs in the network of the host.
+recommended: [docker, network_scan, tls_check, network_discovery, dns_check]
 no_update: []
 categories:
   - { key: infrastructure, en: Infrastructure, de: Infrastruktur }
@@ -37,6 +39,7 @@ website:
     mcpUpstream: { en: MCP server passed through, de: Durchgereichter MCP-Server }
     discovery: { en: Findings, de: Funde }
     fileStorage: { en: Files on servers, de: Dateien auf Servern }
+    service: { en: State of the service, de: Zustand des Dienstes }
   # Icons (Lucide, site/icons of @basis-app/packages) per package; they win over the manifests' placeholder.
   icons:
     ablago: archive
@@ -49,8 +52,8 @@ website:
     domusvox: box
     emqx: antenna
     esphome: cpu
-    file_storage: files
     fritzbox: router
+    ftp: folder-sync
     github: shield-check
     go2rtc: cctv
     google_cast: cast
@@ -62,12 +65,15 @@ website:
     netcup_ccp: server
     network_discovery: wifi
     network_scan: scan-text
+    nfs: folder-tree
     npm: globe
     omada: network
     printer: printer
     reolink: cctv
+    sftp: folder-lock
     tls_check: shield-check
     tvheadend: tv
     ugreen: hard-drive
+    webdav: cloud
     xoro_satip: satellite-dish
     zigbee2mqtt: radio

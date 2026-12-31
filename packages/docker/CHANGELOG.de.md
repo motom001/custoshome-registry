@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.9.0
+
+- Einen Container in engen Schritten aktualisieren: `images.pull`, `containers.replace`, `containers.restore`, `containers.forget` und `updates.list` für den Stand. Nur auf eine andere Version desselben Images, alle übrigen Einstellungen bleiben, der alte Container wird aufgehoben. Jeder Schritt ist gesperrt, bis du ihn unter Berechtigungen in seiner eigenen Zeile erlaubst. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres, mit gemountetem Docker-Socket.
+- `service.items` und `service.sensors` lassen den alten Container weg, den ein Update aufhebt.
+
+## 0.8.0
+
+- Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und laufende Version von Docker und jedem Container, und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Ein Container behält seine Kennung, wenn er neu angelegt wird. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+
 ## 0.7.1
 
 - Über `images.remove` entscheidet nur noch eine Stelle, die Berechtigungen: für KI-Assistenten gesperrt, bis du in der Zeile dieses Werkzeugs das **Löschen** erlaubst; das ganze Paket zu erlauben öffnet es nicht. Die Variable `CUSTOSHOME_DOCKER_REMOVE_IMAGES` entfällt; nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

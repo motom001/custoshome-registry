@@ -10,6 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
@@ -169,9 +170,76 @@ const USERS = [
   { Names: ["/weather"], Image: "example/weather:1.2", ImageID: id("b"), State: "exited" },
 ];
 let manyImages = false;
+// For the state of the service: every state a container can be in, and a container whose tag moved on.
+const labels = (service: string, more: object = {}) => ({
+  "com.docker.compose.project": "garden",
+  "com.docker.compose.service": service,
+  ...more,
+});
+const STATES = [
+  // Kept by an update: no service of its own that is down.
+  {
+    Names: ["/garden-custoshome-old"],
+    Image: "example/garden:1",
+    ImageID: id("a"),
+    State: "exited",
+    Status: "Exited (0) 2 minutes ago",
+    Labels: {},
+  },
+  {
+    Id: "aa11",
+    Names: ["/garden"],
+    Image: id("a"),
+    ImageID: id("a"),
+    State: "running",
+    Status: "Up 5 days (healthy)",
+    Labels: labels("app", { "org.opencontainers.image.version": "3.4.1" }),
+  },
+  {
+    Names: ["/weather"],
+    Image: "example/weather:1.2",
+    ImageID: id("b"),
+    State: "running",
+    Status: "Up 2 hours (unhealthy)",
+    Labels: labels("weather", { "com.docker.compose.container-number": "2" }),
+  },
+  {
+    Names: ["/db"],
+    Image: "postgres:17",
+    ImageID: id("c"),
+    State: "exited",
+    Status: "Exited (1) 2 hours ago",
+  },
+  {
+    Names: ["/web"],
+    Image: "example/web",
+    ImageID: id("d"),
+    State: "restarting",
+    Status: "Restarting (1) 3 seconds ago",
+    Labels: {
+      "org.opencontainers.image.ref.name": "ubuntu",
+      "org.opencontainers.image.version": "24.04",
+    },
+  },
+  {
+    Names: ["/job"],
+    State: "exited",
+    Labels: labels("job", { "com.docker.compose.oneoff": "True" }),
+  },
+];
+const STATE_IMAGES = [
+  image("a", [], { RepoDigests: ["ghcr.io/example/garden@sha256:0a"] }),
+  image("b", ["example/weather:1.2"]),
+  image("c", ["postgres:17"], { RepoDigests: ["postgres@sha256:0c"] }),
+  image("d", ["example/web:latest"], { RepoDigests: ["example/web@sha256:0d"] }),
+];
+let states = false;
+let refused = false;
 /** Whether the proxy lets images be removed, as CustosHome does for this package; others refuse it. */
 let removing = false;
 const deleted: string[] = [];
+/** What CustosHome answers to a step of an update; without it, the proxy knows no such steps. */
+let updating: { status: number; body: unknown } | null = null;
 
 let server: Server;
 let proxy: string;
@@ -186,6 +254,10 @@ beforeAll(async () => {
       res.end(JSON.stringify(body));
     };
     const url = new URL(req.url ?? "/", "http://proxy");
+    if (updating && url.pathname.startsWith("/custoshome/")) {
+      res.statusCode = updating.status;
+      return json(updating.body);
+    }
     if (req.method === "DELETE" && removing) {
       if (req.url === `/images/${id("e")}`) {
         res.statusCode = 409;
@@ -198,6 +270,16 @@ beforeAll(async () => {
       res.statusCode = 403;
       return json({ message: "refused by the proxy" });
     }
+    if (refused) {
+      res.statusCode = 403;
+      return json({ message: "refused by the proxy" });
+    }
+    if (states && url.pathname === "/containers/json") return json(STATES);
+    if (states && url.pathname === "/images/json") return json(STATE_IMAGES);
+    if (url.pathname === "/containers/aa11/json")
+      return json({
+        Config: { Image: "ghcr.io/example/garden:next", Env: ["KEY=made-up-secret-1"] },
+      });
     if (manyImages && url.pathname === "/containers/json") return json(USERS);
     if (manyImages && url.pathname === "/images/json") return json(MANY_IMAGES);
     if (url.pathname === "/containers/json")
@@ -286,24 +368,107 @@ const run = async (name: string, input: Record<string, unknown> = {}) =>
   (await tools.get(name)!.run(input)).text;
 
 describe("docker package", () => {
-  it("offers twelve tools, only images.remove changes something", () => {
+  const CHANGES = [
+    "docker.containers.forget",
+    "docker.containers.replace",
+    "docker.containers.restore",
+    "docker.images.pull",
+    "docker.images.remove",
+  ];
+  it("offers nineteen tools; what changes something is locked until allowed", () => {
     expect([...tools.keys()].sort()).toEqual([
+      "docker.containers.forget",
       "docker.containers.inspect",
       "docker.containers.list",
       "docker.containers.logs",
+      "docker.containers.replace",
+      "docker.containers.restore",
       "docker.containers.stats",
       "docker.discovery.findings",
       "docker.images.list",
+      "docker.images.pull",
       "docker.images.remove",
       "docker.networks.list",
       "docker.projects.compose",
       "docker.projects.list",
+      "docker.service.items",
+      "docker.service.sensors",
       "docker.system.info",
+      "docker.updates.list",
       "docker.volumes.list",
     ]);
     for (const [name, t] of tools) {
-      expect(t.kind, name).toBe(name === "docker.images.remove" ? "write" : "read");
-      expect(Boolean(t.preview), name).toBe(name === "docker.images.remove");
+      expect(t.kind, name).toBe(CHANGES.includes(name) ? "write" : "read");
+      expect(Boolean(t.preview), name).toBe(CHANGES.includes(name));
+      if (CHANGES.includes(name)) expect(t.assistant, name).toBe("none");
+    }
+  });
+
+  it("says how Docker and every container are doing, in service 1", async () => {
+    states = true;
+    try {
+      const answer = await tools.get("docker.service.items")!.run({});
+      expect(serviceProblems("items", answer.data, "docker")).toEqual([]);
+      const items = (answer.data as { items: Array<Record<string, unknown>> }).items;
+      expect(items[0]).toMatchObject({ id: "docker:engine", status: "ok", version: "29.0.0" });
+      // The tag moved on: name and tag come from the settings of the container, the digest from its image.
+      expect(items[1]).toEqual({
+        id: "docker:garden/app",
+        name: "garden",
+        kind: "container",
+        status: "ok",
+        reasons: [],
+        version: "3.4.1",
+        lookup: { from: "image", image: "ghcr.io/example/garden", tag: "next" },
+        image: { name: "ghcr.io/example/garden", tag: "next", digest: "sha256:0a" },
+      });
+      // Built here: no digest, so nowhere to look.
+      expect(items[2]).toEqual({
+        id: "docker:garden/weather/2",
+        name: "weather",
+        kind: "container",
+        status: "degraded",
+        reasons: [{ id: "unhealthy" }],
+        version: "1.2",
+        image: { name: "example/weather", tag: "1.2", digest: null },
+      });
+      expect(items[3]).toMatchObject({
+        id: "docker:db",
+        status: "down",
+        reasons: [{ id: "stopped", detail: "Exited (1) 2 hours ago" }],
+        version: "17",
+        lookup: { from: "image", image: "docker.io/library/postgres", tag: "17" },
+      });
+      // The version of the Ubuntu below is not the version of the app.
+      expect(items[4]).toMatchObject({
+        status: "down",
+        reasons: [{ id: "restarting" }],
+        version: null,
+        lookup: { image: "docker.io/example/web", tag: "latest" },
+      });
+      expect(items).toHaveLength(5);
+      expect(JSON.stringify(answer)).not.toContain("made-up-secret");
+
+      const sensors = await tools.get("docker.service.sensors")!.run({});
+      expect(serviceProblems("sensors", sensors.data)).toEqual([]);
+      const values = (sensors.data as { sensors: Array<{ value: number }> }).sensors;
+      expect(values.map((x) => x.value)).toEqual([2, 2, 1]);
+    } finally {
+      states = false;
+    }
+  });
+
+  it("says that Docker refuses, instead of guessing", async () => {
+    refused = true;
+    try {
+      const answer = await tools.get("docker.service.items")!.run({});
+      expect(serviceProblems("items", answer.data, "docker")).toEqual([]);
+      expect(answer).toMatchObject({
+        failed: true,
+        data: { items: [{ status: "unknown", reasons: [{ id: "access_denied" }] }] },
+      });
+    } finally {
+      refused = false;
     }
   });
 
@@ -633,6 +798,117 @@ describe("docker package", () => {
     expect(await run("docker.projects.compose", { project: "nothing" })).toBe(
       "No compose stack named nothing.",
     );
+  });
+});
+
+describe("updating a container", () => {
+  const PLAN = {
+    step: "replace",
+    container: "weather",
+    image: "example/weather:1.2",
+    to: "example/weather:1.3",
+    image_id: id("b"),
+    to_id: id("c"),
+    kept: "weather-custoshome-old",
+  };
+  const input = { container: "weather", tag: "1.3" };
+  beforeEach(() => {
+    asked.length = 0;
+    updating = null;
+  });
+  afterAll(() => {
+    updating = null;
+  });
+
+  it("previews with a request that only reads", async () => {
+    updating = { status: 200, body: PLAN };
+    const p = String(await tools.get("docker.containers.replace")!.preview!(input));
+    expect(p).toContain(
+      "Would move weather from example/weather:1.2 (bbbbbbbbbbbb) to example/weather:1.3 (cccccccccccc).",
+    );
+    expect(p).toContain("kept, stopped, as weather-custoshome-old");
+    expect(p).toContain("back up first");
+    expect(asked).toEqual(["GET /custoshome/containers/weather/replace?tag=1.3"]);
+  });
+
+  it("takes each step and names its job", async () => {
+    updating = { status: 202, body: { ...PLAN, job: 7 } };
+    for (const [tool, step, says] of [
+      ["images.pull", "pull?tag=1.3", "Pulling the image example/weather:1.3 for weather"],
+      ["containers.replace", "replace?tag=1.3", "Moving weather from"],
+      ["containers.restore", "restore", "Bringing back the old container of weather"],
+      ["containers.forget", "forget", "Removing weather-custoshome-old"],
+    ] as const) {
+      asked.length = 0;
+      const r = await tools
+        .get(`docker.${tool}`)!
+        .run(step.includes("tag") ? input : { container: "weather" });
+      expect(asked).toEqual([`POST /custoshome/containers/weather/${step}`]);
+      expect(r.text).toContain(says);
+      expect(r.text).toContain("updates.list says when job 7 is done");
+      expect(r.data).toMatchObject({ container: "weather", job: 7 });
+      expect(r.failed).not.toBe(true);
+    }
+  });
+
+  it("passes on why CustosHome refuses, and says when it is too old", async () => {
+    const replace = tools.get("docker.containers.replace")!;
+    updating = { status: 409, body: { message: "weather does not run." } };
+    const r = await replace.run(input);
+    expect(r).toMatchObject({ failed: true, text: "weather does not run. Nothing was changed." });
+    updating = {
+      status: 403,
+      body: { message: "refused by CustosHome: path not on the reading list" },
+    };
+    expect((await replace.run(input)).text).toContain("update CustosHome first");
+    updating = null;
+    expect((await replace.run(input)).failed).toBe(true);
+  });
+
+  it("sends nothing for a name or tag that is none", async () => {
+    for (const bad of [
+      { container: "../weather" },
+      { container: "weather", tag: "1.3&image=evil" },
+      { container: "weather", tag: "evil:1" },
+    ])
+      expect((await tools.get("docker.containers.replace")!.run(bad)).failed).toBe(true);
+    expect(asked).toEqual([]);
+  });
+
+  it("lists what runs and what is kept", async () => {
+    updating = {
+      status: 200,
+      body: {
+        jobs: [
+          {
+            id: 7,
+            step: "pull",
+            container: "weather",
+            image: "example/weather:1.3",
+            state: "failed",
+            says: "no space left on device.",
+            started: "2026-12-31T10:00:00.000Z",
+            ended: "2026-12-31T10:01:00.000Z",
+          },
+        ],
+        kept: [
+          {
+            container: "garden",
+            image: "example/garden:2",
+            state: "running",
+            status: "Up 2 minutes (healthy)",
+            kept: "garden-custoshome-old",
+            kept_image: "example/garden:1",
+          },
+        ],
+      },
+    };
+    const r = await tools.get("docker.updates.list")!.run({});
+    expect(r.text).toContain("job 7, pull weather: failed, no space left on device.");
+    expect(r.text).toContain("garden-custoshome-old with example/garden:1, for garden");
+    expect(r.data).toEqual(updating.body);
+    updating = null;
+    expect((await tools.get("docker.updates.list")!.run({})).failed).toBe(true);
   });
 });
 

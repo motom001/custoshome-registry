@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- New tools `service.items` and `service.sensors`: open Dependabot alerts, open pull requests, open issues and new issues of every listed repository, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.
+- `service.sensors` counts pull requests and issues only when the token also has the rights Pull requests: read and Issues: read.
+
 ## 0.3.1
 
 - Each tool that changes something says which rights it needs, so you can allow them one by one under Rights: commenting and creating a ruleset need Create, editing and switching Update, GitHub Pages both. If an AI assistant may already change something here, you accept this once in the row of the tool.

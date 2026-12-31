@@ -1,0 +1,6 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# Found by the package network_discovery (mDNS).
+- key: "mdns:_sftp-ssh._tcp"
+  name: SFTP server
+  de: { name: SFTP-Server }
+  values: { server: "{host}:{port}" }

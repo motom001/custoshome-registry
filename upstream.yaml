@@ -103,11 +103,6 @@ packages:
         compare: minor
         known: "2026.12"
 
-  file_storage:
-    docs: https://www.rfc-editor.org/rfc/rfc4918
-    note: SFTP, FTP (RFC 959), FTPS (RFC 4217) and WebDAV (RFC 4918) are fixed standards; CustosHome speaks them, the package has no code
-    watch: []
-
   fritzbox:
     docs: https://avm.de/service/schnittstellen/
     note: AVM publishes the TR-064 descriptions as PDF without a feed; every FRITZ!Box describes its own actions (/tr64desc.xml)
@@ -117,6 +112,11 @@ packages:
         repo: kbr/fritzconnection
         compare: minor
         known: "1.15"
+
+  ftp:
+    docs: https://www.rfc-editor.org/rfc/rfc4217
+    note: FTP (RFC 959) and FTPS (RFC 4217) are fixed standards; CustosHome speaks it, the package has no code
+    watch: []
 
   github:
     docs: https://docs.github.com/en/rest/code-scanning/code-scanning
@@ -221,6 +221,11 @@ packages:
     note: TCP (RFC 9293) and HTTP are fixed standards; CustosHome knocks and reads, the package only asks it
     watch: []
 
+  nfs:
+    docs: https://www.rfc-editor.org/rfc/rfc1813
+    note: NFS version 3 (RFC 1813) is a fixed standard; CustosHome speaks it, the package has no code
+    watch: []
+
   npm:
     docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
     watch:
@@ -257,6 +262,11 @@ packages:
         compare: minor
         known: "0.23"
 
+  sftp:
+    docs: https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02
+    note: SFTP version 3 is a fixed standard; CustosHome speaks it, the package has no code
+    watch: []
+
   tls_check:
     docs: https://www.rfc-editor.org/rfc/rfc8446
     note: TLS (RFC 8446) and STARTTLS of SMTP, IMAP, POP3, FTP and LDAP are fixed standards; CustosHome speaks them, the package only asks it
@@ -285,6 +295,11 @@ packages:
         repo: metaneutrons/ugos-cli
         path: docs/api-storage.md
         known: "955b70d79554"
+
+  webdav:
+    docs: https://www.rfc-editor.org/rfc/rfc4918
+    note: WebDAV (RFC 4918) is a fixed standard; CustosHome speaks it, the package has no code
+    watch: []
 
   xoro_satip:
     docs: https://www.satip.info

@@ -6,7 +6,7 @@ description: Reads code scanning and Dependabot alerts, discussions, security ad
 de:
   name: GitHub
   description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Security Advisories und Einstellungen deiner GitHub-Repositorys. Kommentiert und bearbeitet erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo du es erlaubst. Liest keine Secret-Scanning-Warnungen, löscht nie.
-version: 0.3.1
+version: 0.4.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -15,6 +15,8 @@ app: ">=0.0.0"
 categories: [infrastructure, security]
 icon: package
 dependencies: {}
+contents:
+  service: contents/service.yaml
 code:
   module: code/github.wasm
   instances: many
@@ -27,10 +29,10 @@ code:
       type: secret
       required: true
       link: https://github.com/settings/personal-access-tokens/new
-      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Discussions and Repository security advisories: read and write. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
+      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Pull requests: read, Issues: read, Discussions and Repository security advisories: read and write. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
       de:
         name: Fein eingestellter Token
-        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Discussions und Repository security advisories: read and write. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
+        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Pull requests: read, Issues: read, Discussions und Repository security advisories: read and write. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
     - key: repos
       name: Allowed repositories
       type: multiline
@@ -684,3 +686,19 @@ code:
           https_enforced: { type: boolean }
         required: [repo]
         additionalProperties: false
+    - name: service.items
+      title: "State of the repositories"
+      de:
+        title: "Zustand der Repositorys"
+        description: "Sagt für jedes eingetragene Repository, ob es offene Dependabot-Warnungen hat, wie viele davon kritisch oder hoch, oder warum das nicht bekannt ist. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says for every listed repository whether it has open Dependabot alerts, how many of them critical or high, or why that is not known. In the shared language of service.items.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.sensors
+      title: "Numbers of the repositories"
+      de:
+        title: "Zahlen der Repositorys"
+        description: "Zählt je eingetragenem Repository offene Dependabot-Warnungen, offene Pull Requests, offene Issues und die neuen Issues der letzten 7 Tage. Braucht die Token-Rechte Pull requests: read und Issues: read; ohne sie ist der Wert unbekannt."
+      description: "Counts open Dependabot alerts, open pull requests, open issues and the new issues of the last 7 days of every listed repository. Needs the token rights Pull requests: read and Issues: read; without them the value is unknown. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
