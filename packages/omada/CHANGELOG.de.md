@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.3
+
+- Mehr Namen gelten als Geheimnis und bleiben ausgeblendet: jeder Wert, dessen Name auf key endet (etwa WEP- und Verschlüsselungs-Schlüssel), und SNMP-Communitys.
+
 ## 0.4.2
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.

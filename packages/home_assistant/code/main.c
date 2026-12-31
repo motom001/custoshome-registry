@@ -823,10 +823,35 @@ static void status_problem(int32_t status) {
 static int secret_key(const char *key) {
   if (!key) return 0;
   static const char *const words[] = {"password", "passwd", "token", "secret", "api_key", "apikey", "private_key",
-                                      "webhook_id", "credential", "access_key", "passphrase", "psk"};
+                                      "webhook_id", "credential", "access_key", "passphrase", "psk", "network_key",
+                                      "networkkey", "encryption_key", "dataset_tlv"};
   for (size_t i = 0; i < sizeof words / sizeof *words; i++)
     if (contains(key, words[i])) return 1;
-  return is(key, "pin") || is(key, "code") || is(key, "key") || is(key, "auth") || is(key, "authorization");
+  return is(key, "pin") || is(key, "code") || is(key, "key") || is(key, "auth") || is(key, "authorization") ||
+         is(key, "tlv") || is(key, "dsk");
+}
+
+/* The keys of a radio network (Z-Wave, Zigbee, Thread): everything below such a name is hidden, lists too. */
+static int secret_tree(const char *key) {
+  return key && (contains(key, "network_key") || contains(key, "networkkey") || contains(key, "security_keys"));
+}
+
+/* A value under a name that ends with key (s2_unauthenticated_key) that looks like a real key: 16 and more hex digits,
+ * or a long mix of letters and digits. A translation_key is a word and stays. */
+static int real_key(const char *key, const JValue *v) {
+  if (!key || !v || v->type != J_STRING) return 0;
+  size_t n = strlen(key);
+  if (n && (key[n - 1] == 's' || key[n - 1] == 'S')) n--;
+  if (n < 3 || (key[n - 3] | 32) != 'k' || (key[n - 2] | 32) != 'e' || (key[n - 1] | 32) != 'y') return 0;
+  if (contains(key, "public")) return 0;
+  size_t len = 0, hex = 0, upper = 0, lower = 0, digit = 0;
+  for (const char *p = v->string; *p; p++, len++) {
+    if (*p >= '0' && *p <= '9') digit++, hex++;
+    else if (*p >= 'a' && *p <= 'z') lower++, hex += *p <= 'f';
+    else if (*p >= 'A' && *p <= 'Z') upper++, hex += *p <= 'F';
+    else if (!strchr("+/=_-", *p)) return 0;
+  }
+  return (len >= 16 && hex == len) || (len >= 20 && upper && lower && digit);
 }
 
 /* A text that carries a secret in itself, such as a picture address with ?token=. */
@@ -836,7 +861,8 @@ static const char HIDDEN[] = "(hidden)";
 
 /* A value as JSON, secrets as (hidden). */
 static void jout(Text *t, const JValue *v, const char *key) {
-  if (key && secret_key(key) && v && v->type != J_NULL && v->type != J_ARRAY && v->type != J_OBJECT) {
+  if (v && v->type != J_NULL && (secret_tree(key) || real_key(key, v) ||
+                                 (key && secret_key(key) && v->type != J_ARRAY && v->type != J_OBJECT))) {
     jstr(t, HIDDEN);
     return;
   }
@@ -1005,7 +1031,8 @@ static void render_members(Text *t, const JValue *o, int ind, int depth, int inl
     if (!(inline_first && first)) indent(t, ind);
     first = 0;
     add(t, "%s: ", m->key ? m->key : "?");
-    if (secret_key(m->key) && scalar(m)) {
+    if (secret_tree(m->key) || real_key(m->key, m) ||
+        (secret_key(m->key) && (scalar(m) || scalar_array(m)))) {
       add(t, "%s\n", HIDDEN);
     } else if (scalar(m)) {
       scalar_text(t, m);

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.1
+
+- Die Schlüssel von Z-Wave-, Zigbee- und Thread-Netzen sind in jeder Antwort ausgeblendet, auch als Liste oder tief verschachtelt, ebenso Listen von Geheimnissen.
+
 ## 0.6.0
 
 - Ein ganzes Zuhause über den Assistenten einrichten: `home_assistant.setup.change` legt bis zu 100 Stockwerke, Bereiche, Labels, Kategorien, Helfer, Zonen, Personen, Tags, Dashboards, Ressourcen, Zugangsdaten, Blueprints, Entitäten, Geräte oder Integrationen in einem Aufruf an, ändert oder löscht sie, mit einer Vorschau und einer Bestätigung. Nichts entsteht doppelt, und ein Eintrag, der scheitert, hält die anderen nicht auf.

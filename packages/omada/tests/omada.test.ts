@@ -311,6 +311,8 @@ beforeAll(async () => {
             password: "made-up-ddns-password",
             username: "made-up-provider-user",
             radiusPwd: "made-up-radius-secret",
+            wepKey: "made-up-wep-value",
+            snmp: { community: "made-up-community", encryptionKeys: ["made-up-encryption"] },
             status: 1,
           },
         ]);
@@ -536,6 +538,8 @@ describe("omada package", () => {
     expect(ddns).toContain("username: (hidden)");
     expect(ddns).toContain("radiusPwd: (hidden)");
     expect(ddns).not.toContain("made-up-provider-user");
+    expect(ddns).toContain("wepKey: (hidden)");
+    expect(ddns).not.toMatch(/made-up-(wep|community|encryption)/);
     expect(ddns).not.toContain("made-up-radius-secret");
     expect(ddns).not.toContain("made-up-ddns-password");
     expect(await run("omada.network.read", { area: "wifi_summary", hours: 6 })).toBe(

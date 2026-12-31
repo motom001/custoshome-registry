@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.7
+
+- The network keys of Z-Wave and Zigbee are hidden in `homey.home.read`, however deep they stand in the answer (`networkKeys`, `expandedNetworkKeys` were shown until now), and so is every value whose name ends with key. If an AI assistant has read `/api/manager/zwave/state` before, delete that chat.
+- A path that names a single secret setting of an app no longer shows its value.
+
 ## 0.3.6
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

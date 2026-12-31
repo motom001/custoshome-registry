@@ -20,6 +20,18 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const dir = fileURLToPath(new URL("..", import.meta.url));
 const app = { events: {}, rights: {} };
 const KEY = "made-up-api-key-123";
+/** Made-up keys of a radio network: 32 hex digits, built here so that none looks like a real one to a scanner. */
+const radioKey = (n: number) => `0${n}`.repeat(16);
+const ZWAVE = {
+  zw_state: {
+    inclusion: false,
+    networkKeys: { S0: radioKey(1), S2_Authenticated: { key: radioKey(2) } },
+    controllers: [{ name: "Stick", details: { expandedNetworkKeys: [radioKey(3), radioKey(4)] } }],
+    homeId: "made-up-home",
+  },
+  networkKeys: radioKey(5),
+  expandedNetworkKeys: [[radioKey(6)]],
+};
 
 // The made-up home: a house with two floors, four rooms and five devices.
 const ZONES = {
@@ -256,6 +268,9 @@ beforeAll(async () => {
     if (url.pathname === "/api/manager/apps/app") return json(APPS);
     if (url.pathname === "/api/manager/apps/app/com.example.weather/setting")
       return json({ interval: 15, api_token: "made-up-weather-token" });
+    if (url.pathname === "/api/manager/apps/app/com.example.weather/setting/api_token")
+      return json("made-up-weather-token");
+    if (url.pathname === "/api/manager/zwave/state") return json(ZWAVE);
     if (url.pathname === "/api/manager/zones/zone/z4") return json(ZONES.z4);
     if (url.pathname === "/api/manager/moods/mood") return json(MOODS);
     if (url.pathname === "/api/manager/system")
@@ -469,10 +484,24 @@ describe("homey package", () => {
     });
     expect(settings).toContain("interval: 15");
     expect(settings).toContain("api_token: (hidden)");
+    expect(
+      await run("homey.home.read", {
+        path: "/api/manager/apps/app/com.example.weather/setting/api_token",
+      }),
+    ).toContain(":\n(hidden)\n");
     expect(answers.join("\n")).not.toContain("made-up-weather-token");
     expect(await run("homey.home.read", { path: "/api/../secret" })).toContain(
       "path must start with /api/manager/",
     );
+  });
+
+  it("never shows the network keys of Z-Wave, however deep they are", async () => {
+    const text = await run("homey.home.read", { path: "/api/manager/zwave/state" });
+    expect(text).toContain("inclusion: no");
+    expect(text).toContain("homeId: made-up-home");
+    expect(text).toContain("networkKeys: (hidden)");
+    expect(text).toContain("expandedNetworkKeys: (hidden)");
+    for (let n = 1; n <= 6; n++) expect(answers.join("\n")).not.toContain(radioKey(n));
   });
 
   it("reads with GET only, and never shows the API key", async () => {
