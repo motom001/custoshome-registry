@@ -1,0 +1,13 @@
+/* Only for the catalogue: as wide as the head and foot, and its own links in a row above the foot. */
+main {
+  max-width: 1160px;
+}
+.site-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: center;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 16px 28px;
+}
