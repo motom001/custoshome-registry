@@ -12,7 +12,7 @@ Ein Server, der sich im Netz meldet, erscheint mit eingetragener Adresse auf der
 
 ## Gut zu wissen
 
-**NFS hat kein Passwort und keine Verschlüsselung:** Der Server vertraut der Adresse von CustosHome, und die Dateien lassen sich unterwegs mitlesen. Nutze es nur zu Hause und nimm SFTP, wenn der Server es anbietet.
+**NFS hat kein Passwort und keine Verschlüsselung:** Der Server vertraut der Adresse von CustosHome, und die Dateien lassen sich unterwegs mitlesen. Nutze es nur zu Hause und nimm SMB oder SFTP, wenn der Server sie anbietet.
 
 Sagt der Test, dass CustosHome den Ordner nicht einbinden darf, erlaube seine Adresse und Ports über 1024: `insecure` in `/etc/exports`, auf vielen NAS „Verbindungen von nicht privilegierten Ports zulassen“.
 

@@ -258,6 +258,11 @@ packages:
     note: SFTP version 3 is a fixed standard; CustosHome speaks it, the package has no code
     watch: []
 
+  smb:
+    docs: https://learn.microsoft.com/openspecs/windows_protocols/ms-smb2/
+    note: the versions of SMB 2 and 3 are fixed; a server offers the older ones too; CustosHome speaks it, the package has no code
+    watch: []
+
   tls_check:
     docs: https://www.rfc-editor.org/rfc/rfc8446
     note: TLS (RFC 8446) and STARTTLS of SMTP, IMAP, POP3, FTP and LDAP are fixed standards; CustosHome speaks them, the package only asks it

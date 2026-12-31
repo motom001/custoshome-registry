@@ -12,7 +12,7 @@ A server that announces itself in the network appears on the page "Found" with i
 
 ## Good to know
 
-**NFS has no password and no encryption:** the server trusts the address of CustosHome, and the files can be read along on the way. Use it only at home, and take SFTP when the server offers it.
+**NFS has no password and no encryption:** the server trusts the address of CustosHome, and the files can be read along on the way. Use it only at home, and take SMB or SFTP when the server offers them.
 
 If the test says that CustosHome may not mount the folder, allow its address and ports above 1024: `insecure` in `/etc/exports`, on many NAS "allow connections from non-privileged ports".
 
