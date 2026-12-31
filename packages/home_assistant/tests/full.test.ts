@@ -11,6 +11,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
@@ -350,6 +351,7 @@ function answer(m: Record<string, unknown>): unknown {
             translation_key: "deprecated_yaml",
             translation_placeholders: { integration: "sun" },
           },
+          ...moreRepairs,
         ],
       });
     case "system_log/list":
@@ -470,6 +472,14 @@ beforeAll(async () => {
       if (req.method !== "GET" && path !== "/api/template")
         posted.push({ method: req.method ?? "", path, body: body ? JSON.parse(body) : null });
       if (req.method === "GET" && path === "/api/states") return json(STATES);
+      if (req.method === "GET" && path === "/api/config")
+        return json({ version: "2026.12.1", state: "RUNNING" });
+      if (req.method === "GET" && path === "/api/states/update.home_assistant_core_update")
+        return json({
+          entity_id: "update.home_assistant_core_update",
+          state: "on",
+          attributes: { installed_version: "2026.12.1", latest_version: "2026.12.3" },
+        });
       if (req.method === "POST" && path === "/api/template") {
         if (JSON.parse(body).template.includes("areas()")) return void res.end("[]");
         return void res.end("4.5 °C");
@@ -637,6 +647,9 @@ beforeEach(() => {
 });
 
 const text = (r: unknown) => (typeof r === "string" ? r : (r as { text: string }).text);
+/** Repairs a test adds to the one that is always there. */
+let moreRepairs: object[] = [];
+
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const r = text(await tools.get(`home_assistant.${name}`)!.run(input));
   answers.push(r);
@@ -649,6 +662,37 @@ const preview = async (name: string, input: Record<string, unknown>) => {
 };
 
 describe("home_assistant beyond level 1", () => {
+  it("says which integration fails and which repair is open, in service 1", async () => {
+    moreRepairs = [
+      { domain: "demo", issue_id: "a", severity: "critical", ignored: false },
+      { domain: "demo", issue_id: "b", severity: "error", dismissed_version: "2026.12.0" },
+    ];
+    try {
+      const { data } = await tools.get("home_assistant.service.items")!.run({});
+      expect(serviceProblems("items", data, "home_assistant")).toEqual([]);
+      expect(data).toMatchObject({
+        items: [
+          {
+            id: "home_assistant:core",
+            status: "degraded",
+            reasons: [
+              { id: "integration_failed", detail: "zha" },
+              { id: "repair_needed", detail: "1" },
+            ],
+            version: "2026.12.1",
+            reported: { update: true, version: "2026.12.3" },
+          },
+        ],
+      });
+      const sensors = await tools.get("home_assistant.service.sensors")!.run({});
+      expect(serviceProblems("sensors", sensors.data)).toEqual([]);
+      const values = (sensors.data as { sensors: Array<{ id: string; value: number }> }).sensors;
+      expect(values.slice(1, 3).map((s) => s.value)).toEqual([2, 1]);
+    } finally {
+      moreRepairs = [];
+    }
+  });
+
   it("bundles everything into few tools: five that read, six that change with a preview", () => {
     const more = [...tools.keys()].filter((n) => /\.(read|change)$/u.test(n)).sort();
     expect(more).toEqual([
@@ -664,7 +708,7 @@ describe("home_assistant beyond level 1", () => {
       "home_assistant.setup.change",
       "home_assistant.setup.read",
     ]);
-    expect(tools.size).toBe(18);
+    expect(tools.size).toBe(20);
     for (const n of more) {
       const write = n.endsWith(".change");
       expect(tools.get(n)!.kind, n).toBe(write ? "write" : "read");

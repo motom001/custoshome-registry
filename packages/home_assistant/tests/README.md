@@ -1,6 +1,6 @@
 # Tests
 
-`home_assistant.test.ts` reads the manifest: code only, the address and a sealed token, 18 tools.
+`home_assistant.test.ts` reads the manifest: code only, the address and a sealed token, 20 tools.
 
 `standard-tools.test.ts` runs the module from `code/build.sh` in the runner of `@basis-app/packages` against a made-up
 Home Assistant (a small HTTP server with `/api/states`, `/api/template`, `/api/history` and `/api/config`, made-up

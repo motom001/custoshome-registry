@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- New tools `service.items` and `service.sensors`: the state, the reason and the running version of Docker and every container, and what helps (`contents/service.yaml`), for programs that watch a home. A container keeps its id when it is made anew. It needs the CustosHome image of the same day or newer.
+
 ## 0.7.1
 
 - `images.remove` is decided in one place, under Rights: locked for AI assistants until you allow **delete** in the row of this tool; allowing the whole package does not open it. The variable `CUSTOSHOME_DOCKER_REMOVE_IMAGES` is gone; it needs the CustosHome image of the same day or newer.

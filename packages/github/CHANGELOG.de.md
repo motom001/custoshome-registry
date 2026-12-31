@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.0
+
+- Neue Werkzeuge `service.items` und `service.sensors`: offene Dependabot-Warnungen, offene Pull Requests, offene Issues und neue Issues jedes eingetragenen Repositorys und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+- `service.sensors` zählt Pull Requests und Issues nur, wenn der Token auch die Rechte Pull requests: read und Issues: read hat.
+
 ## 0.3.1
 
 - Jedes Werkzeug, das etwas ändert, sagt, welche Rechte es braucht, damit du sie unter Berechtigungen einzeln erlauben kannst: Kommentieren und ein Ruleset anlegen brauchen „Anlegen“, Bearbeiten und Schalten „Ändern“, GitHub Pages beides. Darf ein KI-Assistent hier schon etwas ändern, bestätigst du das einmal in der Zeile des Werkzeugs.

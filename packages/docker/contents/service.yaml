@@ -1,0 +1,104 @@
+# What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
+# schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
+- { key: "service.items:1", name: State of Docker and its containers, tool: service.items }
+- { key: "service.sensors:1", name: Numbers of containers, tool: service.sensors }
+- key: "service.help.not_reachable:1"
+  name: Docker does not answer
+  means: CustosHome does not reach Docker. The containers may still run.
+  steps:
+    - Check that the host is on and Docker runs on it.
+    - Check that the Docker socket is mounted into CustosHome, or that the address in the settings of the connection is right.
+    - Restart the container of the socket proxy, if there is one.
+  de:
+    name: Docker antwortet nicht
+    means: CustosHome erreicht Docker nicht. Die Container können trotzdem laufen.
+    steps:
+      - Prüfen, ob der Host an ist und Docker darauf läuft.
+      - Prüfen, ob der Docker-Socket in CustosHome gemountet ist oder die Adresse in den Einstellungen der Verbindung stimmt.
+      - Den Container des Socket-Proxys neu starten, falls es einen gibt.
+- key: "service.help.access_denied:1"
+  name: Docker refuses to answer
+  means: The socket proxy does not allow what the package reads.
+  steps:
+    - Allow the reading of containers, images and info in the socket proxy.
+  de:
+    name: Docker verweigert die Antwort
+    means: Der Socket-Proxy erlaubt nicht, was das Paket liest.
+    steps:
+      - Im Socket-Proxy das Lesen von Containern, Images und Info erlauben.
+- key: "service.help.answer_unusable:1"
+  name: Answer not understood
+  means: Docker answered with something the package does not understand, so the state is unknown.
+  steps:
+    - Check that the address in the settings of the connection is the one of Docker.
+    - Look into the log of Docker on the host.
+  de:
+    name: Antwort nicht verstanden
+    means: Docker hat etwas geantwortet, was das Paket nicht versteht. Der Zustand ist deshalb unbekannt.
+    steps:
+      - Prüfen, ob die Adresse in den Einstellungen der Verbindung die von Docker ist.
+      - Auf dem Host ins Log von Docker sehen.
+- key: "service.help.unhealthy:1"
+  name: Container reports a problem
+  means: The container runs, but its own health check fails. The service may still answer; some checks are wrong.
+  steps:
+    - Open the service and see whether it works.
+    - Look for the last error in the log of the container.
+    - Restart the container.
+  de:
+    name: Container meldet ein Problem
+    means: Der Container läuft, aber seine eigene Gesundheitsprüfung schlägt fehl. Der Dienst kann trotzdem antworten, manche Prüfungen sind falsch.
+    steps:
+      - Den Dienst öffnen und sehen, ob er funktioniert.
+      - Im Log des Containers nach dem letzten Fehler sehen.
+      - Den Container neu starten.
+- key: "service.help.starting:1"
+  name: Container is starting
+  means: The container has just started and its health check has not finished yet.
+  steps:
+    - Wait a few minutes and look again.
+    - If it stays like this, look into the log of the container.
+  de:
+    name: Container startet noch
+    means: Der Container ist gerade gestartet, seine Gesundheitsprüfung ist noch nicht fertig.
+    steps:
+      - Ein paar Minuten warten und wieder nachsehen.
+      - Bleibt es dabei, ins Log des Containers sehen.
+- key: "service.help.restarting:1"
+  name: Container restarts again and again
+  means: The service in the container ends right after its start, and Docker starts it again.
+  steps:
+    - Look for the last error in the log of the container.
+    - Check what changed last, such as a new version, a setting or a missing folder.
+    - Go back to the version that ran before.
+  de:
+    name: Container startet immer wieder neu
+    means: Der Dienst im Container endet gleich nach dem Start, und Docker startet ihn wieder.
+    steps:
+      - Im Log des Containers nach dem letzten Fehler sehen.
+      - Prüfen, was sich zuletzt geändert hat, etwa eine neue Version, eine Einstellung oder ein fehlender Ordner.
+      - Zur Version zurückgehen, die vorher lief.
+- key: "service.help.paused:1"
+  name: Container is paused
+  means: Someone paused the container. It answers nothing until it goes on.
+  steps:
+    - Let the container go on (docker unpause).
+  de:
+    name: Container ist angehalten
+    means: Jemand hat den Container pausiert. Er antwortet nicht, bis er weiterläuft.
+    steps:
+      - Den Container weiterlaufen lassen (docker unpause).
+- key: "service.help.stopped:1"
+  name: Container does not run
+  means: The container is stopped. Exit code 0 means that it ended by itself or was stopped, any other one an error.
+  steps:
+    - If it was stopped on purpose, take it out of the monitoring.
+    - Look for the last error in the log of the container.
+    - Start the container.
+  de:
+    name: Container läuft nicht
+    means: Der Container ist gestoppt. Exit-Code 0 heißt, er hat sich selbst beendet oder wurde gestoppt, jeder andere steht für einen Fehler.
+    steps:
+      - Wurde er mit Absicht gestoppt, ihn aus der Überwachung nehmen.
+      - Im Log des Containers nach dem letzten Fehler sehen.
+      - Den Container starten.

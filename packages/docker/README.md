@@ -28,6 +28,8 @@ Each Docker host is a connection of its own (the package has several instances):
 | `docker.images.remove`      | removes images no container uses, after a preview; locked until you allow it                                 |
 | `docker.system.info`        | Docker version, containers running/paused/stopped, images, CPUs, memory                                      |
 | `docker.discovery.findings` | running containers with image, ports, network addresses and domain-like names, for CustosHome's page "Found" |
+| `docker.service.items`      | state, reason, running version and image of Docker and every container                                       |
+| `docker.service.sensors`    | how many containers run, do not run or report a problem                                                      |
 
 Every tool but `containers.logs` also answers as structured JSON (`data`, the MCP `structuredContent`): the same facts as the text, with sizes in bytes, for programs that work on with them.
 

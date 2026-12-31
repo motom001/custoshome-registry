@@ -1,0 +1,82 @@
+# What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
+# schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
+- { key: "service.items:1", name: "State of AdGuard Home", tool: service.items }
+- { key: "service.sensors:1", name: "Numbers of AdGuard Home", tool: service.sensors }
+- key: "service.help.not_reachable:1"
+  name: "AdGuard Home does not answer"
+  means: "CustosHome does not reach AdGuard Home in the home network."
+  steps:
+    - "Check that the device or container AdGuard Home runs on is on."
+    - "Check that the address in the settings of the connection is right."
+    - "Restart AdGuard Home."
+  de:
+    name: "AdGuard Home antwortet nicht"
+    means: "CustosHome erreicht AdGuard Home im Heimnetz nicht."
+    steps:
+      - "Prüfen, ob das Gerät oder der Container an ist, auf dem AdGuard Home läuft."
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "AdGuard Home neu starten."
+- key: "service.help.access_denied:1"
+  name: "Sign-in refused"
+  means: "AdGuard Home refuses the user of the connection, or locked it for a while after too many wrong attempts."
+  steps:
+    - "Check the user name and the password in the settings of the connection."
+    - "After several wrong attempts, wait 15 minutes and test the connection again."
+  de:
+    name: "Anmeldung abgelehnt"
+    means: "AdGuard Home lehnt den Benutzer der Verbindung ab oder hat ihn nach zu vielen falschen Versuchen eine Zeit lang gesperrt."
+    steps:
+      - "Benutzername und Passwort in den Einstellungen der Verbindung prüfen."
+      - "Nach mehreren falschen Versuchen 15 Minuten warten und die Verbindung noch einmal testen."
+- key: "service.help.certificate_changed:1"
+  name: "Certificate not trusted"
+  means: "AdGuard Home shows another certificate than the one CustosHome trusts, or none is trusted yet. CustosHome asks nothing until you decide."
+  steps:
+    - "Check whether you renewed the certificate or replaced the device."
+    - "If so, open the settings of the connection in CustosHome and trust the new certificate."
+    - "If not, find out what answers at this address before you trust it."
+  de:
+    name: "Zertifikat nicht vertraut"
+    means: "AdGuard Home zeigt ein anderes Zertifikat als das, dem CustosHome vertraut, oder es ist noch keinem vertraut. CustosHome fragt nichts ab, bis du entscheidest."
+    steps:
+      - "Prüfen, ob du das Zertifikat erneuert oder das Gerät getauscht hast."
+      - "Falls ja, in CustosHome die Einstellungen der Verbindung öffnen und dem neuen Zertifikat vertrauen."
+      - "Falls nein, herausfinden, was unter dieser Adresse antwortet, bevor du ihm vertraust."
+- key: "service.help.answer_unusable:1"
+  name: "Answer not understood"
+  means: "AdGuard Home answered with something the package does not understand, so the state is unknown."
+  steps:
+    - "Check that the address in the settings of the connection is the right one."
+    - "Check that AdGuard Home and the package are up to date."
+  de:
+    name: "Antwort nicht verstanden"
+    means: "AdGuard Home hat etwas geantwortet, was das Paket nicht versteht. Der Zustand ist deshalb unbekannt."
+    steps:
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "Prüfen, ob AdGuard Home und das Paket aktuell sind."
+- key: "service.help.not_running:1"
+  name: "DNS server does not run"
+  means: "The web interface answers, but the DNS server of AdGuard Home does not run. Devices that use it find no addresses."
+  steps:
+    - "Look into the log of AdGuard Home for the last error."
+    - "Check that no other program uses port 53 on this device."
+    - "Restart AdGuard Home."
+  de:
+    name: "DNS-Server läuft nicht"
+    means: "Die Weboberfläche antwortet, aber der DNS-Server von AdGuard Home läuft nicht. Geräte, die ihn nutzen, finden keine Adressen."
+    steps:
+      - "Im Log von AdGuard Home nach dem letzten Fehler sehen."
+      - "Prüfen, ob auf diesem Gerät kein anderes Programm den Port 53 nutzt."
+      - "AdGuard Home neu starten."
+- key: "service.help.protection_off:1"
+  name: "Protection is off"
+  means: "AdGuard Home answers DNS queries but blocks nothing, because the protection is off or paused."
+  steps:
+    - "If you paused it on purpose, wait until the pause is over."
+    - "Otherwise open AdGuard Home and switch the protection on."
+  de:
+    name: "Schutz ist aus"
+    means: "AdGuard Home beantwortet DNS-Anfragen, blockt aber nichts, weil der Schutz aus oder pausiert ist."
+    steps:
+      - "Hast du ihn mit Absicht pausiert, das Ende der Pause abwarten."
+      - "Sonst AdGuard Home öffnen und den Schutz einschalten."

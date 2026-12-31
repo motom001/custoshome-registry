@@ -28,6 +28,8 @@ Jeder Docker-Host ist eine eigene Verbindung (das Paket hat mehrere Instanzen): 
 | `docker.images.remove`      | löscht Images, die kein Container nutzt, nach einer Vorschau; gesperrt, bis du es erlaubst                                                          |
 | `docker.system.info`        | Docker-Version, Container laufend/pausiert/gestoppt, Images, CPUs, Speicher                                                                         |
 | `docker.discovery.findings` | laufende Container mit Image, Ports, Adressen in den Docker-Netzen und Namen, die wie eine Domain aussehen, für die Seite „Gefunden“ von CustosHome |
+| `docker.service.items`      | zustand, Grund, laufende Version und Image von Docker und jedem Container                                                                           |
+| `docker.service.sensors`    | wie viele Container laufen, nicht laufen oder ein Problem melden                                                                                    |
 
 Jedes Werkzeug außer `containers.logs` antwortet auch als strukturiertes JSON (`data`, in MCP `structuredContent`): dieselben Angaben wie der Text, Größen in Bytes, für Programme, die damit weiterarbeiten.
 

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.0
+
+- Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und laufende Version von AdGuard Home, seine wichtigsten Zahlen und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+
 ## 0.3.1
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.
