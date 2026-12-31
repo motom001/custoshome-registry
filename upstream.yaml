@@ -69,6 +69,11 @@ packages:
         pattern: "## (v[\\d.]+) API changes"
         known: "v1.57"
 
+  domuspagina:
+    docs: https://github.com/motom001/domuspagina
+    note: own app; its tools come live from the MCP server of DomusPagina, nothing fixed to watch
+    watch: []
+
   domusvox:
     docs: https://github.com/motom001/custoshome-registry/tree/main/packages/domusvox
     note: own app; its tools come live from the MCP server of DomusVox, nothing fixed to watch
@@ -97,6 +102,11 @@ packages:
         repo: esphome/esphome
         compare: minor
         known: "2026.12"
+
+  file_storage:
+    docs: https://www.rfc-editor.org/rfc/rfc4918
+    note: SFTP, FTP (RFC 959), FTPS (RFC 4217) and WebDAV (RFC 4918) are fixed standards; CustosHome speaks them, the package has no code
+    watch: []
 
   fritzbox:
     docs: https://avm.de/service/schnittstellen/

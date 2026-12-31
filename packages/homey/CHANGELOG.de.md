@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.7
+
+- Die Netzschlüssel von Z-Wave und Zigbee sind in `homey.home.read` ausgeblendet, egal wie tief sie in der Antwort stehen (`networkKeys` und `expandedNetworkKeys` waren bisher zu sehen), ebenso jeder Wert, dessen Name auf key endet. Hat ein KI-Assistent `/api/manager/zwave/state` schon gelesen, lösche diesen Chat.
+- Ein Pfad, der eine einzelne geheime Einstellung einer App nennt, zeigt ihren Wert nicht mehr.
+
 ## 0.3.6
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.

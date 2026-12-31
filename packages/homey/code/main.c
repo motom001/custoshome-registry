@@ -632,14 +632,30 @@ static int same_text(const char *a, const char *b) {
   return !*a && !*b;
 }
 
-/* Keys whose values are secrets (API keys, passwords, tokens of apps) or personal (e-mail addresses); never shown. */
+/* Whether a name ends with "key" or "keys" (networkKeys, s0_legacy_key); a public key is no secret. */
+static int key_name(const char *key) {
+  size_t n = strlen(key);
+  if (n && (key[n - 1] == 's' || key[n - 1] == 'S')) n--;
+  if (n < 3 || !((key[n - 3] | 32) == 'k' && (key[n - 2] | 32) == 'e' && (key[n - 1] | 32) == 'y')) return 0;
+  return !contains(key, "publickey") && !contains(key, "public_key");
+}
+
+/* Keys whose values are secrets (API keys, passwords, tokens of apps, the network keys of Z-Wave and Zigbee) or
+ * personal (e-mail addresses); never shown. */
 static int secret_key(const char *key) {
   if (!key) return 0;
   static const char *words[] = {"password", "passwd", "secret", "token", "apikey", "api_key", "passphrase",
-                                "credential", "privatekey", "private_key", "email", "e-mail", "cookie", "session"};
+                                "credential", "privatekey", "private_key", "email", "e-mail", "cookie", "session",
+                                "psk", "networkkey", "network_key", "authorization"};
   for (size_t i = 0; i < sizeof words / sizeof *words; i++)
     if (contains(key, words[i])) return 1;
-  return same_text(key, "pin") || same_text(key, "key") || same_text(key, "pwd") || same_text(key, "auth");
+  return key_name(key) || same_text(key, "pin") || same_text(key, "pwd") || same_text(key, "auth") ||
+         same_text(key, "dsk");
+}
+
+/* Names under which everything is a secret, however deep; a flow may well have a list named tokens. */
+static int secret_tree(const char *key) {
+  return key && (key_name(key) || contains(key, "networkkey") || contains(key, "network_key"));
 }
 
 /* A parsed value written back as JSON; with `shown`, secrets become "(hidden)". */
@@ -666,7 +682,8 @@ static void jwrite_as(Text *t, const JValue *v, int shown) {
           jstr(t, c->key);
           add(t, ":");
         }
-        if (shown && v->type == J_OBJECT && secret_key(c->key) && c->type != J_OBJECT && c->type != J_ARRAY)
+        if (shown && v->type == J_OBJECT && secret_key(c->key) &&
+            ((c->type != J_OBJECT && c->type != J_ARRAY) || secret_tree(c->key)))
           add(t, "\"(hidden)\"");
         else jwrite_as(t, c, shown);
         if (c->next) add(t, ",");
@@ -1431,7 +1448,16 @@ static int32_t path_read(const char *path) {
   if (!v) return explain(status);
   Text t = {.max = 40000};
   add(&t, "GET %s:\n", path);
-  render(&t, v, 0, 6);
+  /* A path may name one value (…/setting/api_token): its last part then says whether it is a secret. */
+  char last[80];
+  const char *end = path + strcspn(path, "?");
+  while (end > path && end[-1] == '/') end--;
+  const char *start = end;
+  while (start > path && start[-1] != '/') start--;
+  snprintf(last, sizeof last, "%.*s", (int)(end - start), start);
+  int one = v->type != J_OBJECT && !empty_value(v) && (scalar(v) || scalar_array(v));
+  if (one && secret_key(last)) add(&t, "(hidden)\n");
+  else render(&t, v, 0, 6);
   return say_text(&t);
 }
 

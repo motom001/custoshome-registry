@@ -1,0 +1,40 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+# A pass-through package: no code, only the description of an upstream MCP server (content kind mcpUpstream of
+# CustosHome) and its settings. CustosHome connects with them and offers the upstream tools under this package.
+schema: 1
+id: domuspagina
+name: DomusPagina
+description: Passes the tools of DomusPagina's own MCP server through, so the assistant reads the small pages of the home and publishes new versions with the rights and confirmations of CustosHome.
+de:
+  name: DomusPagina
+  description: Reicht die Werkzeuge des MCP-Servers von DomusPagina durch, damit der Assistent die kleinen Seiten des Zuhauses liest und neue Fassungen veröffentlicht, mit den Rechten und Bestätigungen von CustosHome.
+version: 0.2.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+contents:
+  mcpUpstream: contents/upstream.yaml
+  discovery: contents/discovery.yaml
+settings:
+  - key: url
+    name: Address of DomusPagina
+    type: address
+    required: true
+    example: http://192.168.1.40:3000
+    help: The address CustosHome reaches DomusPagina at, without /mcp. Inside Docker an IP address works better than a name ending in .local.
+    de:
+      name: Adresse von DomusPagina
+      help: Die Adresse, unter der CustosHome DomusPagina erreicht, ohne /mcp. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+  - key: token
+    name: Key for the assistant
+    type: secret
+    required: true
+    help: Create it in DomusPagina under Workbench, Assistant (dpai_…). It is shown only once.
+    de:
+      name: Schlüssel für den Assistenten
+      help: Leg ihn in DomusPagina an unter Werkbank, Assistent (dpai_…). Er wird nur einmal gezeigt.

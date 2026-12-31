@@ -25,6 +25,8 @@ const TOKEN = "made-up-token-987";
 const WEBHOOK = "made-up-webhook-secret";
 const FORM_PASSWORD = "made-up-form-password";
 const DASHBOARD_SECRET = "made-up-dashboard-token";
+/** Made-up keys of a radio network, built here so that none looks like a real one to a scanner. */
+const radioKey = (n: number) => `0${n}`.repeat(16);
 const at = "2026-12-13T09:15:00+00:00";
 
 const STATES = [
@@ -255,6 +257,14 @@ function answer(m: Record<string, unknown>): unknown {
     error: { code: "x", message },
   });
   switch (m.type) {
+    case "thread/list_datasets":
+      return ok({
+        channel: 15,
+        translation_key: "network_settings_of_the_stick",
+        network_key: { key: radioKey(1), seq: 0 },
+        backups: [{ network_keys: [1, 2, 3], s2_unauthenticated_key: radioKey(2) }],
+        active_dataset_tlvs: radioKey(3),
+      });
     case "config/entity_registry/list":
       return ok(ENTITIES);
     case "config/entity_registry/get": {
@@ -776,6 +786,13 @@ describe("home_assistant beyond level 1", () => {
       await run("api.read", { type: "config/area_registry/create", fields: { name: "x" } }),
     ).toContain("Use api.change");
     expect(commands.map((c) => c.type)).not.toContain("config/area_registry/create");
+    for (const json of [false, true]) {
+      const radio = await run("api.read", { type: "thread/list_datasets", json });
+      expect(radio).toContain("channel");
+      expect(radio).toContain("network_settings_of_the_stick");
+      for (const n of [1, 2, 3]) expect(radio).not.toContain(radioKey(n));
+      expect(radio).not.toMatch(/1, ?2, ?3/);
+    }
     expect(await run("api.read", { path: "/api/calendars" })).toContain(
       "entity_id: calendar.waste",
     );

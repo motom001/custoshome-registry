@@ -2,7 +2,7 @@
 source: https://github.com/motom001/custoshome-registry
 archives: archives/
 publisher: de.custoshome
-kinds: [mcpUpstream, discovery, home]
+kinds: [mcpUpstream, discovery, home, fileStorage]
 recommended: [docker, home_assistant, homey, omada, ugreen]
 no_update: []
 categories:
@@ -31,9 +31,12 @@ website:
   home: https://motom001.github.io/custoshome-website/{lang}/
   manual: https://motom001.github.io/custoshome-website/{lang}/manual/
   logo: logo.svg
+  # Head and foot of custoshome-website, written there by `npm run frame`; catalogue.css belongs to this repository.
+  frame: frame
   kinds:
     mcpUpstream: { en: MCP server passed through, de: Durchgereichter MCP-Server }
     discovery: { en: Findings, de: Funde }
+    fileStorage: { en: Files on servers, de: Dateien auf Servern }
   # Icons (Lucide, site/icons of @basis-app/packages) per package; they win over the manifests' placeholder.
   icons:
     ablago: archive
@@ -42,9 +45,11 @@ website:
     adguard_home_sync: layers
     dns_check: waypoints
     docker: container
+    domuspagina: layout-dashboard
     domusvox: box
     emqx: antenna
     esphome: cpu
+    file_storage: files
     fritzbox: router
     github: shield-check
     go2rtc: cctv
