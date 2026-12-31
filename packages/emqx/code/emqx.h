@@ -60,7 +60,7 @@ int listeners(const subscriptions *s, const char *topic);
 /* The bytes of a payload in base64; ends with a zero byte. NULL when it is none. */
 char *decode(const char *base64, size_t *len);
 /* One line for a person: secrets masked, binary data only named, at most `max` bytes. */
-void add_payload(kit_text *t, const char *bytes, size_t len, size_t max);
+void add_payload(kit_text *t, const char *topic, const char *bytes, size_t len, size_t max);
 /* A retained message; NULL with *status set (404: there is none). */
 kit_json *retained(const char *topic, int32_t *status);
 void add_retained_payload(kit_text *t, const kit_json *message, size_t max);

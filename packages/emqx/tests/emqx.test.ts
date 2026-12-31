@@ -62,6 +62,10 @@ const START: Record<string, string> = {
   "bridge/info":
     '{"version":"2","mqtt":{"user":"z","password":"made-up-pw"},"network_key":[1,2,3],"code":"4711","error":{"code":7}}',
   "home/text": "token=made-up-pw",
+  "zwave/state":
+    '{"homeId":"made-up-home","networkKeys":{"S0":"made-up-pw","S2":{"key":"made-up-pw"}},"expandedNetworkKeys":[["made-up-pw"]],"publicKey":"open"}',
+  "zwave/driver/networkKeys": '{"S0":"made-up-pw"}',
+  "zwave/wifi/password": "made-up-pw",
   "home/bin": "\u0000\u0001",
   "homeassistant/light/lamp/config": discovery({
     "~": "home/lamp",
@@ -413,7 +417,7 @@ describe("emqx package", () => {
 
   it("lists retained messages, with their content and without secrets", async () => {
     const list = await run("retained.list");
-    expect(list).toContain("12 retained messages:\n- home/lamp/state (2026-12-29 19:36 UTC, from");
+    expect(list).toContain("15 retained messages:\n- home/lamp/state (2026-12-29 19:36 UTC, from");
     expect(list).not.toContain("$SYS");
     const home = await run("retained.list", { filter: "home/#", payloads: true });
     expect(home).toContain(
@@ -426,6 +430,11 @@ describe("emqx package", () => {
       "bridge/info\nSent 2026-12-29 19:36 UTC by lamp/1, QoS 1\n" +
         '{"version":"2","mqtt":{"user":"z","password":"(hidden)"},"network_key":"(hidden)","code":"(hidden)","error":{"code":7}}',
     );
+    expect(await run("retained.get", { topic: "zwave/state" })).toContain(
+      '{"homeId":"made-up-home","networkKeys":"(hidden)","expandedNetworkKeys":"(hidden)","publicKey":"open"}',
+    );
+    for (const topic of ["zwave/driver/networkKeys", "zwave/wifi/password"])
+      expect(await run("retained.get", { topic })).toMatch(/\n\(hidden\)$/);
     expect(await run("retained.get", { topic: "no/such" })).toBe(
       "There is no retained message on this topic.",
     );

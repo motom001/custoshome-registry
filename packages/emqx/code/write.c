@@ -352,7 +352,7 @@ static void hear(heard *h, const char *line, size_t len) {
   const char *when = str(j, "time", ""), *payload = str(meta, "payload", "");
   kit_text t = kit_text_new(SIZE_MAX);
   kit_addf(&t, "- %.8s %s (%s): ", strlen(when) >= 19 ? when + 11 : "?", topic, str(meta, "clientid", "the HTTP API"));
-  add_payload(&t, payload, strlen(payload), 1200);
+  add_payload(&t, topic, payload, strlen(payload), 1200);
   kit_add(&t, "\n");
   char **slot = &h->lines[h->count++ % h->limit];
   free(*slot);
