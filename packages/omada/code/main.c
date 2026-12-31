@@ -707,17 +707,25 @@ static void qenc(Text *t, const char *s) {
 
 static int same_text(const char *a, const char *b);
 
+/* Whether a name ends with "key" or "keys" (networkKeys, s0_legacy_key); a public key is no secret. */
+static int key_name(const char *key) {
+  size_t n = strlen(key);
+  if (n && (key[n - 1] == 's' || key[n - 1] == 'S')) n--;
+  if (n < 3 || !((key[n - 3] | 32) == 'k' && (key[n - 2] | 32) == 'e' && (key[n - 1] | 32) == 'y')) return 0;
+  return !contains(key, "publickey") && !contains(key, "public_key");
+}
+
 /* Keys whose values are secrets of the network (Wi-Fi passwords, VPN keys, RADIUS secrets, the provider's sign-in
  * data); never shown. */
 static int secret_key(const char *key) {
   if (!key) return 0;
   static const char *words[] = {"password", "passwd", "pwd", "secret", "psk", "privatekey", "presharedkey",
                                 "securitykey", "token", "passphrase", "wpakey", "sharedkey", "authkey",
-                                "username", "credential"};
+                                "username", "credential", "networkkey", "community"};
   for (size_t i = 0; i < sizeof words / sizeof *words; i++)
     if (contains(key, words[i])) return 1;
   /* Sign-in data of the provider (PPPoE, L2TP, PPTP) and VPN users: names too. */
-  return same_text(key, "pin") || same_text(key, "key") || same_text(key, "user") || same_text(key, "account");
+  return key_name(key) || same_text(key, "pin") || same_text(key, "user") || same_text(key, "account");
 }
 
 static int empty_value(const JValue *v) {
