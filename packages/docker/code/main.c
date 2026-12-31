@@ -1,7 +1,9 @@
 /*
  * The docker package of CustosHome: reads containers, their logs and resources, compose stacks, volumes, networks,
  * images and the engine's state through a
- * read-only socket proxy. The one change is images.remove (kind "write"): it removes images no container uses, first
+ * read-only socket proxy. Updating a container goes in narrow steps CustosHome offers for it (images.pull,
+ * containers.replace, containers.restore, containers.forget; updates.list says how far they are): the package names a
+ * container and a tag, CustosHome checks and does the rest. The other change is images.remove (kind "write"): it removes images no container uses, first
  * with "preview": true, where it only says what would go. The manifest locks it for AI assistants until the owner of
  * CustosHome allows it in the tool's own row under Rights.
  *
@@ -26,6 +28,8 @@ IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
+
+#include "service.h"
 
 /* The result may hold at most 64,000 characters; keep room for the closing line. */
 #define RESULT_MAX 60000
@@ -661,6 +665,120 @@ static int32_t images_remove(const JValue *input, int preview) {
   if (kept.len) add(&t, preview ? "Would stay:\n%s" : "Not removed:\n%s", kept.s);
   if (left) add(&t, "The time for one call is over: call again with the %d not reached.\n", left);
   return send_data(&t, &d, !count);
+}
+
+/* ---- Updating a container: steps CustosHome offers at /custoshome (docs/deploy.md there) ---- */
+
+/* A tag as Docker allows it. */
+static int valid_tag(const char *s) {
+  size_t n = strlen(s);
+  if (n == 0 || n > 128 || *s == '.' || *s == '-') return 0;
+  for (; *s; s++)
+    if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || strchr("_.-", *s)))
+      return 0;
+  return 1;
+}
+
+/* The first twelve digits of an image id. */
+static void add_id(Text *t, const char *id) {
+  if (id) add(t, " (%.12s)", strncmp(id, "sha256:", 7) ? id : id + 7);
+}
+
+/* Takes one step for a container, or with preview only says what it would do. */
+static int32_t update_step(const JValue *input, const char *step, int preview) {
+  Text t = {0}, d = {0};
+  const char *container = json_str(input, "container", ""), *tag = json_str(input, "tag", NULL);
+  if (!valid_name(container) || (tag && !valid_tag(tag))) {
+    add(&t, "That is not a valid container name or tag.");
+    add(&d, "{}");
+    return send_data(&t, &d, 1);
+  }
+  char path[340];
+  snprintf(path, sizeof path, "/custoshome/containers/%s/%s%s%s", container, step, tag ? "?tag=" : "", tag ? tag : "");
+  int32_t status = ask(preview ? "GET" : "POST", path);
+  JValue *plan = status > 0 ? json_parse(body, body_len) : NULL;
+  const char *name = json_str(plan, "container", NULL);
+  if ((status != 200 && status != 202) || !name) {
+    const char *said = json_str(plan, "message", "");
+    if (status < 0) add(&t, "Docker cannot be reached.");
+    else if (status == 403 && (strstr(said, "only GET") || strstr(said, "reading list")))
+      add(&t, "This CustosHome cannot update containers yet: update CustosHome first.");
+    else if (*said) add(&t, "%s", said);
+    else add(&t, "Only Docker behind CustosHome's own socket can update containers (%d).", (int)status);
+    add(&t, " Nothing was changed.");
+    add(&d, "{}");
+    return send_data(&t, &d, 1);
+  }
+  const char *from = json_str(plan, "image", "?"), *to = json_str(plan, "to", "?");
+  const char *kept = json_str(plan, "kept", "?");
+  if (!strcmp(step, "pull")) {
+    add(&t, preview ? "Would pull the image %s" : "Pulling the image %s", to);
+    add(&t, " for %s, which runs %s", name, from);
+    add_id(&t, json_str(plan, "image_id", NULL));
+    add(&t, ". The container keeps running as it is.\n");
+  } else if (!strcmp(step, "replace")) {
+    add(&t, preview ? "Would move %s from %s" : "Moving %s from %s", name, from);
+    add_id(&t, json_str(plan, "image_id", NULL));
+    add(&t, " to %s", to);
+    add_id(&t, json_str(plan, "to_id", NULL));
+    add(&t, ". It is away for a moment. All other settings and the volumes stay. The old container is kept, stopped, "
+            "as %s.\n", kept);
+    if (preview)
+      add(&t, "If the new version changes its data, the old one may no longer read them: back up first.\n");
+  } else if (!strcmp(step, "restore")) {
+    add(&t, preview ? "Would bring back the old container of %s" : "Bringing back the old container of %s", name);
+    add(&t, ": from %s to %s. The new container is removed. Data the new version changed stay changed.\n", from, to);
+  } else {
+    add(&t, preview ? "Would remove %s, the old container of %s" : "Removing %s, the old container of %s", kept, name);
+    add(&t, " with %s. After that there is no way back. Its volumes and its image stay.\n", to);
+  }
+  if (!preview) add(&t, "This runs in the background: updates.list says when job %.0f is done.\n", json_num(plan, "job", 0));
+  add(&d, "{");
+  jks(&d, "container", name);
+  jks(&d, "image", from);
+  jks(&d, "to", to);
+  jks(&d, "kept", json_str(plan, "kept", NULL));
+  if (!preview) jkn(&d, "job", json_num(plan, "job", 0));
+  add(&d, "}");
+  return finish_data(&t, &d);
+}
+
+static int32_t updates_list(void) {
+  Text t = {0}, d = {0};
+  int32_t status;
+  JValue *all = get_json("/custoshome/updates", &status);
+  JValue *jobs = json_get(all, "jobs"), *kept = json_get(all, "kept");
+  if (!jobs || jobs->type != J_ARRAY || !kept || kept->type != J_ARRAY) {
+    add(&t, status < 0 ? "Docker cannot be reached."
+                       : "Only a newer CustosHome with the Docker socket mounted can update containers.");
+    add(&d, "{}");
+    return send_data(&t, &d, 1);
+  }
+  add(&d, "{");
+  jopen(&d, "jobs", "[");
+  if (!jobs->child) add(&t, "No step was taken since CustosHome started.\n");
+  for (JValue *j = jobs->child; j; j = j->next) {
+    add(&t, "- job %.0f, %s %s: %s, %s\n", json_num(j, "id", 0), json_str(j, "step", "?"), json_str(j, "container", "?"),
+        json_str(j, "state", "?"), json_str(j, "says", ""));
+    jopen(&d, NULL, "{");
+    jkn(&d, "id", json_num(j, "id", 0));
+    static const char *const keys[] = {"step", "container", "image", "state", "says", "started", "ended"};
+    for (size_t k = 0; k < sizeof keys / sizeof *keys; k++) jks(&d, keys[k], json_str(j, keys[k], NULL));
+    add(&d, "}");
+  }
+  add(&d, "]");
+  jopen(&d, "kept", "[");
+  if (kept->child) add(&t, "Old containers that are kept:\n");
+  for (JValue *k = kept->child; k; k = k->next) {
+    add(&t, "- %s with %s, for %s, which now has %s: %s\n", json_str(k, "kept", "?"), json_str(k, "kept_image", "?"),
+        json_str(k, "container", "?"), json_str(k, "image", "?"), json_str(k, "status", "?"));
+    jopen(&d, NULL, "{");
+    static const char *const keys[] = {"container", "image", "state", "status", "kept", "kept_image"};
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; i++) jks(&d, keys[i], json_str(k, keys[i], NULL));
+    add(&d, "}");
+  }
+  add(&d, "]}");
+  return finish_data(&t, &d);
 }
 
 static int32_t system_info(void) {
@@ -1359,6 +1477,167 @@ static int32_t discovery_findings(void) {
   return finish(&t);
 }
 
+/* ---- How Docker and its containers are doing (service 1, ADR 0004 of CustosHome) ---- */
+
+#define ENGINE "docker:engine"
+
+/* The engine as the one item when it cannot be read. */
+static int32_t engine_unreadable(const char *question, int32_t status) {
+  service_begin(question);
+  if (strcmp(question, "items")) return service_send(1);
+  ServiceItem it = service_item(ENGINE, "Docker", "app");
+  char detail[40];
+  snprintf(detail, sizeof detail, "Docker answered %d", (int)status);
+  if (status < 0) service_because(&it, "down", "not_reachable", NULL);
+  else if (status == 401 || status == 403) service_because(&it, "unknown", "access_denied", NULL);
+  else service_because(&it, "unknown", "answer_unusable", detail);
+  service_put(&it);
+  return service_send(1);
+}
+
+static const char *label(const JValue *c, const char *name) { return json_str(json_get(c, "Labels"), name, NULL); }
+
+/* The name of an image as it was asked for. The list names a container by the id of its image once the tag points to a
+ * newer one; its own settings still hold the name. Only that name is taken from them. */
+static const char *asked_image(const JValue *c) {
+  const char *name = json_str(c, "Image", "");
+  const char *id = json_str(c, "Id", "");
+  if (strncmp(name, "sha256:", 7) || !valid_name(id)) return name;
+  char path[200];
+  snprintf(path, sizeof path, "/containers/%s/json", id);
+  int32_t status;
+  JValue *full = get_json(path, &status);
+  return json_str(json_get(full, "Config"), "Image", name);
+}
+
+/* "ghcr.io/example/app:1.2@sha256:…" in its name and tag; the tag is "latest" when none is given. */
+static void split_image(const char *s, char *name, size_t size, char *tag, size_t tag_size) {
+  snprintf(name, size, "%s", s);
+  char *at = strchr(name, '@');
+  if (at) *at = 0;
+  char *slash = strrchr(name, '/');
+  char *colon = strchr(slash ? slash : name, ':');
+  snprintf(tag, tag_size, "%s", colon ? colon + 1 : at ? "" : "latest");
+  if (colon) *colon = 0;
+}
+
+/* The digest of an image under this name, or NULL: it was built here and is in no registry. */
+static const char *digest_of(const JValue *image, const char *name) {
+  JValue *list = json_get(image, "RepoDigests");
+  size_t n = strlen(name);
+  for (JValue *d = list && list->type == J_ARRAY ? list->child : NULL; d; d = d->next)
+    if (d->type == J_STRING && !strncmp(d->string, name, n) && d->string[n] == '@') return d->string + n + 1;
+  return NULL;
+}
+
+/* With its registry, as docker pull reads it: "postgres" is docker.io/library/postgres. 0: in no public place. */
+static int with_registry(const char *name, char *to, size_t size) {
+  const char *slash = strchr(name, '/');
+  size_t host = slash ? (size_t)(slash - name) : 0;
+  if (host && memchr(name, '.', host)) snprintf(to, size, "%s", name);
+  else if (host && (memchr(name, ':', host) || !strncmp(name, "localhost/", 10))) return 0;
+  else snprintf(to, size, "docker.io/%s%s", slash ? "" : "library/", name);
+  return 1;
+}
+
+/* A tag that names a version: "17", "v4.8.3", "2026.12.2"; not "latest" or "next". */
+static int is_version(const char *tag) {
+  if (*tag == 'v') tag++;
+  return *tag >= '0' && *tag <= '9';
+}
+
+/* Stays the same when the container is made anew: compose project and service, else its name. */
+static void container_id(const JValue *c, char *to, size_t size) {
+  const char *project = project_of(c), *service = label(c, "com.docker.compose.service");
+  const char *number = label(c, "com.docker.compose.container-number");
+  if (!project || !service) snprintf(to, size, "docker:%s", first_name(c));
+  else if (number && strcmp(number, "1")) snprintf(to, size, "docker:%s/%s/%s", project, service, number);
+  else snprintf(to, size, "docker:%s/%s", project, service);
+}
+
+static int one_off(const JValue *c) {
+  const char *v = label(c, "com.docker.compose.oneoff");
+  return v && !strcmp(v, "True");
+}
+
+/* The old container an update keeps, or one on its way: not a service of its own that is down. */
+static int of_update(const JValue *c) {
+  const char *n = first_name(c), *end = strstr(n, "-custoshome-");
+  return end && (!strcmp(end, "-custoshome-old") || !strcmp(end, "-custoshome-new"));
+}
+
+static int unhealthy(const JValue *c) { return strstr(json_str(c, "Status", ""), "(unhealthy)") != NULL; }
+
+static int32_t service_items(void) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return engine_unreadable("items", status);
+  JValue *images = get_json("/images/json", &status);
+  JValue *info = get_json("/info", &status);
+  service_begin("items");
+  ServiceItem engine = service_item(ENGINE, "Docker", "app");
+  engine.version = json_str(info, "ServerVersion", NULL);
+  service_put(&engine);
+  for (JValue *c = list->child; c; c = c->next) {
+    if (one_off(c) || of_update(c)) continue;
+    char id[300], name[300], tag[140], full[340];
+    container_id(c, id, sizeof id);
+    ServiceItem it = service_item(id, first_name(c), "container");
+    const char *state = json_str(c, "State", ""), *says = json_str(c, "Status", "");
+    if (!strcmp(state, "running")) {
+      if (unhealthy(c)) service_because(&it, "degraded", "unhealthy", NULL);
+      else if (strstr(says, "(health: starting)")) service_because(&it, "unknown", "starting", NULL);
+    } else if (!strcmp(state, "restarting")) service_because(&it, "down", "restarting", says);
+    else if (!strcmp(state, "paused")) service_because(&it, "down", "paused", NULL);
+    else if (*state) service_because(&it, "down", "stopped", says);
+    else service_because(&it, "unknown", "answer_unusable", NULL);
+
+    const char *asked = asked_image(c);
+    const JValue *image = NULL;
+    for (JValue *i = images && images->type == J_ARRAY ? images->child : NULL; i && !image; i = i->next)
+      if (uses(c, i)) image = i;
+    it.image = 1;
+    if (strncmp(asked, "sha256:", 7)) {
+      split_image(asked, name, sizeof name, tag, sizeof tag);
+      it.image_name = name;
+      it.image_tag = *tag ? tag : NULL;
+      it.image_digest = digest_of(image, name);
+      if (it.image_digest && with_registry(name, full, sizeof full)) {
+        it.lookup_image = full;
+        it.lookup_tag = it.image_tag;
+      }
+      if (is_version(tag)) it.version = tag;
+    }
+    /* Images on top of Ubuntu inherit the label with the version of Ubuntu: that is not the version of the app. */
+    const char *base = label(c, "org.opencontainers.image.ref.name");
+    if (!it.version && !(base && !strcmp(base, "ubuntu"))) it.version = label(c, "org.opencontainers.image.version");
+    service_put(&it);
+  }
+  return service_send(0);
+}
+
+static int32_t service_sensors(void) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return engine_unreadable("sensors", status);
+  int running = 0, stopped = 0, ill = 0;
+  for (JValue *c = list->child; c; c = c->next) {
+    if (one_off(c) || of_update(c)) continue;
+    if (strcmp(json_str(c, "State", ""), "running")) stopped++;
+    else {
+      running++;
+      ill += unhealthy(c);
+    }
+  }
+  service_begin("sensors");
+  service_number("docker:running", ENGINE, "Running containers", "Laufende Container", 1, running, NULL, NULL);
+  service_number("docker:stopped", ENGINE, "Containers that do not run", "Container, die nicht laufen", 1, stopped, NULL,
+                 NULL);
+  service_number("docker:unhealthy", ENGINE, "Containers that report a problem", "Container, die ein Problem melden", 1,
+                 ill, NULL, "{\"max\":0}");
+  return service_send(0);
+}
+
 /* ---- ABI ---- */
 
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
@@ -1394,7 +1673,15 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (!strcmp(tool, "networks.list")) return networks_list();
   if (!strcmp(tool, "images.list")) return images_list(in);
   if (!strcmp(tool, "images.remove")) return images_remove(in, json_true(call, "preview"));
+  int preview = json_true(call, "preview");
+  if (!strcmp(tool, "images.pull")) return update_step(in, "pull", preview);
+  if (!strcmp(tool, "containers.replace")) return update_step(in, "replace", preview);
+  if (!strcmp(tool, "containers.restore")) return update_step(in, "restore", preview);
+  if (!strcmp(tool, "containers.forget")) return update_step(in, "forget", preview);
+  if (!strcmp(tool, "updates.list")) return updates_list();
   if (!strcmp(tool, "system.info")) return system_info();
+  if (!strcmp(tool, "service.items")) return service_items();
+  if (!strcmp(tool, "service.sensors")) return service_sensors();
   if (!strcmp(tool, "discovery.findings")) return discovery_findings();
   return fail("Unknown tool.");
 }

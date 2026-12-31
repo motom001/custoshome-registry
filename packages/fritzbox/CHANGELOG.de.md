@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.2.0
+
+- Neue Werkzeuge `service.items` und `service.sensors`: Zustand und Grund von Box, Internet und Telefonie, FRITZ!OS, Geschwindigkeit und Güte der Leitung und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
+- Neue Werkzeuge `service.wifi` (Geräte je WLAN mit dessen Namen) und `service.phones` (welche Rufnummern angemeldet, welche Mobilteile verbunden sind), getrennt vom Rest, damit du sie einzeln erlauben kannst.
+
 ## 0.1.5
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.

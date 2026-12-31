@@ -15,6 +15,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -57,6 +58,7 @@ const SERVICES: Array<[string, string, string]> = [
   ["X_AVM-DE_OnTel1", "X_AVM-DE_OnTel", "/upnp/control/x_contact"],
   ["X_AVM-DE_TAM1", "X_AVM-DE_TAM", "/upnp/control/x_tam"],
   ["X_AVM-DE_Dect1", "X_AVM-DE_Dect", "/upnp/control/x_dect"],
+  ["X_VoIP1", "X_VoIP", "/upnp/control/x_voip"],
 ];
 const type = (name: string) => `urn:dslforum-org:service:${name}:1`;
 const DESC = `<?xml version="1.0"?>
@@ -269,6 +271,14 @@ const wlanOn: Record<string, number> = {
   WLANConfiguration3: 0,
 };
 type Handler = (a: Map<string, string>) => Answer;
+/** The registration of the three made-up numbers, by their index. */
+const REGISTERED = ["registered", "registered", "disabled"];
+const NUMBERS = REGISTERED.map(
+  (_, i) =>
+    `<Item><Number>555000${i}</Number><Type>eVoIP</Type><Index>${i}</Index><Name>${i ? "" : "Home"}</Name></Item>`,
+).join("");
+let connected = "Connected";
+let phoneRight = true;
 const ACTIONS = new Map<string, Handler>(
   Object.entries({
     "DeviceInfo1#GetInfo": () => ({
@@ -299,7 +309,7 @@ const ACTIONS = new Map<string, Handler>(
     }),
     "WANPPPConnection1#GetInfo": () => ({
       NewEnable: 1,
-      NewConnectionStatus: "Connected",
+      NewConnectionStatus: connected,
       NewUptime: 7260,
       NewExternalIPAddress: "203.0.113.7",
       NewUserName: PPP_USER,
@@ -343,6 +353,24 @@ const ACTIONS = new Map<string, Handler>(
     }),
     "X_AVM-DE_TAM1#GetMessageList": () => ({
       NewURL: `/tamcalllist.lua?sid=${SID}&amp;tamindex=0`,
+    }),
+    "WANDSLInterfaceConfig1#GetInfo": () => ({
+      NewStatus: "Up",
+      NewDownstreamCurrRate: 116_800,
+      NewUpstreamCurrRate: 46_720,
+      NewDownstreamNoiseMargin: 95,
+      NewUpstreamNoiseMargin: 60,
+    }),
+    "X_VoIP1#X_AVM-DE_GetNumbers": () =>
+      phoneRight
+        ? {
+            NewNumberList: `<List>${NUMBERS}</List>`
+              .replaceAll("<", "&lt;")
+              .replaceAll(">", "&gt;"),
+          }
+        : { fault: 606, why: "Action not authorized" },
+    "X_VoIP1#X_AVM-DE_GetVoIPStatus": (a) => ({
+      "NewX_AVM-DE_VoIPStatus": REGISTERED[Number(a.get("NewVoIPAccountIndex"))] ?? "unknown",
     }),
     "X_AVM-DE_Dect1#GetNumberOfDectEntries": () => ({ NewNumberOfEntries: 1 }),
     "X_AVM-DE_Dect1#GetGenericDectEntry": () => ({
@@ -586,12 +614,16 @@ const preview = async (input: Record<string, unknown>) => {
 };
 
 describe("fritzbox package", () => {
-  it("offers few tools: three read, one write with a preview", () => {
+  it("offers few tools: seven read, one write with a preview", () => {
     expect([...tools.keys()].sort()).toEqual([
       "fritzbox.box.change",
       "fritzbox.box.read",
       "fritzbox.devices.list",
       "fritzbox.overview",
+      "fritzbox.service.items",
+      "fritzbox.service.phones",
+      "fritzbox.service.sensors",
+      "fritzbox.service.wifi",
     ]);
     for (const [name, t] of tools) {
       const write = name.endsWith(".change");
@@ -613,6 +645,128 @@ describe("fritzbox package", () => {
         "DECT: 1 handset\n" +
         "More: fritzbox.devices.list, fritzbox.box.read (area)\n",
     );
+  });
+
+  describe("service 1", () => {
+    type Data = { items: Array<Record<string, unknown>>; sensors: Array<Record<string, unknown>> };
+    const service = async (tool: string) => {
+      const r = await tools.get(`fritzbox.service.${tool}`)!.run({});
+      const question = tool === "items" ? "items" : "sensors";
+      expect(serviceProblems(question, r.data, tool === "items" ? "fritzbox" : undefined)).toEqual(
+        [],
+      );
+      return { ...r, data: r.data as Data };
+    };
+
+    it("says how the box, the internet and the telephony are doing", async () => {
+      const { data } = await service("items");
+      expect(data.items).toEqual([
+        {
+          id: "fritzbox:box",
+          name: "FRITZ!Box 7590 AX",
+          kind: "device",
+          status: "ok",
+          reasons: [],
+          version: "8.02",
+          reported: { update: true, version: "8.03" },
+        },
+        {
+          id: "fritzbox:internet",
+          name: "Internet",
+          kind: "other",
+          status: "ok",
+          reasons: [],
+          version: null,
+        },
+        {
+          id: "fritzbox:telephony",
+          name: "Telephony",
+          kind: "other",
+          status: "ok",
+          reasons: [],
+          version: null,
+        },
+      ]);
+    });
+
+    it("names what is wrong, without the numbers themselves", async () => {
+      connected = "Connecting";
+      REGISTERED[1] = "not registered";
+      try {
+        const { data } = await service("items");
+        expect(data.items.slice(1)).toMatchObject([
+          { status: "down", reasons: [{ id: "internet_down", detail: "Connecting" }] },
+          { status: "degraded", reasons: [{ id: "number_not_registered", detail: "1 of 2" }] },
+        ]);
+        expect(JSON.stringify(data)).not.toContain("5550001");
+      } finally {
+        connected = "Connected";
+        REGISTERED[1] = "registered";
+      }
+      phoneRight = false;
+      try {
+        expect((await service("items")).data.items[2]).toMatchObject({
+          status: "unknown",
+          reasons: [{ id: "access_denied" }],
+        });
+      } finally {
+        phoneRight = true;
+      }
+    });
+
+    it("measures the line, and keeps Wi-Fi names and phone numbers in tools of their own", async () => {
+      const line = await service("sensors");
+      expect(line.data.sensors.map((s) => [s.id, s.value, s.unit])).toEqual([
+        ["fritzbox:uptime", 3 * 86400 + 7200, "s"],
+        ["fritzbox:internet/connected", true, null],
+        ["fritzbox:internet/uptime", 7260, "s"],
+        ["fritzbox:internet/download", 116.8, "Mbit/s"],
+        ["fritzbox:internet/upload", 46.72, "Mbit/s"],
+        ["fritzbox:internet/noise_margin_down", 9.5, "dB"],
+        ["fritzbox:internet/noise_margin_up", 6, "dB"],
+        ["fritzbox:devices_online", 4, null],
+      ]);
+      const wifi = await service("wifi");
+      expect(wifi.data.sensors.map((s) => [s.name, s.value])).toEqual([
+        ["Home 2.4 GHz switched on", true],
+        ["Devices in Home 2.4 GHz", 2],
+        ["Home 5 GHz switched on", true],
+        ["Devices in Home 5 GHz", 1],
+        ["Guests 2.4 GHz switched on", false],
+        ["Devices in Guests 2.4 GHz", 0],
+      ]);
+      const phones = await service("phones");
+      expect(phones.data.sensors.map((s) => [s.name, s.value, s.normal])).toEqual([
+        ["Number 5550000 (Home) registered", true, { is: true }],
+        ["Number 5550001 registered", true, { is: true }],
+        ["Handset Handset kitchen connected", true, { is: true }],
+      ]);
+      const open = JSON.stringify(line.data) + JSON.stringify((await service("items")).data);
+      expect(open).not.toMatch(/555000|Guests|kitchen/);
+      expect(JSON.stringify(wifi.data)).not.toContain(WIFI_KEY);
+    });
+
+    it("says why the box cannot be read, instead of guessing", async () => {
+      const why = async () => {
+        const r = await service("items");
+        expect(r.failed).toBe(true);
+        expect(r.data.items).toHaveLength(1);
+        expect((await service("phones")).data.sensors).toEqual([]);
+        return [r.data.items[0]!.status, r.data.items[0]!.reasons];
+      };
+      try {
+        addressSetting = closedBox;
+        expect(await why()).toEqual(["down", [{ id: "not_reachable" }]]);
+        addressSetting = tlsBox;
+        expect(await why()).toEqual(["unknown", [{ id: "certificate_changed" }]]);
+        addressSetting = "";
+        password = "wrong";
+        expect(await why()).toEqual(["unknown", [{ id: "access_denied" }]]);
+      } finally {
+        addressSetting = "";
+        password = PASSWORD;
+      }
+    });
   });
 
   it("lists the devices of the home network, one in detail", async () => {

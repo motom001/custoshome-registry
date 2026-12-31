@@ -39,6 +39,9 @@ IMPORT("net_header") int32_t basis_net_header(const char *name, int32_t len);
 IMPORT("answer_length") int32_t basis_answer_length(void);
 IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
+
+#include "service.h"
+
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 /* The result may hold at most 64,000 characters; keep room for the closing line. */
@@ -1863,6 +1866,208 @@ static int32_t box_change(const JValue *in) {
   return say("Unknown action.");
 }
 
+/* ---- How the box is doing (service 1, ADR 0004 of CustosHome) ---- */
+
+#define BOX "fritzbox:box"
+#define INTERNET "fritzbox:internet"
+#define TELEPHONY "fritzbox:telephony"
+#define NUMBERS_MAX 40
+
+/* Puts the reason of the last failed call into the item; the texts are those of `problem`. */
+static void service_trouble(ServiceItem *it) {
+  if (contains(problem, "does not accept the user") || contains(problem, "lacks the right"))
+    service_because(it, "unknown", "access_denied", NULL);
+  else if (contains(problem, "certificate")) service_because(it, "unknown", "certificate_changed", NULL);
+  else if (contains(problem, "cannot be reached") || contains(problem, "refuses the connection") ||
+           contains(problem, "No answer from") || contains(problem, "cannot be resolved"))
+    service_because(it, "down", "not_reachable", NULL);
+  else service_because(it, "unknown", "answer_unusable", NULL);
+}
+
+static int32_t service_unreadable(const char *question) {
+  service_begin(question);
+  if (strcmp(question, "items")) return service_send(1);
+  ServiceItem it = service_item(BOX, "FRITZ!Box", "device");
+  service_trouble(&it);
+  service_put(&it);
+  return service_send(1);
+}
+
+/* "226.08.02" as people know it: 8.02. Anything else stays as it is. */
+static const char *fritz_os(const char *v) {
+  const char *dot = strchr(v, '.');
+  if (!dot || dot - v < 2 || !strchr(dot + 1, '.')) return v;
+  return dot[1] == '0' ? dot + 2 : dot + 1;
+}
+
+/* The numbers of internet telephony and whether each is registered at its provider. */
+typedef struct {
+  const char *number, *name;
+  int registered; /* 1, 0, or -1: unknown */
+} PhoneNumber;
+static PhoneNumber numbers[NUMBERS_MAX];
+
+/* How many there are; -1: this box has no internet telephony, -2: it did not tell (see `problem`). */
+static int load_numbers(void) {
+  XNode *a = call0("X_VoIP1", "X_AVM-DE_GetNumbers");
+  if (!a) return fault_code == -1 ? -1 : -2;
+  const char *text = val(a, "NewNumberList");
+  XNode *list = *text ? xml_find(xml_parse(text, strlen(text)), "List") : NULL;
+  int n = 0;
+  for (XNode *c = list ? list->child : NULL; c && n < NUMBERS_MAX; c = c->next) {
+    if (strcmp(c->name, "Item") || !contains(field(c, "Type"), "VoIP")) continue;
+    XNode *s = call_index("X_VoIP1", "X_AVM-DE_GetVoIPStatus", "NewVoIPAccountIndex", atoi(field(c, "Index")));
+    const char *status = val(s, "NewX_AVM-DE_VoIPStatus");
+    if (same_text(status, "disabled")) continue;
+    numbers[n].number = field(c, "Number");
+    numbers[n].name = field(c, "Name");
+    numbers[n].registered = !*status || same_text(status, "unknown")                          ? -1
+                            : same_text(status, "registered") || same_text(status, "connected") ? 1
+                                                                                                : 0;
+    n++;
+  }
+  return n;
+}
+
+static int32_t service_items(const JValue *in) {
+  (void)in;
+  XNode *info = call0("DeviceInfo1", "GetInfo");
+  if (!info) return service_unreadable("items");
+  service_begin("items");
+  const char *name = val(info, "NewModelName");
+  ServiceItem it = service_item(BOX, *name ? name : model, "device");
+  it.version = fritz_os(val(info, "NewSoftwareVersion"));
+  XNode *ui = call0("UserInterface1", "GetInfo");
+  if (ui && *val(ui, "NewUpgradeAvailable")) {
+    it.reported = 1;
+    it.update = atoi(val(ui, "NewUpgradeAvailable")) == 1;
+    if (it.update) it.newest = fritz_os(val(ui, "NewX_AVM-DE_Version"));
+  }
+  service_put(&it);
+
+  XNode *link = call0("WANCommonInterfaceConfig1", "GetCommonLinkProperties");
+  const char *conn = connection_service();
+  ServiceItem net = service_item(INTERNET, "Internet", "other");
+  XNode *c = conn ? call0(conn, "GetInfo") : NULL;
+  const char *line = val(link, "NewPhysicalLinkStatus"), *state = val(c, "NewConnectionStatus");
+  if (*line && !same_text(line, "Up")) service_because(&net, "down", "line_down", NULL);
+  else if (*state && !same_text(state, "Connected")) service_because(&net, "down", "internet_down", state);
+  else if (!*state && conn) service_trouble(&net);
+  else if (!*state) service_because(&net, "unknown", "answer_unusable", NULL);
+  service_put(&net);
+
+  int n = load_numbers();
+  if (n > 0 || n == -2) {
+    ServiceItem phone = service_item(TELEPHONY, "Telephony", "other");
+    int off = 0, unknown = 0;
+    for (int i = 0; i < n; i++) {
+      off += numbers[i].registered == 0;
+      unknown += numbers[i].registered < 0;
+    }
+    /* Only how many: the numbers themselves are a right of their own (service.phones). */
+    char detail[40];
+    if (n == -2) service_trouble(&phone);
+    if (off) {
+      snprintf(detail, sizeof detail, "%d of %d", off, n);
+      service_because(&phone, off == n ? "down" : "degraded", "number_not_registered", detail);
+    }
+    if (unknown) {
+      snprintf(detail, sizeof detail, "%d of %d", unknown, n);
+      service_because(&phone, "unknown", "number_unknown", detail);
+    }
+    service_put(&phone);
+  }
+  return service_send(0);
+}
+
+static int32_t service_sensors(const JValue *in) {
+  (void)in;
+  XNode *info = call0("DeviceInfo1", "GetInfo");
+  if (!info) return service_unreadable("sensors");
+  service_begin("sensors");
+  service_number("fritzbox:uptime", BOX, "Running since the last start", "Laufzeit seit dem letzten Start",
+                 *val(info, "NewUpTime") != 0, num(info, "NewUpTime"), "s", NULL);
+  const char *conn = connection_service();
+  XNode *c = conn ? call0(conn, "GetInfo") : NULL;
+  const char *state = val(c, "NewConnectionStatus");
+  service_flag("fritzbox:internet/connected", INTERNET, "Internet connected", "Internet verbunden",
+               *state ? same_text(state, "Connected") : -1, 1);
+  service_number("fritzbox:internet/uptime", INTERNET, "Connected for", "Verbunden seit", *val(c, "NewUptime") != 0,
+                 num(c, "NewUptime"), "s", NULL);
+  /* DSL names the speed the line runs at now (kbit/s); other lines only the one they can reach (bit/s). */
+  XNode *link = call0("WANCommonInterfaceConfig1", "GetCommonLinkProperties");
+  XNode *dsl = same_text(val(link, "NewWANAccessType"), "DSL") ? call0("WANDSLInterfaceConfig1", "GetInfo") : NULL;
+  double down = num(dsl, "NewDownstreamCurrRate") / 1e3, up = num(dsl, "NewUpstreamCurrRate") / 1e3;
+  if (down <= 0) down = num(link, "NewLayer1DownstreamMaxBitRate") / 1e6;
+  if (up <= 0) up = num(link, "NewLayer1UpstreamMaxBitRate") / 1e6;
+  service_number("fritzbox:internet/download", INTERNET, "Speed of the line, download",
+                 "Geschwindigkeit der Leitung, Download", down > 0, down, "Mbit/s", NULL);
+  service_number("fritzbox:internet/upload", INTERNET, "Speed of the line, upload",
+                 "Geschwindigkeit der Leitung, Upload", up > 0, up, "Mbit/s", NULL);
+  if (dsl) {
+    service_number("fritzbox:internet/noise_margin_down", INTERNET, "DSL noise margin, download",
+                   "DSL-Störabstand, Download", *val(dsl, "NewDownstreamNoiseMargin") != 0,
+                   num(dsl, "NewDownstreamNoiseMargin") / 10, "dB", NULL);
+    service_number("fritzbox:internet/noise_margin_up", INTERNET, "DSL noise margin, upload",
+                   "DSL-Störabstand, Upload", *val(dsl, "NewUpstreamNoiseMargin") != 0,
+                   num(dsl, "NewUpstreamNoiseMargin") / 10, "dB", NULL);
+  }
+  Hosts h = load_hosts();
+  int online = 0;
+  for (int i = 0; i < h.n; i++) online += host_active(h.items[i]);
+  service_number("fritzbox:devices_online", BOX, "Devices online", "Geräte online", h.n > 0, online, NULL, NULL);
+  return service_send(0);
+}
+
+static int32_t service_wifi(const JValue *in) {
+  (void)in;
+  if (!load_wlans() && *problem) return service_unreadable("sensors");
+  service_begin("sensors");
+  for (int i = 0; i < n_wlans; i++) {
+    const Wlan *w = &wlans[i];
+    char id[100], name[200], de[200];
+    const char *ssid = val(w->info, "NewSSID"), *on = val(w->info, "NewEnable");
+    snprintf(id, sizeof id, "fritzbox:wifi/%s/on", w->s->id);
+    snprintf(name, sizeof name, "%s%s%s switched on", ssid, *w->band ? " " : "", w->band);
+    snprintf(de, sizeof de, "%s%s%s eingeschaltet", ssid, *w->band ? " " : "", w->band);
+    service_flag(id, BOX, name, de, *on ? atoi(on) == 1 : -1, -1);
+    snprintf(id, sizeof id, "fritzbox:wifi/%s/clients", w->s->id);
+    snprintf(name, sizeof name, "Devices in %s%s%s", ssid, *w->band ? " " : "", w->band);
+    snprintf(de, sizeof de, "Geräte in %s%s%s", ssid, *w->band ? " " : "", w->band);
+    service_number(id, BOX, name, de, w->clients >= 0, w->clients, NULL, NULL);
+  }
+  return service_send(0);
+}
+
+static int32_t service_phones(const JValue *in) {
+  (void)in;
+  int n = load_numbers();
+  if (n == -2) return service_unreadable("sensors");
+  service_begin("sensors");
+  for (int i = 0; i < n; i++) {
+    char id[120], name[200], de[200], who[130];
+    const char *label = numbers[i].name;
+    snprintf(id, sizeof id, "fritzbox:number/%s", numbers[i].number);
+    if (*label) snprintf(who, sizeof who, "%s (%s)", numbers[i].number, label);
+    else snprintf(who, sizeof who, "%s", numbers[i].number);
+    snprintf(name, sizeof name, "Number %s registered", who);
+    snprintf(de, sizeof de, "Rufnummer %s angemeldet", who);
+    service_flag(id, TELEPHONY, name, de, numbers[i].registered, 1);
+  }
+  XNode *count = call0("X_AVM-DE_Dect1", "GetNumberOfDectEntries");
+  int handsets = count ? atoi(val(count, "NewNumberOfEntries")) : 0;
+  for (int i = 0; i < handsets && i < INDEX_MAX; i++) {
+    XNode *e = call_index("X_AVM-DE_Dect1", "GetGenericDectEntry", "NewIndex", i);
+    if (!e) continue;
+    char id[120], name[200], de[200];
+    snprintf(id, sizeof id, "fritzbox:handset/%s", val(e, "NewID"));
+    snprintf(name, sizeof name, "Handset %s connected", val(e, "NewName"));
+    snprintf(de, sizeof de, "Mobilteil %s verbunden", val(e, "NewName"));
+    service_flag(id, BOX, name, de, *val(e, "NewActive") ? atoi(val(e, "NewActive")) == 1 : -1, 1);
+  }
+  return service_send(0);
+}
+
 /* ---- Exports ---- */
 
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
@@ -1890,9 +2095,12 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   strcpy(user, user_setting);
   size_t n = strlen(address);
   while (n && address[n - 1] == '/') ((char *)address)[--n] = 0;
-  if (!load_services()) return say(problem);
-
   const char *tool = json_str(request, "tool", "");
+  if (!load_services()) {
+    if (!strcmp(tool, "service.items")) return service_unreadable("items");
+    return strncmp(tool, "service.", 8) ? say(problem) : service_unreadable("sensors");
+  }
+
   const JValue *in = json_get(request, "input");
   preview_mode = json_true(request, "preview");
   static const struct {
@@ -1903,6 +2111,10 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
       {"devices.list", devices_list},
       {"box.read", box_read},
       {"box.change", box_change},
+      {"service.items", service_items},
+      {"service.sensors", service_sensors},
+      {"service.wifi", service_wifi},
+      {"service.phones", service_phones},
   };
   for (size_t i = 0; i < sizeof TOOLS / sizeof *TOOLS; i++)
     if (!strcmp(tool, TOOLS[i].name)) return TOOLS[i].run(in);

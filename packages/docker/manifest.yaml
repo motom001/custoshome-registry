@@ -2,11 +2,11 @@
 schema: 1
 id: docker
 name: Docker
-description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through the reading list of CustosHome. Removes images no container uses, once you allow it under Rights.
+description: Reads containers, their logs and resources, compose stacks, volumes, networks, images and the state of Docker through the reading list of CustosHome. Removes images no container uses and moves containers to another version of their image, once you allow it under Rights.
 de:
   name: Docker
-  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, sobald du es unter Berechtigungen erlaubst.
-version: 0.7.1
+  description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, und stellt Container auf eine andere Version ihres Images um, sobald du es unter Berechtigungen erlaubst.
+version: 0.9.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -15,6 +15,8 @@ app: ">=0.0.0"
 categories: [infrastructure]
 icon: package
 dependencies: {}
+contents:
+  service: contents/service.yaml
 code:
   module: code/docker.wasm
   instances: many
@@ -171,6 +173,106 @@ code:
             description: Ids of the images, as images.list names them.
         required: [images]
         additionalProperties: false
+    - name: images.pull
+      title: Pull an image
+      de:
+        title: Image laden
+        description: "Lädt eine andere Version des Images, das ein Container schon nutzt, nie ein fremdes. Der Container läuft unverändert weiter. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
+      description: "Pulls another version of the image a container already uses, never a foreign one. The container keeps running as it is. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+      kind: write
+      rights: [C]
+      assistant: none
+      input:
+        type: object
+        properties:
+          container:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              description: Name or id of the container.,
+            }
+          tag:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+              description: "Tag of the same image to move to, for example 2.1; without it the tag the container already has, such as latest.",
+            }
+        required: [container]
+        additionalProperties: false
+    - name: containers.replace
+      title: Move a container to another image
+      de:
+        title: Container auf anderes Image umstellen
+        description: "Stellt einen Container auf eine geladene Version seines Images um. Alle übrigen Einstellungen und die Volumes bleiben, der alte Container bleibt gestoppt aufgehoben. Startet der neue nicht, läuft der alte wieder. CustosHome selbst und der Reverse Proxy sind ausgenommen. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
+      description: "Moves a running container to a version of its image that images.pull has fetched. Every other setting and the volumes stay, the old container is kept, stopped. If the new one does not start, the old one runs again. Never for CustosHome itself or the reverse proxy. Data the new version changes do not go back: back up first, and check afterwards whether the container runs well. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+      kind: write
+      rights: [U]
+      assistant: none
+      input:
+        type: object
+        properties:
+          container:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              description: Name or id of the container.,
+            }
+          tag:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+              description: "Tag of the same image to move to, for example 2.1; without it the tag the container already has, such as latest.",
+            }
+        required: [container]
+        additionalProperties: false
+    - name: containers.restore
+      title: Bring back the old container
+      de:
+        title: Alten Container zurückholen
+        description: "Holt nach einer Umstellung den aufgehobenen alten Container zurück und entfernt den neuen. Daten, die die neue Version geändert hat, bleiben geändert. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
+      description: "Brings back the old container that containers.replace kept, and removes the new one. Data the new version changed stay changed. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+      kind: write
+      rights: [U]
+      assistant: none
+      input:
+        type: object
+        properties:
+          container:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              description: Name or id of the container.,
+            }
+        required: [container]
+        additionalProperties: false
+    - name: containers.forget
+      title: Remove the kept old container
+      de:
+        title: Aufgehobenen alten Container entfernen
+        description: "Entfernt den alten Container, den eine Umstellung aufgehoben hat, sobald der neue läuft. Danach gibt es keinen Weg zurück. Volumes und Image bleiben. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
+      description: "Removes the old container that containers.replace kept, once the new one runs. After that there is no way back. Its volumes and its image stay. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+      kind: write
+      rights: [D]
+      assistant: none
+      input:
+        type: object
+        properties:
+          container:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+              description: Name or id of the container.,
+            }
+        required: [container]
+        additionalProperties: false
+    - name: updates.list
+      title: State of container updates
+      de:
+        title: Stand der Container-Updates
+        description: "Sagt, welche Schritte eines Updates laufen, fertig oder fehlgeschlagen sind und warum, und welche alten Container noch aufgehoben sind."
+      description: Says which steps of images.pull, containers.replace, containers.restore and containers.forget run, are done or failed and why (since CustosHome started), and which old containers are still kept.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
     - name: system.info
       title: Docker overview
       de:
@@ -185,5 +287,21 @@ code:
         title: Funde für „Gefunden“
         description: "Listet die laufenden Container als Funde für die Seite „Gefunden“ von CustosHome – Image, Containername, Zustand, veröffentlichte und nicht veröffentlichte TCP-Ports (bei einem Container im Host-Netzwerk die Ports, die sein Image freigibt), Netzwerkmodus, Adressen in Docker-Netzwerken und Namen, die wie eine Domain aussehen (Containername, VIRTUAL_HOST, Traefik-Host-Regel) –, damit CustosHome die passenden Pakete vorschlagen und die Adresse finden kann, die antwortet. Lässt Umgebungsvariablen und andere Labels weg."
       description: Lists the running containers as findings for CustosHome's page "Found" - image, container name, state, published and unpublished TCP ports (for a container on the host network, the ports its image exposes), network mode, addresses on Docker networks and names that look like a domain (container name, VIRTUAL_HOST, Traefik Host rule) - so CustosHome can suggest the matching packages and find the address that answers. Leaves out environment variables and other labels.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.items
+      title: State of Docker and its containers
+      de:
+        title: Zustand von Docker und seinen Containern
+        description: "Sagt für Docker und jeden Container, ob er läuft und warum nicht, welche Version läuft und mit welchem Image (Name, Tag, Digest). Für Programme wie DomusVigil, die einen Haushalt überwachen. Sieht nicht nach neueren Versionen."
+      description: Says for Docker and every container whether it runs and why not, which version runs and with which image (name, tag, digest), in the shared language of service.items.list. Does not look for newer versions.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.sensors
+      title: Numbers of containers
+      de:
+        title: Anzahl der Container
+        description: "Nennt, wie viele Container laufen, nicht laufen oder ein Problem melden."
+      description: Says how many containers run, do not run or report a problem, in the shared language of service.sensors.list.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
