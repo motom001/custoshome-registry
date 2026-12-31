@@ -23,8 +23,9 @@ Sie heißen `ftp.files.<werkzeug>`, mit Rechten je Verbindung.
 - **`list`, `read`, `download`** (lesend): für eine neue Verbindung offen. `read` gibt Textdateien bis 1 MB zurück. `download` gibt dem Assistenten eine Adresse von CustosHome, die 10 Minuten und nur für diese eine Datei gilt; wer die Adresse hat, kommt an die Datei.
 - **`store`** (anlegen; zum Ersetzen auch ändern): fragt dich jedes Mal und zeigt Name, Größe und Ort. Eine vorhandene Datei wird nur ersetzt, wenn die Anfrage das sagt.
 - **`change`** (Ordner anlegen, verschieben, löschen, jeweils ein eigenes Recht): fragt dich vorher. Ein Ordner wird nur gelöscht, wenn er leer ist. Einen Papierkorb gibt es nicht.
+- **`edit`** (ändern, ein eigenes Recht): ersetzt genaue Stellen in einer Textdatei, zum Beispiel eine Version in einer Compose-Datei, auch für Programme mit API-Schlüssel. Zeigt dir die geänderten Zeilen und fragt dich jedes Mal. Hat sich die Datei seit dem Lesen geändert, passiert nichts.
 
-`store` und `change` sieht eine neue Verbindung nicht; erlaube sie unter **Rechte**. Dort kannst du auch das Lesen auf Rückfrage stellen.
+`store`, `change` und `edit` sieht eine neue Verbindung nicht; erlaube sie unter **Rechte**. **Wer Compose-Dateien ändern darf, steuert den ganzen Server:** Nimm dafür eine eigene Verbindung, die nur deren Ordner als Startordner hat, und lass `edit` auf Rückfrage. Dort kannst du auch das Lesen auf Rückfrage stellen.
 
 ## Grenzen
 
