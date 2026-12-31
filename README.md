@@ -14,7 +14,7 @@ The signed package catalogue of [CustosHome](https://github.com/motom001/custosh
 
 | Package                                         | What it reads                                                                                                                                                          |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docker](packages/docker)                       | containers, their logs, images, Docker's state, through the mounted socket; removes unused images once you allow it                                                    |
+| [docker](packages/docker)                       | containers, their logs, images, Docker's state, through the mounted socket; removes unused images and updates containers once you allow it                             |
 | [actual_budget](packages/actual_budget)         | accounts, transactions, budgets, reports of Actual Budget; adds and changes them, with preview and confirmation                                                        |
 | [adguard_home](packages/adguard_home)           | state, statistics, query log, filter lists, clients, DNS rewrites; read-only through the local API                                                                     |
 | [adguard_home_sync](packages/adguard_home_sync) | state of origin and replicas, last sync, log and numbers of AdGuard Home Sync; starts a sync after your confirmation                                                   |

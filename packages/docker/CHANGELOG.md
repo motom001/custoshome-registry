@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- Update a container in narrow steps: `images.pull`, `containers.replace`, `containers.restore`, `containers.forget`, and `updates.list` for the state. Only to another version of the same image, with every other setting unchanged and the old container kept. Each step is locked until you allow it in its own row under Rights. It needs the CustosHome image of the same day or newer, with the Docker socket mounted.
+- `service.items` and `service.sensors` leave out the old container an update keeps.
+
 ## 0.8.0
 
 - New tools `service.items` and `service.sensors`: the state, the reason and the running version of Docker and every container, and what helps (`contents/service.yaml`), for programs that watch a home. A container keeps its id when it is made anew. It needs the CustosHome image of the same day or newer.

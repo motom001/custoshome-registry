@@ -1,6 +1,6 @@
 # Docker
 
-Lässt deinen Assistenten lesen, was Docker zu Hause laufen lässt: welche Container laufen, warum einer stehen geblieben ist, was in seinem Log steht, welcher wie viel Speicher und CPU braucht, ob jeder Compose-Stack vollständig läuft und welche Images wie viel Platz brauchen. Es liest nur, mit einer Ausnahme, die gesperrt ist, bis du sie erlaubst: Images löschen, die kein Container nutzt.
+Lässt deinen Assistenten lesen, was Docker zu Hause laufen lässt: welche Container laufen, warum einer stehen geblieben ist, was in seinem Log steht, welcher wie viel Speicher und CPU braucht, ob jeder Compose-Stack vollständig läuft und welche Images wie viel Platz brauchen. Es liest nur, bis auf das, was gesperrt ist, bis du es erlaubst: Images löschen, die kein Container nutzt, und einen Container aktualisieren.
 
 CustosHome mountet den Docker-Socket und reicht diesem Paket nur eine feste Liste von Anfragen weiter (siehe [docs/deploy.de.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.de.md) von CustosHome); das Paket selbst bekommt den Socket nie. Einzutragen ist nichts.
 
@@ -26,6 +26,11 @@ Jeder Docker-Host ist eine eigene Verbindung (das Paket hat mehrere Instanzen): 
 | `docker.networks.list`      | Netzwerke mit Treiber, Subnetz und ihren laufenden Containern                                                                                       |
 | `docker.images.list`        | Images mit Tag, Kennung, Größe, Datum und den Containern, die sie nutzen; mit `unused: true` nur die ungenutzten                                    |
 | `docker.images.remove`      | löscht Images, die kein Container nutzt, nach einer Vorschau; gesperrt, bis du es erlaubst                                                          |
+| `docker.images.pull`        | lädt eine andere Version des Images, das ein Container nutzt; gesperrt, bis du es erlaubst                                                          |
+| `docker.containers.replace` | stellt einen Container darauf um und hebt den alten auf; gesperrt, bis du es erlaubst                                                               |
+| `docker.containers.restore` | holt den alten Container zurück; gesperrt, bis du es erlaubst                                                                                       |
+| `docker.containers.forget`  | entfernt den aufgehobenen alten Container; gesperrt, bis du es erlaubst                                                                             |
+| `docker.updates.list`       | welche dieser Schritte laufen, fertig oder fehlgeschlagen sind und welche alten Container aufgehoben sind                                           |
 | `docker.system.info`        | Docker-Version, Container laufend/pausiert/gestoppt, Images, CPUs, Speicher                                                                         |
 | `docker.discovery.findings` | laufende Container mit Image, Ports, Adressen in den Docker-Netzen und Namen, die wie eine Domain aussehen, für die Seite „Gefunden“ von CustosHome |
 | `docker.service.items`      | zustand, Grund, laufende Version und Image von Docker und jedem Container                                                                           |
@@ -38,6 +43,16 @@ Jedes Werkzeug außer `containers.logs` antwortet auch als strukturiertes JSON (
 Mit jedem Update bleiben alte Stände liegen. Damit dein Assistent sie aufräumen kann, erlaube unter **Berechtigungen** das **Löschen** für `docker.images.remove`, in der Zeile dieses Werkzeugs: Das ganze Paket zu erlauben öffnet es nicht. Dann frag zum Beispiel: „Welche Docker-Images nutzt nichts mehr? Lösch die ohne Namen.“
 
 Die Vorschau nennt jedes Image mit Name, Alter und Größe, und die Bestätigung löscht genau diese Liste, höchstens 100 auf einmal. Das Image eines Containers, laufend oder gestoppt, bleibt immer: Das Paket lässt es aus, CustosHome weist es ab, und erzwungen wird nie etwas. Deshalb bleibt auch ein Image mit mehreren Tags. Ein Image mit Tag lässt sich meist neu laden; ein selbst gebautes oder ein alter Stand ohne Tag kann endgültig weg sein. Frei wird weniger als die Größen zusammen, weil sich Images Schichten teilen.
+
+## Einen Container aktualisieren
+
+Für Programme wie DomusVigil oder deinen Assistenten. Erlaube die Schritte unter **Berechtigungen**, jeden in seiner eigenen Zeile, am besten mit Rückfrage: Dann wartet jeder Schritt auf dein Ja.
+
+1. `images.pull` lädt eine andere Version des Images, das der Container schon nutzt.
+2. `containers.replace` stellt den Container darauf um. Ports, Volumes, Netzwerke und Variablen bleiben. Der alte Container wird gestoppt und als `<Name>-custoshome-old` aufgehoben; startet der neue nicht, läuft der alte wieder.
+3. Läuft die neue Version gut, entfernt `containers.forget` den alten Container. Wenn nicht, holt `containers.restore` ihn zurück.
+
+Jeder Schritt läuft im Hintergrund, `updates.list` sagt, wann er fertig ist. Ob die neue Version gut funktioniert, prüft hier niemand für dich. Sichere vorher: Daten, die die neue Version geändert hat, gehen nicht mit zurück. Steht in der Compose-Datei eine feste Version, ändere sie auch dort, sonst stellt das nächste `docker compose up` sie wieder her. CustosHome selbst und der Reverse Proxy bleiben außer Reichweite; mehr dazu in [docs/deploy.de.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.de.md#einen-container-aktualisieren) von CustosHome. Das geht nur mit dem Docker, dessen Socket in CustosHome gemountet ist. Ein Image, für das man sich bei seiner Registry anmelden muss, lässt sich so nicht laden.
 
 ## Gut zu wissen
 
