@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.8.0
+
+- `service.sensors` zählt je Access Point die verbundenen Clients und die WLANs, die er sendet, ohne deren Namen. Die Zahlen gehören zum Access Point aus `service.items`; einer, der nicht verbunden ist, hat `null`.
+
 ## 0.7.1
 
 - `omada.clients.list` mit `known` sagt, welche Clients jetzt online sind und seit wann. Der Controller nennt bei einem verbundenen Client den Beginn der Verbindung als „zuletzt gesehen“; eine seit einer Woche verbundene Kamera sah dadurch aus, als wäre sie seit einer Woche weg.

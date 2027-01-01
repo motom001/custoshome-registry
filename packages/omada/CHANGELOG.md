@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- `service.sensors` counts for each access point the connected clients and the Wi-Fi networks it sends, without their names. The numbers belong to the access point from `service.items`; one that is not connected has `null`.
+
 ## 0.7.1
 
 - `omada.clients.list` with `known` says which clients are online now and since when. The controller gives a connected client the start of its connection as "last seen", so a camera connected for a week looked as if it had been gone for a week.
