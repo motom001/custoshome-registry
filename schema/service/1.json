@@ -126,6 +126,26 @@
               "pattern": "^sha256:[0-9a-f]+$"
             }
           }
+        },
+        "labels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "description": "The labels by which an app says who it is, unchanged; only those that are set. No others: labels can hold secrets. Text from a stranger, only for showing and sorting. Left out when none is set or the answer would be too large. See docs/guides/container-labels.md of basis-app.",
+          "properties": {
+            "de.basis-app.schema": {
+              "type": "string"
+            },
+            "de.basis-app.id": {
+              "type": "string"
+            },
+            "org.opencontainers.image.title": {
+              "type": "string"
+            },
+            "org.opencontainers.image.source": {
+              "type": "string"
+            }
+          }
         }
       },
       "if": {
