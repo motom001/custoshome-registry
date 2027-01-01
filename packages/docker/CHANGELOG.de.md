@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.10.0
+
+- Auf einen Containernamen, den es nicht gibt, folgen bis zu fünf, die wohl gemeint waren; niemand muss dafür erst alle Container auflisten. Gesucht wird nach Name, Compose-Dienst, Stack und Image, auch bei Tippfehlern. Das gilt für `containers.inspect`, `containers.logs`, `containers.stats` und die Schritte eines Updates, die nie selbst einen Container aussuchen.
+
 ## 0.9.0
 
 - Einen Container in engen Schritten aktualisieren: `images.pull`, `containers.replace`, `containers.restore`, `containers.forget` und `updates.list` für den Stand. Nur auf eine andere Version desselben Images, alle übrigen Einstellungen bleiben, der alte Container wird aufgehoben. Jeder Schritt ist gesperrt, bis du ihn unter Berechtigungen in seiner eigenen Zeile erlaubst. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres, mit gemountetem Docker-Socket.

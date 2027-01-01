@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
 #include "json.h"
@@ -257,6 +258,134 @@ static const char *project_of(const JValue *c) {
   return json_str(json_get(c, "Labels"), "com.docker.compose.project", NULL);
 }
 
+/* ---- A name that fits no container: the ones that were probably meant ---- */
+
+static int of_update(const JValue *c);
+
+#define SIMILAR_MAX 5
+#define NAME_MAX_LEN 128
+
+/* Lower case, without what separates words: "Home-Assistant" and "home_assistant" read the same. */
+static void plain_name(const char *s, char *to) {
+  size_t n = 0;
+  for (; s && *s && n < NAME_MAX_LEN; s++) {
+    if (*s == '-' || *s == '_' || *s == '.') continue;
+    to[n++] = *s >= 'A' && *s <= 'Z' ? (char)(*s + 32) : *s;
+  }
+  to[n] = 0;
+}
+
+/* The name of an image without registry, owner, tag and digest: "ghcr.io/example/garden:2" is "garden". */
+static void image_short(const char *image, char *to) {
+  const char *slash = strrchr(image, '/');
+  const char *from = slash ? slash + 1 : image;
+  snprintf(to, NAME_MAX_LEN + 1, "%.*s", (int)strcspn(from, ":@"), from);
+}
+
+/* How many letters to add, drop or change to get from a to b. */
+static int distance(const char *a, const char *b) {
+  int row[NAME_MAX_LEN + 1], m = (int)strlen(b);
+  for (int j = 0; j <= m; j++) row[j] = j;
+  for (int i = 1; a[i - 1]; i++) {
+    int diagonal = row[0];
+    row[0] = i;
+    for (int j = 1; j <= m; j++) {
+      int best = diagonal + (a[i - 1] != b[j - 1]);
+      diagonal = row[j];
+      if (row[j] + 1 < best) best = row[j] + 1;
+      if (row[j - 1] + 1 < best) best = row[j - 1] + 1;
+      row[j] = best;
+    }
+  }
+  return row[m];
+}
+
+/* Whether both names share a word of at least four letters. */
+static int shares_word(const char *a, const char *b) {
+  while (*a) {
+    size_t n = strcspn(a, "-_.");
+    for (const char *w = b; n >= 4 && *w;) {
+      size_t k = strcspn(w, "-_.");
+      if (k == n && !strncasecmp(a, w, n)) return 1;
+      w += k + (w[k] != 0);
+    }
+    a += n + (a[n] != 0);
+  }
+  return 0;
+}
+
+enum { SAME, SAME_ORIGIN, PART, TYPO, WORD, FOREIGN };
+
+/* How close a container is to the wanted name, by its name, compose service, stack and image. */
+static int closeness(const JValue *c, const char *wanted) {
+  char want[NAME_MAX_LEN + 1], image[NAME_MAX_LEN + 1], have[4][NAME_MAX_LEN + 1];
+  image_short(json_str(c, "Image", ""), image);
+  plain_name(wanted, want);
+  plain_name(first_name(c), have[0]);
+  plain_name(json_str(json_get(c, "Labels"), "com.docker.compose.service", ""), have[1]);
+  plain_name(project_of(c), have[2]);
+  plain_name(image, have[3]);
+  size_t n = strlen(want);
+  int best = shares_word(wanted, first_name(c)) ? WORD : FOREIGN;
+  for (int k = 0; k < 4; k++) {
+    size_t m = strlen(have[k]);
+    int is = FOREIGN;
+    if (!m) continue;
+    if (!strcmp(want, have[k])) is = k < 2 ? SAME : SAME_ORIGIN;
+    else if ((n >= 3 && strstr(have[k], want)) || (m >= 4 && strstr(want, have[k]))) is = PART;
+    else if (n >= 4 && distance(want, have[k]) <= (n >= 8 ? 2 : 1)) is = TYPO;
+    if (is < best) best = is;
+  }
+  return best;
+}
+
+/* Adds the containers probably meant by a name Docker does not know, closest first, running ones before stopped ones.
+ * A shared word alone counts only when nothing is closer. Nothing when the name does fit, or the list is refused. */
+static void suggest(Text *t, Text *d, const char *wanted) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return;
+  int count[FOREIGN + 1] = {0};
+  for (JValue *c = list->child; c; c = c->next) {
+    if (!strcmp(first_name(c), wanted)) return;
+    if (!of_update(c)) count[closeness(c, wanted)]++;
+  }
+  int close = count[SAME] + count[SAME_ORIGIN] + count[PART] + count[TYPO];
+  int from = close ? SAME : WORD, to = close ? TYPO : WORD, total = close ? close : count[WORD], shown = 0;
+  jopen(d, "similar", "[");
+  for (int rank = from; rank <= to; rank++)
+    for (int running = 1; running >= 0; running--)
+      for (JValue *c = list->child; c && shown < SIMILAR_MAX; c = c->next) {
+        const char *state = json_str(c, "State", "?");
+        if ((strcmp(state, "running") == 0) != running || of_update(c) || closeness(c, wanted) != rank) continue;
+        add(t, "%s%s (%s)", shown++ ? ", " : " Did you mean: ", first_name(c), state);
+        jopen(d, NULL, "{");
+        jks(d, "name", first_name(c));
+        jks(d, "state", state);
+        add(d, "}");
+      }
+  add(d, "]");
+  jkn(d, "similar_total", total);
+  if (!shown) add(t, " None is similar either: containers.list with all true names every container.");
+  else if (total > shown) add(t, " and %d more?", total - shown);
+  else add(t, "?");
+}
+
+/* Explains a failed call for one container; when Docker does not know the name, with the ones probably meant. */
+static int32_t explain_container(Text *t, int32_t status, const char *wanted) {
+  if (status != 404) return explain(t, status, "container");
+  Text d = {0};
+  add(t, "No container with that name.");
+  add(&d, "{");
+  jopen(&d, "error", "{");
+  jkn(&d, "status", status);
+  jks(&d, "message", t->s);
+  add(&d, "}");
+  suggest(t, &d, wanted);
+  add(&d, "}");
+  return send_data(t, &d, 1);
+}
+
 /* ---- Tools ---- */
 
 static int32_t containers_list(const JValue *input) {
@@ -301,7 +430,7 @@ static int32_t containers_inspect(const JValue *input) {
   snprintf(path, sizeof path, "/containers/%s/json", name);
   int32_t status;
   JValue *c = get_json(path, &status);
-  if (!c) return explain(&t, status, "container");
+  if (!c) return explain_container(&t, status, name);
   JValue *state = json_get(c, "State");
   JValue *config = json_get(c, "Config");
   JValue *host = json_get(c, "HostConfig");
@@ -398,7 +527,7 @@ static int32_t containers_logs(const JValue *input) {
   char path[256];
   snprintf(path, sizeof path, "/containers/%s/logs?stdout=1&stderr=1&tail=%d", name, lines);
   int32_t status = get(path);
-  if (status != 200) return explain(&t, status, "container");
+  if (status != 200) return explain_container(&t, status, name);
   if (!body_len) {
     add(&t, "No log lines.");
     return finish(&t);
@@ -706,7 +835,9 @@ static int32_t update_step(const JValue *input, const char *step, int preview) {
     else if (*said) add(&t, "%s", said);
     else add(&t, "Only Docker behind CustosHome's own socket can update containers (%d).", (int)status);
     add(&t, " Nothing was changed.");
-    add(&d, "{}");
+    add(&d, "{");
+    if (status == 404) suggest(&t, &d, container);
+    add(&d, "}");
     return send_data(&t, &d, 1);
   }
   const char *from = json_str(plan, "image", "?"), *to = json_str(plan, "to", "?");
@@ -885,7 +1016,7 @@ static int32_t containers_stats(const JValue *input) {
       return finish(&t);
     }
     int32_t status = container_stats(&t, &d, name, 1);
-    if (status != 200) return explain(&t, status, "container");
+    if (status != 200) return explain_container(&t, status, name);
     add(&d, "]}");
     return finish_data(&t, &d);
   }

@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, und stellt Container auf eine andere Version ihres Images um, sobald du es unter Berechtigungen erlaubst.
-version: 0.9.0
+version: 0.10.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -58,7 +58,7 @@ code:
             {
               type: string,
               pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
-              description: Name or id of the container.,
+              description: "Name or id of the container. No need to list first: a name that does not fit is answered with similar ones.",
             }
         required: [container]
         additionalProperties: false
@@ -76,7 +76,7 @@ code:
             {
               type: string,
               pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
-              description: Name or id of the container.,
+              description: "Name or id of the container. No need to list first: a name that does not fit is answered with similar ones.",
             }
           lines:
             { type: integer, minimum: 1, maximum: 500, description: How many lines from the end. }
@@ -96,7 +96,7 @@ code:
             {
               type: string,
               pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
-              description: Name or id of one container; without it all running ones.,
+              description: "Name or id of one container; without it all running ones. No need to list first: a name that does not fit is answered with similar ones.",
             }
         additionalProperties: false
     - name: projects.list

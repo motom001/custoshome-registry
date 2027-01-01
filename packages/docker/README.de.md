@@ -56,6 +56,8 @@ Jeder Schritt läuft im Hintergrund, `updates.list` sagt, wann er fertig ist. Ob
 
 ## Gut zu wissen
 
+Ein Container wird über seinen genauen Namen oder seine Kennung gefunden. Auf einen Namen, den es nicht gibt, folgen bis zu fünf ähnliche, zum Beispiel `garden.example.org`, wenn jemand nach `garden` fragt; das Paket sucht nie selbst einen aus.
+
 CustosHome erreicht Docker nur über seine API, nicht über die Dateien des Hosts. Darum baut `projects.compose` die Datei aus dem nach, was Docker über jeden Container weiß; die Originaldatei bleibt auf dem Host, die Antwort nennt ihren Pfad.
 
 Logs können alles enthalten, was die Container schreiben. Wer sie lesen darf, entscheidet die Rechte-Matrix von CustosHome.
