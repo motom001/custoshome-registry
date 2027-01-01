@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.10.0
+
+- `service.sensors` sagt, wann Home Assistant zuletzt automatisch ein Backup von sich gemacht hat (`home_assistant:last_backup`), damit du es vor einem Update siehst. Von Hand gestartete Backups zählen nicht.
+
 ## 0.9.1
 
 - Die Energie-Einstellungen passen zu Home Assistant 2027.1, das jede Quelle, jedes Gerät und jede feste Gebühr in drei Listen führt (`sources`, `devices`, `fixed_costs`). `config.read` mit `energy` zeigt jede Einstellung einmal statt in beiden Formen, und `energy_update` ändert die neuen Listen, auch die festen Gebühren. Ältere Versionen von Home Assistant behalten ihre Listen.

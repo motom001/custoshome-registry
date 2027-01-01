@@ -10,7 +10,7 @@ description: "Reads and, where you allow it, sets up and changes Home Assistant 
 de:
   name: Home Assistant
   description: "Liest Home Assistant und richtet es ein, wo du es erlaubst, mit wenigen Werkzeugen: Geräte, Bereiche, Helfer, Automationen, Skripte, Szenen, Dashboards, Integrationen, Verlauf und mehr, viele Einträge auf einmal, jede Änderung mit Vorschau und deiner Bestätigung."
-version: 0.9.1
+version: 0.10.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -693,7 +693,7 @@ code:
       title: "Numbers of Home Assistant"
       de:
         title: "Zahlen von Home Assistant"
-        description: "Zählt wartende Updates, offene Reparaturen, Integrationen, die nicht laden, Geräte und nicht erreichbare Geräte und nennt sie; zählt außerdem Entitäten."
-      description: "Counts waiting updates, open repairs, integrations that do not load, devices and devices not reachable, and names them; also counts entities. In the shared language of service.sensors.list."
+        description: "Zählt wartende Updates, offene Reparaturen, Integrationen, die nicht laden, Geräte und nicht erreichbare Geräte und nennt sie; zählt außerdem Entitäten und sagt, wann Home Assistant zuletzt automatisch gesichert wurde."
+      description: "Counts waiting updates, open repairs, integrations that do not load, devices and devices not reachable, and names them; also counts entities and says when Home Assistant was last backed up automatically. In the shared language of service.sensors.list."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

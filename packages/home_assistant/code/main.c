@@ -3037,6 +3037,8 @@ static struct {
   JValue *titles; /* the titles of repairs, in the language of Home Assistant */
   Device *devices;
   int device_count; /* -1: the registries could not be read */
+  int backup;       /* 1: `last_backup` holds when; 0: there is none; -1: it cannot be found out */
+  char last_backup[32];
 } seen;
 
 static int by_entity_id(const void *a, const void *b) {
@@ -3047,6 +3049,23 @@ static int by_device_id(const void *a, const void *b) {
   return strcmp(((const Device *)a)->id, ((const Device *)b)->id);
 }
 
+/* When Home Assistant last backed itself up, from the sensor of its integration Backup. Its entity id can be renamed,
+ * so the registry says which one it is. The state is a time in UTC, or "unknown" as long as there was no backup. */
+static void load_backup(const JValue *entities) {
+  for (const JValue *e = entities->child; e; e = e->next) {
+    if (!is(json_str(e, "platform", ""), "backup") ||
+        !is(json_str(e, "translation_key", ""), "last_successful_automatic_backup"))
+      continue;
+    const char *when = json_str(state_of(json_str(e, "entity_id", "")), "state", "");
+    if (is(when, "unknown")) seen.backup = 0;
+    else if (strlen(when) == 25 && when[10] == 'T' && is(when + 19, "+00:00")) {
+      snprintf(seen.last_backup, sizeof seen.last_backup, "%.19sZ", when);
+      seen.backup = 1;
+    }
+    return;
+  }
+}
+
 /* The devices as Home Assistant counts them, each with how many of its entities are unavailable. */
 static void load_devices(void) {
   seen.device_count = -1;
@@ -3054,6 +3073,7 @@ static void load_devices(void) {
                         "{\"type\":\"config/area_registry/list\"}"};
   if (!ws_run(cmds, 3)) return;
   JValue *devices = ws_ok(0) ? ws_res(0) : NULL, *entities = ws_ok(1) ? ws_res(1) : NULL;
+  if (entities && entities->type == J_ARRAY) load_backup(entities);
   if (!devices || devices->type != J_ARRAY || !entities || entities->type != J_ARRAY) return;
   area_reg = ws_ok(2) ? ws_res(2) : NULL;
 
@@ -3233,6 +3253,12 @@ static void put_sensors(void) {
   service_number("home_assistant:devices", CORE, "Entities", "Entitäten", 1, entities, NULL, NULL);
   service_number("home_assistant:unreachable", CORE, "Entities not reachable", "Nicht erreichbare Entitäten", 1, off,
                  NULL, NULL);
+  if (seen.backup >= 0) {
+    service_sensor("home_assistant:last_backup", CORE, "Last backup", "Letzte Sicherung");
+    service_raw(",\"value\":");
+    service_str(seen.backup ? seen.last_backup : NULL);
+    service_raw(",\"unit\":null}");
+  }
 }
 
 static int32_t service_sensors(void) {
@@ -3240,7 +3266,7 @@ static int32_t service_sensors(void) {
   if (!load(&status)) return service_unreadable("sensors", status);
   JValue *config = call("GET", "/api/config", NULL, &status);
   seen.browser = config ? surface(config) : NULL;
-  seen.device_count = -1;
+  seen.device_count = seen.backup = -1;
   seen.troubles = troubles();
   /* Without an answer to the first question the WebSocket API is not there; asking again would only take time. */
   if (seen.troubles.issues || seen.troubles.entries) load_devices();
