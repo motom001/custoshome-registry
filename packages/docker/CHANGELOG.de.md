@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.13.0
+
+- `service.sensors` nennt, wie viele Images kein Container nutzt (`docker:images_unused`), gezählt wie in `images.list` mit `unused: true`, und die 20 größten davon mit Größe und Datum. `docker:images_unused_size` ist ihre Größe zusammen in GB; beim Löschen wird weniger frei, weil Images Schichten teilen. Beide haben keinen Normalbereich, denn ungenutzte Images sind keine Störung.
+
+## 0.12.0
+
+- `service.items` gibt die Etiketten weiter, mit denen eine App sagt, wer sie ist (`labels`): `de.basis-app.schema`, `de.basis-app.id`, `org.opencontainers.image.title` und `org.opencontainers.image.source`, unverändert und nur, wenn sie gesetzt sind. Nie ein anderes Etikett, denn Etiketten können Geheimnisse enthalten. Würde die Antwort zu groß, kommt sie ohne Etiketten.
+
+## 0.11.0
+
+- `service.sensors` nennt die Container hinter seinen Zahlen (`affected`): welche nicht laufen und welche ein Problem melden, jeweils mit dem, was Docker dazu sagt. Die Kennungen sind die aus `service.items`.
+
+## 0.10.0
+
+- Auf einen Containernamen, den es nicht gibt, folgen bis zu fünf, die wohl gemeint waren; niemand muss dafür erst alle Container auflisten. Gesucht wird nach Name, Compose-Dienst, Stack und Image, auch bei Tippfehlern. Das gilt für `containers.inspect`, `containers.logs`, `containers.stats` und die Schritte eines Updates, die nie selbst einen Container aussuchen.
+
 ## 0.9.0
 
 - Einen Container in engen Schritten aktualisieren: `images.pull`, `containers.replace`, `containers.restore`, `containers.forget` und `updates.list` für den Stand. Nur auf eine andere Version desselben Images, alle übrigen Einstellungen bleiben, der alte Container wird aufgehoben. Jeder Schritt ist gesperrt, bis du ihn unter Berechtigungen in seiner eigenen Zeile erlaubst. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres, mit gemountetem Docker-Socket.

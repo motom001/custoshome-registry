@@ -126,6 +126,26 @@
               "pattern": "^sha256:[0-9a-f]+$"
             }
           }
+        },
+        "labels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "description": "The labels by which an app says who it is, unchanged; only those that are set. No others: labels can hold secrets. Text from a stranger, only for showing and sorting. Left out when none is set or the answer would be too large. See docs/guides/container-labels.md of basis-app.",
+          "properties": {
+            "de.basis-app.schema": {
+              "type": "string"
+            },
+            "de.basis-app.id": {
+              "type": "string"
+            },
+            "org.opencontainers.image.title": {
+              "type": "string"
+            },
+            "org.opencontainers.image.source": {
+              "type": "string"
+            }
+          }
         }
       },
       "if": {
@@ -199,13 +219,67 @@
               }
             }
           ]
+        },
+        "affected": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "The entries this sensor is about, such as the devices that do not answer. Left out when the package does not know them; empty when none is affected. `value` stays the whole number, so it shows when entries are missing here.",
+          "items": {
+            "$ref": "#/$defs/affected"
+          }
         }
       }
+    },
+    "affected": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "description": "One entry behind a sensor. No secrets and no measured values.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the sensor, the same from answer to answer."
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Short, for people: the room, the error text or the version."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^/(?!/)[^\\s\\\\]*$",
+          "description": "The page of the entry in the system, from `address` on."
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^https://[^\\s/@\\\\]+(/[^\\s\\\\]*)?$",
+          "description": "Instead of `path`: the whole address when the page is elsewhere, such as on GitHub."
+        }
+      },
+      "not": {
+        "required": ["path", "link"]
+      }
+    },
+    "address": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^https?://[^\\s/@?#\\\\]+(/[^\\s@?#\\\\]*)?$",
+      "description": "Where a person opens the system in the browser, without credentials and query. Left out when the package does not know it for sure; never an address only containers can reach. CustosHome passes it on as `address` in `source`."
     },
     "items": {
       "type": "object",
       "required": ["items"],
       "properties": {
+        "address": {
+          "$ref": "#/$defs/address"
+        },
         "items": {
           "type": "array",
           "items": {
@@ -218,6 +292,9 @@
       "type": "object",
       "required": ["sensors"],
       "properties": {
+        "address": {
+          "$ref": "#/$defs/address"
+        },
         "sensors": {
           "type": "array",
           "items": {

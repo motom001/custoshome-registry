@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.9.1
+
+- Die Energie-Einstellungen passen zu Home Assistant 2027.1, das jede Quelle, jedes Gerät und jede feste Gebühr in drei Listen führt (`sources`, `devices`, `fixed_costs`). `config.read` mit `energy` zeigt jede Einstellung einmal statt in beiden Formen, und `energy_update` ändert die neuen Listen, auch die festen Gebühren. Ältere Versionen von Home Assistant behalten ihre Listen.
+
+## 0.9.0
+
+- `service.sensors` zählt Geräte so wie Home Assistant: `registry_devices` sind die Geräte, die nicht deaktiviert sind, `unreachable_devices` die, bei denen jede aktive Entität nicht verfügbar ist. `devices` und `unreachable` zählen wie bisher Entitäten und heißen jetzt auch so. Eine Grenze, die du dafür eingestellt hast, bleibt; für Geräte stell eine an den neuen Werten ein.
+- `service.sensors` nennt die Einträge hinter seinen Zahlen (`affected`), jeden mit dem Weg zu seiner Seite: nicht erreichbare Geräte mit Raum, Integrationen, die nicht laden, mit dem Fehler, wartende Updates mit der neuen Version, offene Reparaturen mit ihrer Schwere. Eine Integration, die wie eine Mailadresse heißt, erscheint mit ihrer Art, und Adressen in einem Fehlertext verlieren Anmeldung und Abfrageteil.
+
+## 0.8.0
+
+- `service.items` und `service.sensors` nennen die Adresse, unter der du Home Assistant im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann: die in Home Assistant eingestellte externe Adresse, sonst die interne, sonst die Adresse der Verbindung. Eine Adresse, die nur Container erreichen, fehlt.
+
 ## 0.7.0
 
 - Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und laufende Version von Home Assistant, wartende Updates, offene Reparaturen und Integrationen, die nicht laden, und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

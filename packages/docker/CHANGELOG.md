@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.0
+
+- `service.sensors` says how many images no container uses (`docker:images_unused`), counted like `images.list` with `unused: true`, and names the 20 largest with size and date. `docker:images_unused_size` is their size together in GB; removing them frees less, because images share layers. Neither has a normal range: unused images are no fault.
+
+## 0.12.0
+
+- `service.items` passes on the labels by which an app says who it is (`labels`): `de.basis-app.schema`, `de.basis-app.id`, `org.opencontainers.image.title` and `org.opencontainers.image.source`, unchanged and only those that are set. Never any other label, because labels can hold secrets. When the answer would be too large, it comes without labels.
+
+## 0.11.0
+
+- `service.sensors` names the containers behind its numbers (`affected`): which do not run and which report a problem, each with what Docker says about it. The ids are those of `service.items`.
+
+## 0.10.0
+
+- A container name that does not fit is answered with up to five that were probably meant, so nobody has to list all containers first: by name, compose service, stack or image, and with a typo. It holds for `containers.inspect`, `containers.logs`, `containers.stats` and the steps of an update, which never pick a container by themselves.
+
 ## 0.9.0
 
 - Update a container in narrow steps: `images.pull`, `containers.replace`, `containers.restore`, `containers.forget`, and `updates.list` for the state. Only to another version of the same image, with every other setting unchanged and the old container kept. Each step is locked until you allow it in its own row under Rights. It needs the CustosHome image of the same day or newer, with the Docker socket mounted.

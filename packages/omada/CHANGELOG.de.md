@@ -1,5 +1,22 @@
 # Änderungen
 
+## 0.7.1
+
+- `omada.clients.list` mit `known` sagt, welche Clients jetzt online sind und seit wann. Der Controller nennt bei einem verbundenen Client den Beginn der Verbindung als „zuletzt gesehen“; eine seit einer Woche verbundene Kamera sah dadurch aus, als wäre sie seit einer Woche weg.
+- Mit `known` finden `query` und `hours` auch jeden gerade verbundenen Client, auch nach IP-Adresse, Hersteller und Modell; die Suche des Controllers lässt diese aus. Ohne `known` durchsucht `query` auch das Modell und das WLAN.
+
+## 0.7.0
+
+- `service.sensors` nennt die Gateways, Switches und Access Points, die bei den verbundenen Geräten fehlen (`affected`), jeweils mit dem Standort. Die Kennungen sind die aus `service.items`.
+
+## 0.6.1
+
+- `service.items` sagt auch bei einem Netzwerkgerät mit der neuesten Firmware, dass kein Update wartet (`reported` mit `update: false`). Der Controller nennt für ein solches Gerät, oft einen Access Point, keine neueste Version, und das Feld fehlte.
+
+## 0.6.0
+
+- `service.items`, `service.sensors` und `service.wifi` nennen die Adresse, unter der du den Controller im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann. Es ist die Adresse der Verbindung; eine, die nur Container erreichen, fehlt.
+
 ## 0.5.0
 
 - Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und Firmware des Controllers, jedes Netzwerkgeräts und jeder Internetleitung, die Zahl der Clients und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

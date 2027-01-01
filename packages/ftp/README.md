@@ -23,8 +23,9 @@ They appear as `ftp.files.<tool>`, with rights per connection.
 - **`list`, `read`, `download`** (reading): open to a new connection. `read` returns text files up to 1 MB. `download` gives the assistant an address of CustosHome, good for 10 minutes and for this one file; whoever has the address can get the file.
 - **`store`** (create; to replace a file also change): asks you each time and shows name, size and place. An existing file is replaced only when the request says so.
 - **`change`** (create folders, move, delete, each its own right): asks you first. A folder is deleted only when it is empty. There is no recycle bin.
+- **`edit`** (change, a right of its own): replaces exact places in a text file, for example a version in a compose file, for programs with an API key too. It shows you the changed lines and asks you each time. If the file changed since it was read, nothing happens.
 
-A new connection does not see `store` and `change`; allow them under **Rights**. There you can also set reading to ask first.
+A new connection does not see `store`, `change` and `edit`; allow them under **Rights**. **Whoever may change compose files controls the whole server:** take a connection of its own for them, with only their folder as start folder, and leave `edit` at asking. There you can also set reading to ask first.
 
 ## Limits
 

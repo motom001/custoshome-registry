@@ -746,6 +746,22 @@ describe("fritzbox package", () => {
       expect(JSON.stringify(wifi.data)).not.toContain(WIFI_KEY);
     });
 
+    it("names its web interface for the browser, not the port of TR-064", async () => {
+      try {
+        for (const [setting, address] of [
+          ["https://192.168.178.1:49443", "http://192.168.178.1"],
+          ["http://fritz.box:49000", "http://fritz.box"],
+          ["https://box.example.org:49443", undefined],
+        ] as const) {
+          addressSetting = setting;
+          for (const tool of ["items", "sensors", "wifi", "phones"])
+            expect(((await service(tool)).data as { address?: string }).address).toBe(address);
+        }
+      } finally {
+        addressSetting = "";
+      }
+    });
+
     it("says why the box cannot be read, instead of guessing", async () => {
       const why = async () => {
         const r = await service("items");

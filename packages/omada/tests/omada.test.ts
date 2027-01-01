@@ -60,6 +60,8 @@ const DEVICES = [
     status: 0,
   },
 ];
+/** What the controller says about the firmware of the access point: up to date, it names no newest version. */
+let apFirmware: Record<string, string> = { curFwVer: "1.3.13" };
 const CLIENTS = [
   {
     mac: "BB-00-00-00-00-01",
@@ -83,6 +85,7 @@ const CLIENTS = [
     port: 4,
     uptime: 90000,
     vendor: "Made-up Printers",
+    model: "Camera 2",
   },
   ...Array.from({ length: 100 }, (_, i) => ({
     mac: `CC-00-00-00-00-${i}`,
@@ -100,6 +103,7 @@ const asked: string[] = [];
 const bodies: string[] = [];
 let valid = "token-1";
 let secretSetting = SECRET;
+let addressSetting = "";
 let issued = 0;
 let tools: Map<string, PackageToolHandle>;
 const answers: string[] = [];
@@ -329,7 +333,9 @@ beforeAll(async () => {
           ok(
             url.pathname.includes("-02/")
               ? { curFwVer: "5.0.1", lastFwVer: "5.0.3", fwReleaseLog: "Fixes made-up bugs." }
-              : { curFwVer: "2.2.6", lastFwVer: "2.2.6" },
+              : url.pathname.includes("-03/")
+                ? apFirmware
+                : { curFwVer: "2.2.6", lastFwVer: "2.2.6" },
           ),
         );
       if (url.pathname === `${site}/switches/AA-00-00-00-00-02`)
@@ -346,14 +352,25 @@ beforeAll(async () => {
           }),
         );
       if (url.pathname === `${site}/insight/clients`)
-        return paged([
-          {
-            mac: "DD-00-00-00-00-01",
-            name: "Old phone",
-            lastSeen: Date.UTC(2026, 10, 1, 8, 0),
-            ssid: "Home",
-          },
-        ]);
+        return paged(
+          [
+            {
+              mac: "DD-00-00-00-00-01",
+              name: "Old phone",
+              lastSeen: Date.UTC(2026, 10, 1, 8, 0),
+              ssid: "Home",
+            },
+            // Connected: "lastSeen" is the start of the connection.
+            {
+              mac: "BB-00-00-00-00-01",
+              name: "Laptop",
+              lastSeen: Date.UTC(2026, 9, 1, 8, 0),
+              ssid: "Home",
+            },
+          ].filter((c) =>
+            c.name.toLowerCase().includes(url.searchParams.get("searchKey")?.toLowerCase() ?? ""),
+          ),
+        );
       res.writeHead(404).end("{}");
     });
   });
@@ -383,7 +400,7 @@ beforeAll(async () => {
     limits: { seconds: 10 },
   });
   runner.useSettings(async () => ({
-    address: controller,
+    address: addressSetting || controller,
     client_id: CLIENT,
     client_secret: secretSetting,
   }));
@@ -452,6 +469,9 @@ describe("omada package", () => {
     ]);
     expect(items[2]!.reported).toEqual({ update: true, version: "5.0.3" });
     expect(items[0]!.reported).toEqual({ update: false, version: null });
+    expect(items[3]!.reported).toEqual({ update: false, version: null });
+    // The Open API says nothing about updates of the controller itself.
+    expect(items[4]).not.toHaveProperty("reported");
     expect(items[3]!.reasons).toEqual([{ id: "disconnected" }]);
 
     const sensors = await tools.get("omada.service.sensors")!.run({});
@@ -459,6 +479,13 @@ describe("omada package", () => {
     const values = (sensors.data as { sensors: Array<Record<string, unknown>> }).sensors;
     expect(values.map((s) => s.value)).toEqual([102, 1, 101, 0, 1, 1, 1, true, 12, 0]);
     expect(values[6]!.normal).toEqual({ min: 2 });
+    expect(values.slice(3, 8).map((s) => s.affected)).toEqual([
+      undefined,
+      [],
+      [],
+      [{ id: "omada:AA-00-00-00-00-03", name: "AP attic", detail: "Home" }],
+      undefined,
+    ]);
 
     const wifi = await tools.get("omada.service.wifi")!.run({});
     expect(serviceProblems("sensors", wifi.data)).toEqual([]);
@@ -562,11 +589,24 @@ describe("omada package", () => {
     expect(client).toContain("snr: 40");
     expect(client).toContain("blocked: no");
     expect(await run("omada.clients.list", { known: true, query: "phone" })).toBe(
-      "1 known client (online and offline, newest first):\n- Old phone (DD-00-00-00-00-01), Wi-Fi Home, last seen 2026-11-01 08:00 UTC\n",
+      "1 known client (online and offline):\n- Old phone (DD-00-00-00-00-01), Wi-Fi Home, last seen 2026-11-01 08:00 UTC\n",
     );
     expect(
       asked.some((a) => a.includes("insight/clients?sorts.lastSeen=desc&searchKey=phone")),
     ).toBe(true);
+  });
+
+  it("says which known clients are online, and finds them by IP address, vendor and model", async () => {
+    const line =
+      "- Laptop (BB-00-00-00-00-01), IP 192.168.0.50, Wi-Fi Home, online now, connected 2h 1min\n";
+    const known = (query: string) => run("omada.clients.list", { known: true, query });
+    const head = "1 known client (online and offline):\n";
+    expect(await known("laptop")).toBe(head + line);
+    expect(await known("192.168.0.50")).toBe(head + line);
+    const printer = await known("made-up printers");
+    expect(printer).toContain("- printer (BB-00-00-00-00-02), IP 192.168.0.60, wired, online now");
+    expect(await known("camera 2")).toContain("printer");
+    expect(await run("omada.clients.list", { query: "camera 2" })).toContain("printer");
   });
 
   it("reads settings and insights, and hides secrets", async () => {
@@ -589,6 +629,18 @@ describe("omada package", () => {
     expect(await run("omada.network.read", { area: "nope" })).toContain(
       "Name an area: sites, wlans, networks, ports, firmware, internet",
     );
+  });
+
+  it("reports nothing about updates when the controller names no firmware", async () => {
+    const before = apFirmware;
+    apFirmware = {};
+    try {
+      const { data } = await tools.get("omada.service.items")!.run({});
+      const items = (data as { items: Array<Record<string, unknown>> }).items;
+      expect(items.find((i) => i.name === "AP attic")).not.toHaveProperty("reported");
+    } finally {
+      apFirmware = before;
+    }
   });
 
   it("checks firmware", async () => {
@@ -760,6 +812,19 @@ describe("omada package", () => {
       });
     } finally {
       secretSetting = SECRET;
+    }
+  });
+
+  it("names the address of the controller for the browser in every answer of service 1", async () => {
+    addressSetting = "https://192.168.1.10:8043/";
+    try {
+      for (const tool of ["items", "sensors", "wifi"]) {
+        const { data } = await tools.get(`omada.service.${tool}`)!.run({});
+        expect(serviceProblems(tool === "items" ? "items" : "sensors", data)).toEqual([]);
+        expect(data).toMatchObject({ address: "https://192.168.1.10:8043" });
+      }
+    } finally {
+      addressSetting = "";
     }
   });
 

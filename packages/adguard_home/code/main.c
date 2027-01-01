@@ -30,6 +30,7 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
+#include "service_address.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -806,33 +807,65 @@ static void answer_data(const char *key, const JValue *list) {
   end_arr();
 }
 
+/* The filters of the query log: the reasons AdGuard Home gives a query (`reason`, since 0.107.77), and the name of the
+ * same filter in older versions (`response_status`), which leave out a `reason` they do not know. */
+typedef struct {
+  const char *name, *old;
+  const char *reasons[4];
+} LogFilter;
+
+static const LogFilter LOG_FILTERS[] = {
+    {"blocked", "blocked", {"FilteredBlackList", "FilteredBlockedService"}},
+    {"allowlisted", "whitelisted", {"NotFilteredWhiteList"}},
+    {"rewritten", "rewritten", {"Rewrite", "RewriteEtcHosts", "RewriteRule"}},
+};
+
+static int fits_filter(const LogFilter *f, const char *reason) {
+  for (int i = 0; f->reasons[i]; i++)
+    if (!strcmp(f->reasons[i], reason)) return 1;
+  return 0;
+}
+
+static JValue *querylog_get(int limit, const char *search, const LogFilter *filter, int old, int32_t *status) {
+  Text path = {0};
+  add(&path, "/querylog?limit=%d", limit);
+  if (filter && old) add(&path, "&response_status=%s", filter->old);
+  for (int i = 0; filter && !old && filter->reasons[i]; i++) add(&path, "&reason=%s", filter->reasons[i]);
+  if (*search) {
+    add(&path, "&search=");
+    query_part(&path, search);
+  }
+  return get(path.s, status);
+}
+
 static int32_t querylog_list(const JValue *input) {
   int limit = (int)json_num(input, "limit", 30);
   if (limit < 1) limit = 1;
   if (limit > 200) limit = 200;
   const char *search = json_str(input, "search", "");
   const char *which = json_str(input, "status", "all");
-  const char *status_param = !strcmp(which, "blocked")       ? "blocked"
-                             : !strcmp(which, "allowlisted") ? "whitelisted"
-                             : !strcmp(which, "rewritten")   ? "rewritten"
-                                                             : "all";
+  const LogFilter *filter = NULL;
+  for (size_t i = 0; i < sizeof LOG_FILTERS / sizeof *LOG_FILTERS; i++)
+    if (!strcmp(which, LOG_FILTERS[i].name)) filter = &LOG_FILTERS[i];
   if (strlen(search) > 120) return problem("invalid_input", 0, "The search is too long.");
-  Text path = {0};
-  add(&path, "/querylog?limit=%d&response_status=%s", limit, status_param);
-  if (*search) {
-    add(&path, "&search=");
-    query_part(&path, search);
-  }
   int32_t status;
-  JValue *log = get(path.s, &status);
+  JValue *log = querylog_get(limit, search, filter, 0, &status);
   if (!log) return explain(status);
+  /* A row that does not fit: this version does not know `reason` and sent everything. */
+  JValue *first = filter ? json_get(log, "data") : NULL;
+  for (JValue *q = first && first->type == J_ARRAY ? first->child : NULL; q; q = q->next)
+    if (!fits_filter(filter, json_str(q, "reason", ""))) {
+      log = querylog_get(limit, search, filter, 1, &status);
+      if (!log) return explain(status);
+      break;
+    }
   filtering = get("/filtering/status", &status);
   JValue *list = json_get(log, "data");
   int n = count(list);
   Text t = {0};
   begin();
   d_opt("oldest", json_str(log, "oldest", NULL));
-  if (!n) add(&t, *search || strcmp(status_param, "all") ? "No query fits." : "The query log is empty.");
+  if (!n) add(&t, *search || filter ? "No query fits." : "The query log is empty.");
   else add(&t, "%d %s, newest first:\n", n, n == 1 ? "query" : "queries");
   int shown = 0;
   arr("queries");
@@ -1338,7 +1371,7 @@ static int32_t rewrites_list(void) {
 #define SERVER "adguard_home:server"
 
 static int32_t service_unreadable(const char *question, int32_t status) {
-  service_begin(question);
+  service_begin_at(question, service_browser(address));
   if (strcmp(question, "items")) return service_send(1);
   ServiceItem it = service_item(SERVER, "AdGuard Home", "app");
   char detail[40];
@@ -1356,7 +1389,7 @@ static int32_t service_items(void) {
   int32_t status;
   JValue *s = get("/status", &status);
   if (!s) return service_unreadable("items", status);
-  service_begin("items");
+  service_begin_at("items", service_browser(address));
   ServiceItem it = service_item(SERVER, "AdGuard Home", "app");
   it.version = json_str(s, "version", NULL);
   it.github = "AdguardTeam/AdGuardHome";
@@ -1377,7 +1410,7 @@ static int32_t service_sensors(void) {
   JValue *s = get("/stats", &status);
   if (!s) return service_unreadable("sensors", status);
   double total = json_num(s, "num_dns_queries", 0), blocked = json_num(s, "num_blocked_filtering", 0);
-  service_begin("sensors");
+  service_begin_at("sensors", service_browser(address));
   service_number("adguard_home:queries", SERVER, "DNS queries in the time of the statistics",
                  "DNS-Anfragen im Zeitraum der Statistik", json_get(s, "num_dns_queries") != NULL, total, NULL, NULL);
   service_number("adguard_home:blocked", SERVER, "Share of blocked queries", "Anteil geblockter Anfragen", total > 0,

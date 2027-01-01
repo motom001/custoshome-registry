@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- `service.sensors` names the entries behind its numbers (`affected`): the open Dependabot alerts with package and severity, and the open pull requests older than 7 days with title and age in days, each with a link to its page. At most 100 per number, fewer with many repositories; the number stays whole.
+
+## 0.5.0
+
+- `service.sensors` also counts, per repository, the open pull requests older than 7 days (normal: none) and the open issues younger than 24 hours.
+- New issues in 7 days are counted in full. Until now the number stopped at 100. Where a count cannot be finished, the value is unknown instead of too small.
+- With more than about forty repositories in one connection, the names of the numbers leave out the repository, so that all of them fit into one answer.
+
 ## 0.4.0
 
 - New tools `service.items` and `service.sensors`: open Dependabot alerts, open pull requests, open issues and new issues of every listed repository, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.

@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, und stellt Container auf eine andere Version ihres Images um, sobald du es unter Berechtigungen erlaubst.
-version: 0.9.0
+version: 0.13.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -58,7 +58,7 @@ code:
             {
               type: string,
               pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
-              description: Name or id of the container.,
+              description: "Name or id of the container. No need to list first: a name that does not fit is answered with similar ones.",
             }
         required: [container]
         additionalProperties: false
@@ -76,7 +76,7 @@ code:
             {
               type: string,
               pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
-              description: Name or id of the container.,
+              description: "Name or id of the container. No need to list first: a name that does not fit is answered with similar ones.",
             }
           lines:
             { type: integer, minimum: 1, maximum: 500, description: How many lines from the end. }
@@ -96,7 +96,7 @@ code:
             {
               type: string,
               pattern: "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
-              description: Name or id of one container; without it all running ones.,
+              description: "Name or id of one container; without it all running ones. No need to list first: a name that does not fit is answered with similar ones.",
             }
         additionalProperties: false
     - name: projects.list
@@ -293,15 +293,15 @@ code:
       title: State of Docker and its containers
       de:
         title: Zustand von Docker und seinen Containern
-        description: "Sagt für Docker und jeden Container, ob er läuft und warum nicht, welche Version läuft und mit welchem Image (Name, Tag, Digest). Für Programme wie DomusVigil, die einen Haushalt überwachen. Sieht nicht nach neueren Versionen."
-      description: Says for Docker and every container whether it runs and why not, which version runs and with which image (name, tag, digest), in the shared language of service.items.list. Does not look for newer versions.
+        description: "Sagt für Docker und jeden Container, ob er läuft und warum nicht, welche Version läuft und mit welchem Image (Name, Tag, Digest), und gibt die Etiketten weiter, mit denen eine App sagt, wer sie ist (Kennung, Name, Quelle), sonst keine. Für Programme wie DomusVigil, die einen Haushalt überwachen. Sieht nicht nach neueren Versionen."
+      description: Says for Docker and every container whether it runs and why not, which version runs and with which image (name, tag, digest), in the shared language of service.items.list. Passes on the labels by which an app says who it is (id, title, source), and no others. Does not look for newer versions.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: service.sensors
-      title: Numbers of containers
+      title: Numbers of containers and images
       de:
-        title: Anzahl der Container
-        description: "Nennt, wie viele Container laufen, nicht laufen oder ein Problem melden."
-      description: Says how many containers run, do not run or report a problem, in the shared language of service.sensors.list.
+        title: Anzahl der Container und Images
+        description: "Nennt, wie viele Container laufen, nicht laufen oder ein Problem melden, und welche das sind. Dazu, wie viele Images kein Container nutzt, mit den 20 größten, und wie groß sie zusammen sind. Beim Löschen wird weniger frei, weil Images Schichten teilen."
+      description: "Says how many containers run, do not run or report a problem, and which ones, in the shared language of service.sensors.list. Also how many images no container uses, with the 20 largest, and their size together. Removing them frees less than that, because images share layers."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

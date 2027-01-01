@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
 #include "json.h"
@@ -30,6 +31,7 @@ IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 #include "service.h"
+#include "service_affected.h"
 
 /* The result may hold at most 64,000 characters; keep room for the closing line. */
 #define RESULT_MAX 60000
@@ -257,6 +259,134 @@ static const char *project_of(const JValue *c) {
   return json_str(json_get(c, "Labels"), "com.docker.compose.project", NULL);
 }
 
+/* ---- A name that fits no container: the ones that were probably meant ---- */
+
+static int of_update(const JValue *c);
+
+#define SIMILAR_MAX 5
+#define NAME_MAX_LEN 128
+
+/* Lower case, without what separates words: "Home-Assistant" and "home_assistant" read the same. */
+static void plain_name(const char *s, char *to) {
+  size_t n = 0;
+  for (; s && *s && n < NAME_MAX_LEN; s++) {
+    if (*s == '-' || *s == '_' || *s == '.') continue;
+    to[n++] = *s >= 'A' && *s <= 'Z' ? (char)(*s + 32) : *s;
+  }
+  to[n] = 0;
+}
+
+/* The name of an image without registry, owner, tag and digest: "ghcr.io/example/garden:2" is "garden". */
+static void image_short(const char *image, char *to) {
+  const char *slash = strrchr(image, '/');
+  const char *from = slash ? slash + 1 : image;
+  snprintf(to, NAME_MAX_LEN + 1, "%.*s", (int)strcspn(from, ":@"), from);
+}
+
+/* How many letters to add, drop or change to get from a to b. */
+static int distance(const char *a, const char *b) {
+  int row[NAME_MAX_LEN + 1], m = (int)strlen(b);
+  for (int j = 0; j <= m; j++) row[j] = j;
+  for (int i = 1; a[i - 1]; i++) {
+    int diagonal = row[0];
+    row[0] = i;
+    for (int j = 1; j <= m; j++) {
+      int best = diagonal + (a[i - 1] != b[j - 1]);
+      diagonal = row[j];
+      if (row[j] + 1 < best) best = row[j] + 1;
+      if (row[j - 1] + 1 < best) best = row[j - 1] + 1;
+      row[j] = best;
+    }
+  }
+  return row[m];
+}
+
+/* Whether both names share a word of at least four letters. */
+static int shares_word(const char *a, const char *b) {
+  while (*a) {
+    size_t n = strcspn(a, "-_.");
+    for (const char *w = b; n >= 4 && *w;) {
+      size_t k = strcspn(w, "-_.");
+      if (k == n && !strncasecmp(a, w, n)) return 1;
+      w += k + (w[k] != 0);
+    }
+    a += n + (a[n] != 0);
+  }
+  return 0;
+}
+
+enum { SAME, SAME_ORIGIN, PART, TYPO, WORD, FOREIGN };
+
+/* How close a container is to the wanted name, by its name, compose service, stack and image. */
+static int closeness(const JValue *c, const char *wanted) {
+  char want[NAME_MAX_LEN + 1], image[NAME_MAX_LEN + 1], have[4][NAME_MAX_LEN + 1];
+  image_short(json_str(c, "Image", ""), image);
+  plain_name(wanted, want);
+  plain_name(first_name(c), have[0]);
+  plain_name(json_str(json_get(c, "Labels"), "com.docker.compose.service", ""), have[1]);
+  plain_name(project_of(c), have[2]);
+  plain_name(image, have[3]);
+  size_t n = strlen(want);
+  int best = shares_word(wanted, first_name(c)) ? WORD : FOREIGN;
+  for (int k = 0; k < 4; k++) {
+    size_t m = strlen(have[k]);
+    int is = FOREIGN;
+    if (!m) continue;
+    if (!strcmp(want, have[k])) is = k < 2 ? SAME : SAME_ORIGIN;
+    else if ((n >= 3 && strstr(have[k], want)) || (m >= 4 && strstr(want, have[k]))) is = PART;
+    else if (n >= 4 && distance(want, have[k]) <= (n >= 8 ? 2 : 1)) is = TYPO;
+    if (is < best) best = is;
+  }
+  return best;
+}
+
+/* Adds the containers probably meant by a name Docker does not know, closest first, running ones before stopped ones.
+ * A shared word alone counts only when nothing is closer. Nothing when the name does fit, or the list is refused. */
+static void suggest(Text *t, Text *d, const char *wanted) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return;
+  int count[FOREIGN + 1] = {0};
+  for (JValue *c = list->child; c; c = c->next) {
+    if (!strcmp(first_name(c), wanted)) return;
+    if (!of_update(c)) count[closeness(c, wanted)]++;
+  }
+  int close = count[SAME] + count[SAME_ORIGIN] + count[PART] + count[TYPO];
+  int from = close ? SAME : WORD, to = close ? TYPO : WORD, total = close ? close : count[WORD], shown = 0;
+  jopen(d, "similar", "[");
+  for (int rank = from; rank <= to; rank++)
+    for (int running = 1; running >= 0; running--)
+      for (JValue *c = list->child; c && shown < SIMILAR_MAX; c = c->next) {
+        const char *state = json_str(c, "State", "?");
+        if ((strcmp(state, "running") == 0) != running || of_update(c) || closeness(c, wanted) != rank) continue;
+        add(t, "%s%s (%s)", shown++ ? ", " : " Did you mean: ", first_name(c), state);
+        jopen(d, NULL, "{");
+        jks(d, "name", first_name(c));
+        jks(d, "state", state);
+        add(d, "}");
+      }
+  add(d, "]");
+  jkn(d, "similar_total", total);
+  if (!shown) add(t, " None is similar either: containers.list with all true names every container.");
+  else if (total > shown) add(t, " and %d more?", total - shown);
+  else add(t, "?");
+}
+
+/* Explains a failed call for one container; when Docker does not know the name, with the ones probably meant. */
+static int32_t explain_container(Text *t, int32_t status, const char *wanted) {
+  if (status != 404) return explain(t, status, "container");
+  Text d = {0};
+  add(t, "No container with that name.");
+  add(&d, "{");
+  jopen(&d, "error", "{");
+  jkn(&d, "status", status);
+  jks(&d, "message", t->s);
+  add(&d, "}");
+  suggest(t, &d, wanted);
+  add(&d, "}");
+  return send_data(t, &d, 1);
+}
+
 /* ---- Tools ---- */
 
 static int32_t containers_list(const JValue *input) {
@@ -301,7 +431,7 @@ static int32_t containers_inspect(const JValue *input) {
   snprintf(path, sizeof path, "/containers/%s/json", name);
   int32_t status;
   JValue *c = get_json(path, &status);
-  if (!c) return explain(&t, status, "container");
+  if (!c) return explain_container(&t, status, name);
   JValue *state = json_get(c, "State");
   JValue *config = json_get(c, "Config");
   JValue *host = json_get(c, "HostConfig");
@@ -398,7 +528,7 @@ static int32_t containers_logs(const JValue *input) {
   char path[256];
   snprintf(path, sizeof path, "/containers/%s/logs?stdout=1&stderr=1&tail=%d", name, lines);
   int32_t status = get(path);
-  if (status != 200) return explain(&t, status, "container");
+  if (status != 200) return explain_container(&t, status, name);
   if (!body_len) {
     add(&t, "No log lines.");
     return finish(&t);
@@ -458,18 +588,30 @@ static int tag_count(const JValue *i) {
   return n;
 }
 
-/* The tags of an image; without one "<none>" and the repository it came from, which its digest still names. */
-static void image_name(Text *t, const JValue *i) {
+/* The tags of an image; 0 when it has none. */
+static int image_tags(Text *t, const JValue *i) {
   JValue *tags = json_get(i, "RepoTags");
   int any = 0;
   for (JValue *x = tags && tags->type == J_ARRAY ? tags->child : NULL; x; x = x->next)
     if (x->type == J_STRING && strcmp(x->string, "<none>:<none>")) add(t, "%s%s", any++ ? ", " : "", x->string);
-  if (any) return;
-  add(t, "<none>");
+  return any;
+}
+
+/* The repository an image came from, which its digest still names without a tag; 0 when it came from none. */
+static int image_repository(Text *t, const char *before, const JValue *i) {
   JValue *digests = json_get(i, "RepoDigests");
   JValue *first = digests && digests->type == J_ARRAY ? digests->child : NULL;
   const char *at = first && first->type == J_STRING ? strchr(first->string, '@') : NULL;
-  if (at && strncmp(first->string, "<none>", 6)) add(t, " from %.*s", (int)(at - first->string), first->string);
+  if (!at || !strncmp(first->string, "<none>", 6)) return 0;
+  add(t, "%s%.*s", before, (int)(at - first->string), first->string);
+  return 1;
+}
+
+/* The tags of an image; without one "<none>" and its repository. */
+static void image_name(Text *t, const JValue *i) {
+  if (image_tags(t, i)) return;
+  add(t, "<none>");
+  image_repository(t, " from ", i);
 }
 
 /* "postgres:17, id 0123456789ab, 450.0 MB, created 2025-12-06" */
@@ -706,7 +848,9 @@ static int32_t update_step(const JValue *input, const char *step, int preview) {
     else if (*said) add(&t, "%s", said);
     else add(&t, "Only Docker behind CustosHome's own socket can update containers (%d).", (int)status);
     add(&t, " Nothing was changed.");
-    add(&d, "{}");
+    add(&d, "{");
+    if (status == 404) suggest(&t, &d, container);
+    add(&d, "}");
     return send_data(&t, &d, 1);
   }
   const char *from = json_str(plan, "image", "?"), *to = json_str(plan, "to", "?");
@@ -885,7 +1029,7 @@ static int32_t containers_stats(const JValue *input) {
       return finish(&t);
     }
     int32_t status = container_stats(&t, &d, name, 1);
-    if (status != 200) return explain(&t, status, "container");
+    if (status != 200) return explain_container(&t, status, name);
     add(&d, "]}");
     return finish_data(&t, &d);
   }
@@ -1568,12 +1712,26 @@ static int of_update(const JValue *c) {
 
 static int unhealthy(const JValue *c) { return strstr(json_str(c, "Status", ""), "(unhealthy)") != NULL; }
 
-static int32_t service_items(void) {
-  int32_t status;
-  JValue *list = get_json("/containers/json?all=1", &status);
-  if (!list || list->type != J_ARRAY) return engine_unreadable("items", status);
-  JValue *images = get_json("/images/json", &status);
-  JValue *info = get_json("/info", &status);
+/* The labels by which an app says who it is (basis-app docs/guides/container-labels.md). Never add one that is not
+ * meant for everybody: labels can hold secrets. */
+static const char *const APP_LABELS[] = {"de.basis-app.schema", "de.basis-app.id", "org.opencontainers.image.title",
+                                         "org.opencontainers.image.source"};
+
+/* Opens the item written last again and adds those of APP_LABELS the container has, unchanged. */
+static void put_labels(const JValue *c) {
+  int any = 0;
+  for (size_t i = 0; i < sizeof APP_LABELS / sizeof *APP_LABELS; i++) {
+    const char *value = label(c, APP_LABELS[i]);
+    if (!value) continue;
+    if (!any && !service_out.cut && service_out.len) service_out.s[--service_out.len] = 0;
+    service_raw("%s\"%s\":", any ? "," : ",\"labels\":{", APP_LABELS[i]);
+    service_str(value);
+    any = 1;
+  }
+  if (any) service_raw("}}");
+}
+
+static void put_items(const JValue *list, const JValue *images, const JValue *info, int with_labels) {
   service_begin("items");
   ServiceItem engine = service_item(ENGINE, "Docker", "app");
   engine.version = json_str(info, "ServerVersion", NULL);
@@ -1612,29 +1770,119 @@ static int32_t service_items(void) {
     const char *base = label(c, "org.opencontainers.image.ref.name");
     if (!it.version && !(base && !strcmp(base, "ubuntu"))) it.version = label(c, "org.opencontainers.image.version");
     service_put(&it);
+    if (with_labels) put_labels(c);
   }
+}
+
+static int32_t service_items(void) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return engine_unreadable("items", status);
+  JValue *images = get_json("/images/json", &status);
+  JValue *info = get_json("/info", &status);
+  put_items(list, images, info, 1);
+  /* The state of every container counts more than its labels, which are as long as a stranger made them. */
+  if (service_out.cut) put_items(list, images, info, 0);
   return service_send(0);
 }
 
-static int32_t service_sensors(void) {
-  int32_t status;
-  JValue *list = get_json("/containers/json?all=1", &status);
-  if (!list || list->type != J_ARRAY) return engine_unreadable("sensors", status);
+static int is_running(const JValue *c) { return !strcmp(json_str(c, "State", ""), "running"); }
+static int is_stopped(const JValue *c) { return !is_running(c); }
+static int is_ill(const JValue *c) { return is_running(c) && unhealthy(c); }
+
+/* All containers, for put_sensors. */
+static JValue *every_container;
+
+/* Names the containers a sensor counts, by the ids they have in service.items. Docker has no page to open. */
+static void affected_containers(int (*counts)(const JValue *)) {
+  service_affected_begin();
+  for (JValue *c = every_container->child; c; c = c->next) {
+    if (one_off(c) || of_update(c) || !counts(c)) continue;
+    char id[300];
+    container_id(c, id, sizeof id);
+    service_affect(id, first_name(c), json_str(c, "Status", json_str(c, "State", NULL)), NULL, NULL);
+  }
+  service_affected_end();
+}
+
+/* The images no container uses, the largest first, for put_sensors; NULL when the images cannot be read. */
+#define UNUSED_NAMED 20
+static const JValue **unused_images;
+static int unused_count;
+static double unused_bytes;
+
+/* By size, then by id, so that the order is the same from answer to answer. */
+static int larger_first(const void *a, const void *b) {
+  const JValue *x = *(const JValue *const *)a, *y = *(const JValue *const *)b;
+  double sx = json_num(x, "Size", 0), sy = json_num(y, "Size", 0);
+  return sx > sy ? -1 : sx < sy ? 1 : strcmp(image_id(x), image_id(y));
+}
+
+/* Counts like images.list: every container counts, also a stopped one and the one an update keeps. */
+static void find_unused(const JValue *images) {
+  int all = 0;
+  for (JValue *i = images->child; i; i = i->next) all++;
+  unused_images = malloc(((size_t)all + 1) * sizeof *unused_images);
+  if (!unused_images) return;
+  for (JValue *i = images->child; i; i = i->next) {
+    if (in_use(every_container, i)) continue;
+    unused_images[unused_count++] = i;
+    unused_bytes += json_num(i, "Size", 0);
+  }
+  qsort(unused_images, (size_t)unused_count, sizeof *unused_images, larger_first);
+}
+
+/* Names the largest ones, by the ids they have in images.list; the detail is the same in every language. */
+static void affected_images(void) {
+  service_affected_begin();
+  for (int n = 0; n < unused_count && n < UNUSED_NAMED; n++) {
+    const JValue *i = unused_images[n];
+    Text name = {0}, detail = {0};
+    if (!image_tags(&name, i) && !image_repository(&name, "", i)) add(&name, "%.12s", image_id(i));
+    size_text(&detail, json_num(i, "Size", 0));
+    add(&detail, ", ");
+    date_text(&detail, json_num(i, "Created", 0));
+    service_affect(image_id(i), name.s, detail.s, NULL, NULL);
+    free(name.s);
+    free(detail.s);
+  }
+  service_affected_end();
+}
+
+static void put_sensors(void) {
   int running = 0, stopped = 0, ill = 0;
-  for (JValue *c = list->child; c; c = c->next) {
+  for (JValue *c = every_container->child; c; c = c->next) {
     if (one_off(c) || of_update(c)) continue;
-    if (strcmp(json_str(c, "State", ""), "running")) stopped++;
-    else {
-      running++;
-      ill += unhealthy(c);
-    }
+    running += is_running(c);
+    stopped += is_stopped(c);
+    ill += is_ill(c);
   }
   service_begin("sensors");
   service_number("docker:running", ENGINE, "Running containers", "Laufende Container", 1, running, NULL, NULL);
   service_number("docker:stopped", ENGINE, "Containers that do not run", "Container, die nicht laufen", 1, stopped, NULL,
                  NULL);
+  affected_containers(is_stopped);
   service_number("docker:unhealthy", ENGINE, "Containers that report a problem", "Container, die ein Problem melden", 1,
                  ill, NULL, "{\"max\":0}");
+  affected_containers(is_ill);
+  /* No normal range: unused images are no fault. */
+  int known = unused_images != NULL;
+  service_number("docker:images_unused", ENGINE, "Images no container uses", "Images, die kein Container nutzt", known,
+                 unused_count, NULL, NULL);
+  if (known) affected_images();
+  double gb = (double)(long long)(unused_bytes / 1e7 + 0.5) / 100;
+  service_number("docker:images_unused_size", ENGINE, "Size of the unused images", "Speicher der ungenutzten Images",
+                 known, gb, "GB", NULL);
+}
+
+static int32_t service_sensors(void) {
+  int32_t status;
+  every_container = get_json("/containers/json?all=1", &status);
+  if (!every_container || every_container->type != J_ARRAY) return engine_unreadable("sensors", status);
+  /* Without the images only their two numbers are unknown. */
+  const JValue *images = get_json("/images/json", &status);
+  if (images && images->type == J_ARRAY) find_unused(images);
+  service_fit(put_sensors);
   return service_send(0);
 }
 

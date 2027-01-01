@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const dir = fileURLToPath(new URL("..", import.meta.url));
 const app = { events: {}, rights: {} };
 const TOKEN = "made-up-token-321";
+let urls: Record<string, unknown> = {};
 const at = "2026-12-13T09:15:00.000000+00:00";
 
 const state = (entity_id: string, s: string, attributes: Record<string, unknown>) => ({
@@ -115,7 +116,12 @@ beforeAll(async () => {
       if (req.method !== "GET") return void res.writeHead(405).end();
       if (url.pathname === "/api/states") return json(STATES);
       if (url.pathname === "/api/config")
-        return json({ version: "2026.12.1", state: "RUNNING", location_name: "Made-up home" });
+        return json({
+          version: "2026.12.1",
+          state: "RUNNING",
+          location_name: "Made-up home",
+          ...urls,
+        });
       if (
         url.pathname.startsWith("/api/history/period/") &&
         url.searchParams.get("filter_entity_id") === "sensor.living_temperature"
@@ -211,14 +217,44 @@ describe("home_assistant standard tools", () => {
     });
     const sensors = await call("home_assistant.service.sensors");
     expect(serviceProblems("sensors", sensors.data)).toEqual([]);
-    const values = (sensors.data as { sensors: Array<{ id: string; value: number }> }).sensors;
+    const values = (
+      sensors.data as { sensors: Array<{ id: string; value: number; affected?: object[] }> }
+    ).sensors;
     expect(values.map((s) => [s.id.slice("home_assistant:".length), s.value])).toEqual([
       ["updates", 0],
       ["repairs", null],
       ["failed_integrations", null],
+      ["registry_devices", null],
+      ["unreachable_devices", null],
       ["devices", 6],
       ["unreachable", 1],
     ]);
+    // Updates come from the states, and none waits; what could not be read names no entries.
+    expect(values.map((s) => s.affected)).toEqual([[], ...Array(6).fill(undefined)]);
+  });
+
+  it("names the address Home Assistant gives itself for the browser, in both answers", async () => {
+    const named = async (given: Record<string, unknown>) => {
+      urls = given;
+      const items = (await call("home_assistant.service.items")).data;
+      const sensors = (await call("home_assistant.service.sensors")).data;
+      expect(serviceProblems("items", items)).toEqual([]);
+      expect(serviceProblems("sensors", sensors)).toEqual([]);
+      const { address } = items as { address?: string };
+      expect((sensors as { address?: string }).address).toBe(address);
+      return address;
+    };
+    const external_url = "https://homeassistant.example.org";
+    const internal_url = "http://192.168.1.20:8123";
+    try {
+      expect(await named({ external_url, internal_url })).toBe(external_url);
+      expect(await named({ external_url: null, internal_url })).toBe(internal_url);
+      expect(await named({ external_url: "https://me:secret@ha.example.org" })).toBeUndefined();
+      // The made-up server answers at 127.0.0.1, which means another machine in the browser of a person.
+      expect(await named({ external_url: null, internal_url: null })).toBeUndefined();
+    } finally {
+      urls = {};
+    }
   });
 
   it("lists areas with their floor and devices", async () => {

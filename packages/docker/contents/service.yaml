@@ -1,7 +1,7 @@
 # What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
 # schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
 - { key: "service.items:1", name: State of Docker and its containers, tool: service.items }
-- { key: "service.sensors:1", name: Numbers of containers, tool: service.sensors }
+- { key: "service.sensors:1", name: Numbers of containers and images, tool: service.sensors }
 - key: "service.help.not_reachable:1"
   name: Docker does not answer
   means: CustosHome does not reach Docker. The containers may still run.

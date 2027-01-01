@@ -11,7 +11,7 @@ import {
   readCode,
 } from "@basis-app/packages";
 import { serviceProblems } from "../../../scripts/service.ts";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
  * The docker package in the real runner of @basis-app/packages, against a made-up Docker API. Made-up data only.
@@ -170,12 +170,22 @@ const USERS = [
   { Names: ["/weather"], Image: "example/weather:1.2", ImageID: id("b"), State: "exited" },
 ];
 let manyImages = false;
+/** Further images beside MANY_IMAGES; null: the proxy refuses the list of images. */
+let moreImages: object[] | null = [];
 // For the state of the service: every state a container can be in, and a container whose tag moved on.
 const labels = (service: string, more: object = {}) => ({
   "com.docker.compose.project": "garden",
   "com.docker.compose.service": service,
   ...more,
 });
+// Who an app says it is, made up; a quote has to arrive as it is.
+const APP_LABELS = {
+  "de.basis-app.schema": "1",
+  "de.basis-app.id": "demo_pantry",
+  "org.opencontainers.image.title": 'Demo "pantry"',
+  "org.opencontainers.image.source": "https://github.com/example/demo-pantry",
+};
+let longTitle = "";
 const STATES = [
   // Kept by an update: no service of its own that is down.
   {
@@ -193,7 +203,11 @@ const STATES = [
     ImageID: id("a"),
     State: "running",
     Status: "Up 5 days (healthy)",
-    Labels: labels("app", { "org.opencontainers.image.version": "3.4.1" }),
+    Labels: labels("app", {
+      ...APP_LABELS,
+      "org.opencontainers.image.version": "3.4.1",
+      "com.example.token": "made-up-secret",
+    }),
   },
   {
     Names: ["/weather"],
@@ -219,6 +233,9 @@ const STATES = [
     Labels: {
       "org.opencontainers.image.ref.name": "ubuntu",
       "org.opencontainers.image.version": "24.04",
+      get "org.opencontainers.image.title"() {
+        return longTitle || "Web";
+      },
     },
   },
   {
@@ -240,6 +257,9 @@ let removing = false;
 const deleted: string[] = [];
 /** What CustosHome answers to a step of an update; without it, the proxy knows no such steps. */
 let updating: { status: number; body: unknown } | null = null;
+
+/** Other containers for the search by similar names: name, compose service, stack, image, state. */
+let named: Array<[string, string, string, string, string]> | null = null;
 
 let server: Server;
 let proxy: string;
@@ -274,6 +294,15 @@ beforeAll(async () => {
       res.statusCode = 403;
       return json({ message: "refused by the proxy" });
     }
+    if (named && url.pathname === "/containers/json")
+      return json(
+        named.map(([name, service, project, Image, State]) => ({
+          Names: [`/${name}`],
+          Image,
+          State,
+          Labels: { "com.docker.compose.service": service, "com.docker.compose.project": project },
+        })),
+      );
     if (states && url.pathname === "/containers/json") return json(STATES);
     if (states && url.pathname === "/images/json") return json(STATE_IMAGES);
     if (url.pathname === "/containers/aa11/json")
@@ -281,7 +310,11 @@ beforeAll(async () => {
         Config: { Image: "ghcr.io/example/garden:next", Env: ["KEY=made-up-secret-1"] },
       });
     if (manyImages && url.pathname === "/containers/json") return json(USERS);
-    if (manyImages && url.pathname === "/images/json") return json(MANY_IMAGES);
+    if (manyImages && url.pathname === "/images/json") {
+      if (moreImages) return json([...MANY_IMAGES, ...moreImages]);
+      res.statusCode = 403;
+      return json({ message: "refused by the proxy" });
+    }
     if (url.pathname === "/containers/json")
       return json(
         url.searchParams.get("all") === "1"
@@ -421,6 +454,7 @@ describe("docker package", () => {
         version: "3.4.1",
         lookup: { from: "image", image: "ghcr.io/example/garden", tag: "next" },
         image: { name: "ghcr.io/example/garden", tag: "next", digest: "sha256:0a" },
+        labels: APP_LABELS,
       });
       // Built here: no digest, so nowhere to look.
       expect(items[2]).toEqual({
@@ -445,16 +479,50 @@ describe("docker package", () => {
         reasons: [{ id: "restarting" }],
         version: null,
         lookup: { image: "docker.io/example/web", tag: "latest" },
+        labels: { "org.opencontainers.image.title": "Web" },
       });
       expect(items).toHaveLength(5);
       expect(JSON.stringify(answer)).not.toContain("made-up-secret");
 
       const sensors = await tools.get("docker.service.sensors")!.run({});
       expect(serviceProblems("sensors", sensors.data)).toEqual([]);
-      const values = (sensors.data as { sensors: Array<{ value: number }> }).sensors;
-      expect(values.map((x) => x.value)).toEqual([2, 2, 1]);
+      const values = (sensors.data as { sensors: Array<{ value: number; affected?: object[] }> })
+        .sensors;
+      expect(values.map((x) => x.value)).toEqual([2, 2, 1, 0, 0]);
+      // The same ids as in service.items.
+      expect(values.map((x) => x.affected)).toEqual([
+        undefined,
+        [
+          { id: "docker:db", name: "db", detail: "Exited (1) 2 hours ago" },
+          { id: items[4]!.id, name: items[4]!.name, detail: expect.stringContaining("Restarting") },
+        ],
+        [
+          {
+            id: "docker:garden/weather/2",
+            name: "weather",
+            detail: expect.stringContaining("(unhealthy)"),
+          },
+        ],
+        [],
+        undefined,
+      ]);
     } finally {
       states = false;
+    }
+  });
+
+  it("leaves the labels out before it loses the state of a container", async () => {
+    states = true;
+    longTitle = "x".repeat(70_000);
+    try {
+      const answer = await tools.get("docker.service.items")!.run({});
+      expect(serviceProblems("items", answer.data, "docker")).toEqual([]);
+      const items = (answer.data as { items: object[] }).items;
+      expect(items).toHaveLength(5);
+      for (const item of items) expect(item).not.toHaveProperty("labels");
+    } finally {
+      states = false;
+      longTitle = "";
     }
   });
 
@@ -537,9 +605,69 @@ describe("docker package", () => {
     expect(text).toContain("Port 8080/tcp: published on 0.0.0.0:18080");
     expect(text).toContain("Port 9090/udp: not published");
     expect(text).not.toContain("made-up-secret-123");
-    expect(await run("docker.containers.inspect", { container: "nothing" })).toBe(
-      "No container with that name.",
-    );
+  });
+
+  it("answers a name that does not fit with the containers probably meant", async () => {
+    const ask = async (container: string) =>
+      (await tools.get("docker.containers.inspect")!.run({ container })) as {
+        text: string;
+        failed?: boolean;
+        data: { similar: Array<{ name: string }> };
+      };
+    named = [
+      ["dns.example.org", "dns", "net", "ghcr.io/example/resolver:2", "running"],
+      ["garden.example.org", "garden", "garden", "ghcr.io/example/garden:next", "running"],
+      ["garden-db", "db", "garden", "postgres:17", "exited"],
+      ["garden.example.org-custoshome-old", "garden", "garden", "example/garden:1", "exited"],
+      ["home-assistant", "ha", "home", "example/hub:1", "running"],
+    ];
+    try {
+      const answer = await ask("garden");
+      expect(answer).toMatchObject({
+        failed: true,
+        text: "No container with that name. Did you mean: garden.example.org (running), garden-db (exited)?",
+        data: {
+          error: { status: 404, message: "No container with that name." },
+          similar: [
+            { name: "garden.example.org", state: "running" },
+            { name: "garden-db", state: "exited" },
+          ],
+          similar_total: 2,
+        },
+      });
+      for (const [wanted, meant] of [
+        ["dns", ["dns.example.org"]], // the compose service
+        ["Resolver", ["dns.example.org"]], // the image
+        ["postgres", ["garden-db"]],
+        ["homeassistant", ["home-assistant"]], // separators do not count
+        ["home_asistent", ["home-assistant"]], // typos
+        ["my-assistant", ["home-assistant"]], // only a shared word
+        ["x", []],
+      ] as const)
+        expect(
+          (await ask(wanted)).data.similar.map((x) => x.name),
+          wanted,
+        ).toEqual(meant);
+      expect((await ask("printer")).text).toBe(
+        "No container with that name. None is similar either: containers.list with all true names every container.",
+      );
+      for (const tool of ["logs", "stats"])
+        expect(await run(`docker.containers.${tool}`, { container: "dns" })).toBe(
+          "No container with that name. Did you mean: dns.example.org (running)?",
+        );
+      named = Array.from({ length: 7 }, (_, i) => [
+        `web-${i}`,
+        "web",
+        `p${i}`,
+        "example/web:1",
+        "running",
+      ]);
+      const many = await ask("web");
+      expect(many.data.similar).toHaveLength(5);
+      expect(many.text).toContain("web-4 (running) and 2 more?");
+    } finally {
+      named = null;
+    }
   });
 
   it("reads the framed log and asks only for the given number of lines", async () => {
@@ -865,6 +993,23 @@ describe("updating a container", () => {
     expect((await replace.run(input)).failed).toBe(true);
   });
 
+  it("names similar containers, but takes no step for them", async () => {
+    updating = { status: 404, body: { message: "No container wether." } };
+    const r = await tools.get("docker.containers.forget")!.run({ container: "wether" });
+    expect(r).toMatchObject({
+      failed: true,
+      text: "No container wether. Nothing was changed. Did you mean: weather (exited)?",
+    });
+    expect(asked).toEqual([
+      "POST /custoshome/containers/wether/forget",
+      "GET /containers/json?all=1",
+    ]);
+    // The container is there, only its old one is not: nothing to suggest.
+    updating = { status: 404, body: { message: "No old container of weather is kept." } };
+    const kept = await tools.get("docker.containers.forget")!.run({ container: "weather" });
+    expect(kept.text).toBe("No old container of weather is kept. Nothing was changed.");
+  });
+
   it("sends nothing for a name or tag that is none", async () => {
     for (const bad of [
       { container: "../weather" },
@@ -924,9 +1069,82 @@ describe("unused images", () => {
     removing = true;
     deleted.length = 0;
   });
+  afterEach(() => {
+    moreImages = [];
+  });
   afterAll(() => {
     manyImages = false;
     removing = false;
+  });
+  const sensors = async () => {
+    const answer = await tools.get("docker.service.sensors")!.run({});
+    expect(answer.failed).toBeFalsy();
+    expect(serviceProblems("sensors", answer.data)).toEqual([]);
+    const all = (answer.data as { sensors: Array<{ id: string; affected?: object[] }> }).sensors;
+    const one = (id: string) => all.find((s) => s.id === id)!;
+    return { count: one("docker:images_unused"), size: one("docker:images_unused_size") };
+  };
+
+  it("counts them as a sensor like images.list, the largest first, without a normal range", async () => {
+    moreImages = [
+      image("7", [], { Size: 1_234_000_000 }),
+      image("8", ["<none>:<none>"], {
+        RepoDigests: ["example/moved@sha256:2"],
+        Size: 300_000_000,
+      }),
+    ];
+    const { count, size } = await sensors();
+    expect(count).toEqual({
+      id: "docker:images_unused",
+      item: "docker:engine",
+      name: "Images no container uses",
+      name_de: "Images, die kein Container nutzt",
+      value: (await list({ unused: true })).data.images.length,
+      unit: null,
+      affected: [
+        // Neither tag nor repository: its short id.
+        { id: "7".repeat(64), name: "7".repeat(12), detail: "1.2 GB, 2025-12-06" },
+        { id: "8".repeat(64), name: "example/moved", detail: "300.0 MB, 2025-12-06" },
+        { id: "c".repeat(64), name: "ghcr.io/example/garden", detail: "100.0 MB, 2025-12-06" },
+        { id: "d".repeat(64), name: "example/old:1", detail: "100.0 MB, 2025-12-06" },
+        { id: "e".repeat(64), name: "example/refused:1", detail: "100.0 MB, 2025-12-06" },
+        {
+          id: "f".repeat(64),
+          name: "example/two:1, example/two:latest",
+          detail: "100.0 MB, 2025-12-06",
+        },
+      ],
+    });
+    expect(size).toEqual({
+      id: "docker:images_unused_size",
+      item: "docker:engine",
+      name: "Size of the unused images",
+      name_de: "Speicher der ungenutzten Images",
+      value: 1.93,
+      unit: "GB",
+    });
+  });
+
+  it("names the 20 largest in the sensor and still counts all", async () => {
+    moreImages = Array.from({ length: 30 }, (_, n) =>
+      image("0", [`example/many:${n}`], {
+        Id: `sha256:${String(n).padStart(64, "0")}`,
+        Size: 200_000_000 + n * 1_000_000,
+      }),
+    );
+    const { count } = await sensors();
+    expect(count).toMatchObject({ value: 34 });
+    expect(count.affected!.map((a) => (a as { name: string }).name)).toEqual(
+      Array.from({ length: 20 }, (_, n) => `example/many:${29 - n}`),
+    );
+  });
+
+  it("says that the numbers of the images are unknown when Docker does not list them", async () => {
+    moreImages = null;
+    const { count, size } = await sensors();
+    expect(count).toMatchObject({ value: null });
+    expect(count).not.toHaveProperty("affected");
+    expect(size).toMatchObject({ value: null, unit: "GB" });
   });
 
   it("names who uses an image, by its id and also when the container is stopped", async () => {

@@ -34,6 +34,8 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
+#include "service_address.h"
+#include "service_affected.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 IMPORT("store_read") int32_t basis_store_read(const char *key, int32_t key_len);
@@ -521,6 +523,15 @@ static int32_t devices_list(const JValue *input) {
   return finish(&head);
 }
 
+/* Whether a client fits `query`: part of its name, host name, IP, MAC address, vendor, model or Wi-Fi network. */
+static int client_fits(const JValue *c, const char *query) {
+  static const char *const fields[] = {"name", "hostName", "ip", "mac", "vendor", "model", "ssid"};
+  if (!query || !*query) return 1;
+  for (size_t i = 0; i < sizeof fields / sizeof *fields; i++)
+    if (contains(json_str(c, fields[i], ""), query)) return 1;
+  return 0;
+}
+
 static int32_t clients_list(const JValue *input) {
   const char *wanted = json_str(input, "site", NULL);
   const char *query = json_str(input, "query", NULL);
@@ -538,10 +549,7 @@ static int32_t clients_list(const JValue *input) {
     }
     for (JValue *c = clients->child; c; c = c->next) {
       const char *name = json_str(c, "name", json_str(c, "hostName", json_str(c, "mac", "?")));
-      if (query && !contains(name, query) && !contains(json_str(c, "hostName", ""), query) &&
-          !contains(json_str(c, "ip", ""), query) && !contains(json_str(c, "mac", ""), query) &&
-          !contains(json_str(c, "vendor", ""), query))
-        continue;
+      if (!client_fits(c, query)) continue;
       int wireless = json_true(c, "wireless");
       if (wireless_only && (wireless_only->type == J_TRUE) != wireless) continue;
       count++;
@@ -1281,6 +1289,36 @@ static int32_t clients_get(const JValue *input) {
   return finish(&t);
 }
 
+/* One line of the known clients. `now` is its row among the connected clients, or NULL when it is offline: the known
+ * list gives a connected client the start of its connection as "lastSeen", which reads as if it were long gone. */
+static void known_line(Text *t, const JValue *c, const JValue *now) {
+  add(t, "- %s (%s)", client_name(c), json_str(c, "mac", "?"));
+  const char *v = json_str(now, "ip", json_str(c, "ip", ""));
+  if (*v) add(t, ", IP %s", v);
+  v = json_str(c, "ssid", "");
+  if (*v) add(t, ", Wi-Fi %s", v);
+  else if (json_get(c, "wireless") && !json_true(c, "wireless")) add(t, ", wired");
+  if (now) {
+    add(t, ", online now");
+    if (json_get(now, "uptime")) {
+      add(t, ", connected ");
+      duration_text(t, json_num(now, "uptime", -1));
+    }
+  } else if (json_get(c, "lastSeen")) {
+    add(t, ", last seen ");
+    time_text(t, json_num(c, "lastSeen", 0));
+  }
+  if (json_true(c, "guest")) add(t, ", guest");
+  if (json_true(c, "block") || json_true(c, "blocked")) add(t, ", blocked");
+  add(t, "\n");
+}
+
+static const JValue *row_with_mac(const JValue *rows, const char *mac) {
+  for (const JValue *c = rows ? rows->child : NULL; c; c = c->next)
+    if (*mac && mac_eq(json_str(c, "mac", ""), mac)) return c;
+  return NULL;
+}
+
 static int32_t clients_known(const JValue *input) {
   const char *wanted = json_str(input, "site", NULL);
   const char *query = json_str(input, "query", NULL);
@@ -1304,27 +1342,27 @@ static int32_t clients_known(const JValue *input) {
       add(&t, "Site %s: %s\n", json_str(s, "name", "?"), problem);
       continue;
     }
+    char online_path[300];
+    snprintf(online_path, sizeof online_path, "/openapi/v1/%s/sites/%s/clients", omada_id, site_id(s));
+    JValue *online = get_all(online_path);
+    if (!online)
+      add(&t, "Site %s: who is online now cannot be read (%s), so \"last seen\" may be the start of a connection.\n",
+          json_str(s, "name", "?"), problem);
+    /* Connected clients the controller's own search leaves out: it knows neither IP address nor model, and the time
+     * range goes by the start of the connection. */
+    for (JValue *c = online ? online->child : NULL; c; c = c->next) {
+      if (!client_fits(c, query) || row_with_mac(rows, json_str(c, "mac", ""))) continue;
+      count++;
+      known_line(&t, c, c);
+    }
     for (JValue *c = rows->child; c; c = c->next) {
       count++;
-      add(&t, "- %s (%s)", client_name(c), json_str(c, "mac", "?"));
-      const char *v = json_str(c, "ip", "");
-      if (*v) add(&t, ", IP %s", v);
-      v = json_str(c, "ssid", "");
-      if (*v) add(&t, ", Wi-Fi %s", v);
-      else if (json_get(c, "wireless") && !json_true(c, "wireless")) add(&t, ", wired");
-      if (json_get(c, "lastSeen")) {
-        add(&t, ", last seen ");
-        time_text(&t, json_num(c, "lastSeen", 0));
-      }
-      if (json_true(c, "guest")) add(&t, ", guest");
-      if (json_true(c, "block") || json_true(c, "blocked")) add(&t, ", blocked");
-      add(&t, "\n");
+      known_line(&t, c, row_with_mac(online, json_str(c, "mac", "")));
     }
   }
   if (!count && !t.len) return none("No known client fits.");
   Text head = {0};
-  add(&head, "%d known %s (online and offline, newest first):\n%s", count, count == 1 ? "client" : "clients",
-      t.s ? t.s : "");
+  add(&head, "%d known %s (online and offline):\n%s", count, count == 1 ? "client" : "clients", t.s ? t.s : "");
   head.cut |= t.cut;
   return finish(&head);
 }
@@ -2138,7 +2176,7 @@ static int32_t network_change(const JValue *input) {
 
 /* The controller as the one item when it cannot be read; why is in `problem`. */
 static int32_t service_unreadable(const char *question) {
-  service_begin(question);
+  service_begin_at(question, service_browser(address));
   if (strcmp(question, "items")) return service_send(1);
   ServiceItem it = service_item(CONTROLLER, "Omada Controller", "app");
   if (contains(problem, "certificate")) service_because(&it, "unknown", "certificate_changed", NULL);
@@ -2158,13 +2196,31 @@ static void named(char *to, size_t size, const char *name, const JValue *site) {
   else snprintf(to, size, "%s", name);
 }
 
+/* Reads a path once per call, as one answer or as all rows of a list: the sensors may be written in several rounds
+ * (service_fit). */
+static JValue *once(const char *path, JValue *(*read)(const char *)) {
+  static struct Kept {
+    const char *path;
+    JValue *answer;
+    struct Kept *next;
+  } *kept;
+  for (struct Kept *k = kept; k; k = k->next)
+    if (!strcmp(k->path, path)) return k->answer;
+  JValue *answer = read(path);
+  struct Kept *k = malloc(sizeof *k);
+  if (!k) return answer;
+  *k = (struct Kept){strdup(path), answer, kept};
+  if (k->path) kept = k;
+  return answer;
+}
+
 /* The WAN ports of a gateway, or NULL. */
 static JValue *wan_ports(const JValue *site, const JValue *gateway) {
   const char *mac = json_str(gateway, "mac", "");
   if (strcmp(json_str(gateway, "type", ""), "gateway") || !safe_part(mac)) return NULL;
   char path[300];
   snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/gateways/%s/wan-status", omada_id, site_id(site), mac);
-  JValue *ports = json_get(get(path), "result");
+  JValue *ports = json_get(once(path, get), "result");
   return ports && ports->type == J_ARRAY ? ports->child : NULL;
 }
 
@@ -2190,7 +2246,7 @@ static int32_t service_items(const JValue *input) {
   (void)input;
   if (!load_sites()) return service_unreadable("items");
   JValue *info = json_get(call("GET", "/api/info", NULL), "result");
-  service_begin("items");
+  service_begin_at("items", service_browser(address));
   ServiceItem controller = service_item(CONTROLLER, "Omada Controller", "app");
   controller.version = json_str(info, "controllerVer", NULL);
   int asked = 0;
@@ -2218,10 +2274,12 @@ static int32_t service_items(const JValue *input) {
         snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/devices/%s/latest-firmware-info", omada_id, site_id(s),
                  mac);
         JValue *fw = json_get(get(path), "result");
-        const char *now = json_str(fw, "curFwVer", it.version), *last = json_str(fw, "lastFwVer", NULL);
-        if (now && last && *last) {
+        const char *now = json_str(fw, "curFwVer", ""), *last = json_str(fw, "lastFwVer", "");
+        if (!*now && *last && it.version) now = it.version;
+        /* Without a newer firmware the controller leaves lastFwVer out; an answer without any version says nothing. */
+        if (*now) {
           it.reported = 1;
-          it.update = strcmp(now, last) != 0;
+          it.update = *last && strcmp(now, last) != 0;
           if (it.update) it.newest = last;
         }
       }
@@ -2244,24 +2302,42 @@ static int32_t service_items(const JValue *input) {
   return service_send(0);
 }
 
-static int32_t service_sensors(const JValue *input) {
-  (void)input;
-  if (!load_sites()) return service_unreadable("sensors");
-  service_begin("sensors");
+/* The devices of one type that are not connected. With all of them connected there is none, whatever their list says
+ * a moment later. The Open API does not tell the page of a device. */
+static void affected_network_devices(const JValue *devices, const char *type, int missing, const JValue *site) {
+  service_affected_begin();
+  for (JValue *d = missing ? devices->child : NULL; d; d = d->next) {
+    int status = (int)json_num(d, "status", -1);
+    const char *mac = json_str(d, "mac", "");
+    if (strcmp(json_str(d, "type", ""), type) || status == 1 || status == 2 || !safe_part(mac)) continue;
+    char id[120];
+    snprintf(id, sizeof id, "omada:%s", mac);
+    service_affect(id, json_str(d, "name", mac), json_str(site, "name", NULL), NULL, NULL);
+  }
+  service_affected_end();
+}
+
+static void put_sensors(void) {
+  service_begin_at("sensors", service_browser(address));
   EACH_SITE(s, NULL) {
     char path[300], id[200], name[200], de[200];
     snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/dashboard/overview-diagram", omada_id, site_id(s));
-    JValue *o = json_get(get(path), "result");
+    JValue *o = json_get(once(path, get), "result");
+    snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/devices", omada_id, site_id(s));
+    JValue *devices = once(path, get_all);
     static const struct {
-      const char *key, *field, *name, *de, *all;
+      const char *key, *field, *name, *de, *all, *type;
     } COUNTS[] = {
-        {"clients", "totalClientNum", "Connected clients", "Verbundene Clients", NULL},
-        {"clients_wired", "wiredClientNum", "Wired clients", "Clients am Kabel", NULL},
-        {"clients_wifi", "wirelessClientNum", "Wi-Fi clients", "Clients im WLAN", NULL},
-        {"guests", "guestNum", "Guests", "Gäste", NULL},
-        {"gateways", "connectedGatewayNum", "Connected gateways", "Verbundene Gateways", "totalGatewayNum"},
-        {"switches", "connectedSwitchNum", "Connected switches", "Verbundene Switches", "totalSwitchNum"},
-        {"access_points", "connectedApNum", "Connected access points", "Verbundene Access Points", "totalApNum"},
+        {"clients", "totalClientNum", "Connected clients", "Verbundene Clients", NULL, NULL},
+        {"clients_wired", "wiredClientNum", "Wired clients", "Clients am Kabel", NULL, NULL},
+        {"clients_wifi", "wirelessClientNum", "Wi-Fi clients", "Clients im WLAN", NULL, NULL},
+        {"guests", "guestNum", "Guests", "Gäste", NULL, NULL},
+        {"gateways", "connectedGatewayNum", "Connected gateways", "Verbundene Gateways", "totalGatewayNum",
+         "gateway"},
+        {"switches", "connectedSwitchNum", "Connected switches", "Verbundene Switches", "totalSwitchNum",
+         "switch"},
+        {"access_points", "connectedApNum", "Connected access points", "Verbundene Access Points", "totalApNum",
+         "ap"},
     };
     for (size_t i = 0; i < sizeof COUNTS / sizeof *COUNTS; i++) {
       char normal[40];
@@ -2272,8 +2348,10 @@ static int32_t service_sensors(const JValue *input) {
       if (limit) snprintf(normal, sizeof normal, "{\"min\":%.0f}", json_num(o, COUNTS[i].all, 0));
       service_number(id, CONTROLLER, name, de, json_get(o, COUNTS[i].field) != NULL, json_num(o, COUNTS[i].field, 0),
                      NULL, limit ? normal : NULL);
+      if (limit && devices && json_get(o, COUNTS[i].field))
+        affected_network_devices(devices, COUNTS[i].type,
+                                 json_num(o, COUNTS[i].field, 0) < json_num(o, COUNTS[i].all, 0), s);
     }
-    JValue *devices = site_devices(s);
     for (JValue *d = devices ? devices->child : NULL; d; d = d->next)
       for (JValue *p = wan_ports(s, d); p; p = p->next) {
         if (!is_line(p)) continue;
@@ -2298,6 +2376,12 @@ static int32_t service_sensors(const JValue *input) {
         service_number(id, line, name, de, json_get(p, "loss") != NULL, json_num(p, "loss", 0), "%", NULL);
       }
   }
+}
+
+static int32_t service_sensors(const JValue *input) {
+  (void)input;
+  if (!load_sites()) return service_unreadable("sensors");
+  service_fit(put_sensors);
   return service_send(0);
 }
 
@@ -2332,7 +2416,7 @@ static int service_ssid(JValue *s, JValue *g, JValue *x, void *data) {
 static int32_t service_wifi(const JValue *input) {
   (void)input;
   if (!load_sites()) return service_unreadable("sensors");
-  service_begin("sensors");
+  service_begin_at("sensors", service_browser(address));
   each_ssid(NULL, service_ssid, NULL, NULL);
   return service_send(0);
 }

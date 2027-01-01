@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.1
+
+- `omada.clients.list` with `known` says which clients are online now and since when. The controller gives a connected client the start of its connection as "last seen", so a camera connected for a week looked as if it had been gone for a week.
+- With `known`, `query` and `hours` also find every client connected now, by IP address, vendor and model too; the search of the controller leaves these out. Without `known`, `query` also searches the model and the Wi-Fi network.
+
+## 0.7.0
+
+- `service.sensors` names the gateways, switches and access points that are missing behind its numbers of connected devices (`affected`), each with its site. The ids are those of `service.items`.
+
+## 0.6.1
+
+- `service.items` also says for a network device with the newest firmware that no update waits (`reported` with `update: false`). The controller names no newest version for such a device, often an access point, and the field was missing.
+
+## 0.6.0
+
+- `service.items`, `service.sensors` and `service.wifi` name the address at which you open the controller in the browser (`address`), so that a program that watches a home can link to it. It is the address of the connection; one that only containers can reach is left out.
+
 ## 0.5.0
 
 - New tools `service.items` and `service.sensors`: the state, the reason and the firmware of the controller, every network device and every internet line, the number of clients, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.
