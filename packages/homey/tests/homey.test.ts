@@ -12,6 +12,7 @@ import {
 } from "@basis-app/packages";
 import { type HomeTool, homeProblems } from "../../../scripts/home.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { previewText } from "../../../scripts/preview.ts";
 
 /**
  * The homey package in the real runner of @basis-app/packages, against a made-up Homey with the paths of its local
@@ -602,7 +603,7 @@ describe("homey package", () => {
   it("refuses what does not fit, before asking", async () => {
     const t = (name: string) => tools.get(name)!;
     expect(
-      await t("homey.devices.control").preview!({
+      await previewText(t("homey.devices.control"), {
         action: "device_set",
         device: "Kitchen window",
         value: "contact_open",
@@ -610,7 +611,7 @@ describe("homey package", () => {
       }),
     ).toBe("This value can only be read; Homey does not let it be set.");
     expect(
-      await t("homey.devices.control").preview!({
+      await previewText(t("homey.devices.control"), {
         action: "device_set",
         device: "Radiator attic",
         value: "target_temperature",
@@ -618,27 +619,27 @@ describe("homey package", () => {
       }),
     ).toBe("The value is out of range: 5°C to 30°C.");
     expect(
-      await t("homey.home.change").preview!({
+      await previewText(t("homey.home.change"), {
         action: "variable_set",
         variable: "Heating offset",
         to: "much",
       }),
     ).toBe("This value is a number: give to as a number.");
     expect(
-      await t("homey.flows.change").preview!({
+      await previewText(t("homey.flows.change"), {
         action: "flow_create",
         new_flow: { name: "Broken", trigger: { id: "homey:app:gone:trigger" } },
       }),
     ).toContain('Homey offers no trigger card "homey:app:gone:trigger"');
     expect(
-      await t("homey.flows.change").preview!({
+      await previewText(t("homey.flows.change"), {
         action: "flow_update",
         flow: "Morning routine",
         changes: { actions: [] },
       }),
     ).toContain('An advanced flow has no field "actions"');
     expect(
-      await t("homey.api.change").preview!({
+      await previewText(t("homey.api.change"), {
         method: "POST",
         path: "/api/manager/users/user",
         body: {},

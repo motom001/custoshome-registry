@@ -8,6 +8,7 @@ import {
   readCode,
 } from "@basis-app/packages";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { previewText } from "../../../scripts/preview.ts";
 import { PASSWORD, TOKEN, USER, esphomeServer } from "./server.js";
 
 /**
@@ -152,7 +153,7 @@ async function connect(server: Server, settings: Record<string, string> = {}) {
     run: async (name: string, input: Record<string, unknown> = {}) =>
       answer(await tools.get(name)!.run(input)),
     preview: async (name: string, input: Record<string, unknown>) =>
-      answer(await tools.get(name)!.preview!(input)),
+      answer(await previewText(tools.get(name)!, input)),
   };
 }
 

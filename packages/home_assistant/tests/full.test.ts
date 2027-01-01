@@ -13,6 +13,7 @@ import {
 } from "@basis-app/packages";
 import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { previewText } from "../../../scripts/preview.ts";
 
 /**
  * The tools beyond level 1 (configuration, automations, data, any command, changes) in the real runner of
@@ -679,7 +680,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   return r;
 };
 const preview = async (name: string, input: Record<string, unknown>) => {
-  const r = await tools.get(`home_assistant.${name}`)!.preview!(input);
+  const r = await previewText(tools.get(`home_assistant.${name}`)!, input);
   answers.push(r);
   return r;
 };

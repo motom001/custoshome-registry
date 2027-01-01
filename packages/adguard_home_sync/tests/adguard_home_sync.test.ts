@@ -11,6 +11,7 @@ import {
   readCode,
 } from "@basis-app/packages";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { previewText } from "../../../scripts/preview.ts";
 
 /**
  * The adguard_home_sync package in the real runner of @basis-app/packages, against a made-up AdGuard Home Sync with
@@ -200,7 +201,7 @@ const keep = (result: unknown) => {
 const call = async (name: string, input: Record<string, unknown> = {}) =>
   keep(await tools.get(name)!.run(input));
 const preview = async (name: string) => {
-  const text = String(await tools.get(name)!.preview!({}));
+  const text = String(await previewText(tools.get(name)!, {}));
   answers.push(text);
   return text;
 };
