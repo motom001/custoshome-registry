@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.5.0
+
+- `service.sensors` zählt je Repository auch die offenen Pull Requests, die älter als 7 Tage sind (normal: keine), und die offenen Issues, die jünger als 24 Stunden sind.
+- Neue Issues in 7 Tagen werden vollständig gezählt. Bisher blieb die Zahl bei 100 stehen. Lässt sich eine Zählung nicht beenden, ist der Wert unbekannt statt zu klein.
+- Bei mehr als etwa vierzig Repositorys in einer Verbindung steht das Repository nicht mehr im Namen der Zahlen, damit alle in eine Antwort passen.
+
 ## 0.4.0
 
 - Neue Werkzeuge `service.items` und `service.sensors`: offene Dependabot-Warnungen, offene Pull Requests, offene Issues und neue Issues jedes eingetragenen Repositorys und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.
