@@ -14,7 +14,7 @@ packages:
         kind: commits
         repo: motom001/dms
         path: server/src/http/api-v1
-        known: "d91060aedb47"
+        known: "91772af728c0"
 
   # No HTTP API: the package speaks the sync protocol and reads the budget file, so releases of the app count.
   actual_budget:
@@ -38,7 +38,7 @@ packages:
         kind: file
         url: https://raw.githubusercontent.com/AdguardTeam/AdGuardHome/master/openapi/CHANGELOG.md
         pattern: "## (v[\\d.]+): API changes"
-        known: "v1.0.1"
+        known: "v1.0.3"
       - name: Release
         kind: release
         repo: AdguardTeam/AdGuardHome
@@ -67,7 +67,7 @@ packages:
         kind: file
         url: https://raw.githubusercontent.com/moby/moby/master/api/docs/CHANGELOG.md
         pattern: "## (v[\\d.]+) API changes"
-        known: "v1.57"
+        known: "v1.58"
 
   domuspagina:
     docs: https://github.com/motom001/domuspagina
@@ -251,7 +251,7 @@ packages:
         kind: release
         repo: starkillerOG/reolink_aio
         compare: minor
-        known: "0.23"
+        known: "0.25"
 
   sftp:
     docs: https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02
@@ -270,7 +270,7 @@ packages:
         kind: commits
         repo: tvheadend/tvheadend
         path: src/api
-        known: "ef8ccd5ce0fe"
+        known: "05dfe99968dd"
 
   ugreen:
     docs: https://github.com/Tom-Bom-badil/home-assistant_ugreen-nas

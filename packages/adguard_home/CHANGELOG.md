@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- `adguard_home.querylog.list` filters blocked, allowed and rewritten queries by their reason, the way AdGuard Home asks for since 0.107.77; its API description no longer names the old filter since 1.0. Older versions are still asked the old way.
+
 ## 0.5.0
 
 - `service.items` and `service.sensors` name the address at which you open AdGuard Home in the browser (`address`), so that a program that watches a home can link to it. It is the address of the connection; one that only containers can reach is left out.

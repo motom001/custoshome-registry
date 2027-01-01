@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- `omada.clients.list` with `known` says which clients are online now and since when. The controller gives a connected client the start of its connection as "last seen", so a camera connected for a week looked as if it had been gone for a week.
+- With `known`, `query` and `hours` also find every client connected now, by IP address, vendor and model too; the search of the controller leaves these out. Without `known`, `query` also searches the model and the Wi-Fi network.
+
 ## 0.7.0
 
 - `service.sensors` names the gateways, switches and access points that are missing behind its numbers of connected devices (`affected`), each with its site. The ids are those of `service.items`.

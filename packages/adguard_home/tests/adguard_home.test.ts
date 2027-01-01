@@ -148,6 +148,9 @@ let addressSetting = "";
 let status: Record<string, unknown> = {};
 const answers: string[] = [];
 
+/** An AdGuard Home before 0.107.77: it leaves out the filter `reason`. */
+let oldQuerylog = false;
+
 beforeAll(async () => {
   server = createServer((req, res) => {
     asked.push(`${req.method} ${req.url}`);
@@ -182,6 +185,7 @@ beforeAll(async () => {
       ]);
     if (p === "/control/querylog") {
       const search = url.searchParams.get("search");
+      const reasons = url.searchParams.getAll("reason");
       const status = url.searchParams.get("response_status");
       if (search === "many")
         return json({
@@ -201,6 +205,8 @@ beforeAll(async () => {
         });
       let data: unknown[] = QUERYLOG.data;
       if (search) data = QUERYLOG.data.filter((q) => q.question.name.includes(search));
+      if (reasons.length && !oldQuerylog)
+        data = QUERYLOG.data.filter((q) => reasons.includes(q.reason));
       if (status === "blocked") data = QUERYLOG.data.filter((q) => q.reason.startsWith("Filtered"));
       return json({ ...QUERYLOG, data });
     }
@@ -437,16 +443,29 @@ describe("adguard_home package", () => {
     expect(all).toContain(
       "- 2026-12-13 10:14:00 192.0.2.31 asked time.example.org (AAAA): answered, from cache, 13 ms\n",
     );
-    expect(asked).toContain("GET /control/querylog?limit=30&response_status=all");
+    expect(asked).toContain("GET /control/querylog?limit=30");
     const blocked = await run("adguard_home.querylog.list", { status: "blocked", limit: 5 });
     expect(blocked).toContain("1 query, newest first:");
-    expect(asked).toContain("GET /control/querylog?limit=5&response_status=blocked");
+    expect(asked).toContain(
+      "GET /control/querylog?limit=5&reason=FilteredBlackList&reason=FilteredBlockedService",
+    );
+    expect(asked.some((a) => a.includes("response_status"))).toBe(false);
+    expect(await run("adguard_home.querylog.list", { status: "rewritten" })).toBe("No query fits.");
     expect(await run("adguard_home.querylog.list", { search: "nothing here&x=1" })).toBe(
       "No query fits.",
     );
-    expect(asked).toContain(
-      "GET /control/querylog?limit=30&response_status=all&search=nothing%20here%26x%3D1",
-    );
+    expect(asked).toContain("GET /control/querylog?limit=30&search=nothing%20here%26x%3D1");
+  });
+
+  it("filters the query log of an AdGuard Home that does not know reasons yet", async () => {
+    oldQuerylog = true;
+    try {
+      const blocked = await run("adguard_home.querylog.list", { status: "blocked", limit: 7 });
+      expect(blocked).toContain("1 query, newest first:");
+      expect(asked).toContain("GET /control/querylog?limit=7&response_status=blocked");
+    } finally {
+      oldQuerylog = false;
+    }
   });
 
   it("checks a domain and names the rule and list", async () => {

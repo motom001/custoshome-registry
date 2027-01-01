@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.1
+
+- `adguard_home.querylog.list` filtert blockierte, erlaubte und umgeschriebene Anfragen nach ihrem Grund, so wie AdGuard Home es seit 0.107.77 vorsieht; die Beschreibung der API nennt den alten Filter seit 1.0 nicht mehr. Ältere Versionen werden weiter auf dem alten Weg gefragt.
+
 ## 0.5.0
 
 - `service.items` und `service.sensors` nennen die Adresse, unter der du AdGuard Home im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann. Es ist die Adresse der Verbindung; eine, die nur Container erreichen, fehlt.

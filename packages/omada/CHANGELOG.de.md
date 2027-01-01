@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.7.1
+
+- `omada.clients.list` mit `known` sagt, welche Clients jetzt online sind und seit wann. Der Controller nennt bei einem verbundenen Client den Beginn der Verbindung als „zuletzt gesehen“; eine seit einer Woche verbundene Kamera sah dadurch aus, als wäre sie seit einer Woche weg.
+- Mit `known` finden `query` und `hours` auch jeden gerade verbundenen Client, auch nach IP-Adresse, Hersteller und Modell; die Suche des Controllers lässt diese aus. Ohne `known` durchsucht `query` auch das Modell und das WLAN.
+
 ## 0.7.0
 
 - `service.sensors` nennt die Gateways, Switches und Access Points, die bei den verbundenen Geräten fehlen (`affected`), jeweils mit dem Standort. Die Kennungen sind die aus `service.items`.

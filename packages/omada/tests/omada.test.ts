@@ -85,6 +85,7 @@ const CLIENTS = [
     port: 4,
     uptime: 90000,
     vendor: "Made-up Printers",
+    model: "Camera 2",
   },
   ...Array.from({ length: 100 }, (_, i) => ({
     mac: `CC-00-00-00-00-${i}`,
@@ -351,14 +352,25 @@ beforeAll(async () => {
           }),
         );
       if (url.pathname === `${site}/insight/clients`)
-        return paged([
-          {
-            mac: "DD-00-00-00-00-01",
-            name: "Old phone",
-            lastSeen: Date.UTC(2026, 10, 1, 8, 0),
-            ssid: "Home",
-          },
-        ]);
+        return paged(
+          [
+            {
+              mac: "DD-00-00-00-00-01",
+              name: "Old phone",
+              lastSeen: Date.UTC(2026, 10, 1, 8, 0),
+              ssid: "Home",
+            },
+            // Connected: "lastSeen" is the start of the connection.
+            {
+              mac: "BB-00-00-00-00-01",
+              name: "Laptop",
+              lastSeen: Date.UTC(2026, 9, 1, 8, 0),
+              ssid: "Home",
+            },
+          ].filter((c) =>
+            c.name.toLowerCase().includes(url.searchParams.get("searchKey")?.toLowerCase() ?? ""),
+          ),
+        );
       res.writeHead(404).end("{}");
     });
   });
@@ -577,11 +589,24 @@ describe("omada package", () => {
     expect(client).toContain("snr: 40");
     expect(client).toContain("blocked: no");
     expect(await run("omada.clients.list", { known: true, query: "phone" })).toBe(
-      "1 known client (online and offline, newest first):\n- Old phone (DD-00-00-00-00-01), Wi-Fi Home, last seen 2026-11-01 08:00 UTC\n",
+      "1 known client (online and offline):\n- Old phone (DD-00-00-00-00-01), Wi-Fi Home, last seen 2026-11-01 08:00 UTC\n",
     );
     expect(
       asked.some((a) => a.includes("insight/clients?sorts.lastSeen=desc&searchKey=phone")),
     ).toBe(true);
+  });
+
+  it("says which known clients are online, and finds them by IP address, vendor and model", async () => {
+    const line =
+      "- Laptop (BB-00-00-00-00-01), IP 192.168.0.50, Wi-Fi Home, online now, connected 2h 1min\n";
+    const known = (query: string) => run("omada.clients.list", { known: true, query });
+    const head = "1 known client (online and offline):\n";
+    expect(await known("laptop")).toBe(head + line);
+    expect(await known("192.168.0.50")).toBe(head + line);
+    const printer = await known("made-up printers");
+    expect(printer).toContain("- printer (BB-00-00-00-00-02), IP 192.168.0.60, wired, online now");
+    expect(await known("camera 2")).toContain("printer");
+    expect(await run("omada.clients.list", { query: "camera 2" })).toContain("printer");
   });
 
   it("reads settings and insights, and hides secrets", async () => {

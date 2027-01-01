@@ -807,33 +807,65 @@ static void answer_data(const char *key, const JValue *list) {
   end_arr();
 }
 
+/* The filters of the query log: the reasons AdGuard Home gives a query (`reason`, since 0.107.77), and the name of the
+ * same filter in older versions (`response_status`), which leave out a `reason` they do not know. */
+typedef struct {
+  const char *name, *old;
+  const char *reasons[4];
+} LogFilter;
+
+static const LogFilter LOG_FILTERS[] = {
+    {"blocked", "blocked", {"FilteredBlackList", "FilteredBlockedService"}},
+    {"allowlisted", "whitelisted", {"NotFilteredWhiteList"}},
+    {"rewritten", "rewritten", {"Rewrite", "RewriteEtcHosts", "RewriteRule"}},
+};
+
+static int fits_filter(const LogFilter *f, const char *reason) {
+  for (int i = 0; f->reasons[i]; i++)
+    if (!strcmp(f->reasons[i], reason)) return 1;
+  return 0;
+}
+
+static JValue *querylog_get(int limit, const char *search, const LogFilter *filter, int old, int32_t *status) {
+  Text path = {0};
+  add(&path, "/querylog?limit=%d", limit);
+  if (filter && old) add(&path, "&response_status=%s", filter->old);
+  for (int i = 0; filter && !old && filter->reasons[i]; i++) add(&path, "&reason=%s", filter->reasons[i]);
+  if (*search) {
+    add(&path, "&search=");
+    query_part(&path, search);
+  }
+  return get(path.s, status);
+}
+
 static int32_t querylog_list(const JValue *input) {
   int limit = (int)json_num(input, "limit", 30);
   if (limit < 1) limit = 1;
   if (limit > 200) limit = 200;
   const char *search = json_str(input, "search", "");
   const char *which = json_str(input, "status", "all");
-  const char *status_param = !strcmp(which, "blocked")       ? "blocked"
-                             : !strcmp(which, "allowlisted") ? "whitelisted"
-                             : !strcmp(which, "rewritten")   ? "rewritten"
-                                                             : "all";
+  const LogFilter *filter = NULL;
+  for (size_t i = 0; i < sizeof LOG_FILTERS / sizeof *LOG_FILTERS; i++)
+    if (!strcmp(which, LOG_FILTERS[i].name)) filter = &LOG_FILTERS[i];
   if (strlen(search) > 120) return problem("invalid_input", 0, "The search is too long.");
-  Text path = {0};
-  add(&path, "/querylog?limit=%d&response_status=%s", limit, status_param);
-  if (*search) {
-    add(&path, "&search=");
-    query_part(&path, search);
-  }
   int32_t status;
-  JValue *log = get(path.s, &status);
+  JValue *log = querylog_get(limit, search, filter, 0, &status);
   if (!log) return explain(status);
+  /* A row that does not fit: this version does not know `reason` and sent everything. */
+  JValue *first = filter ? json_get(log, "data") : NULL;
+  for (JValue *q = first && first->type == J_ARRAY ? first->child : NULL; q; q = q->next)
+    if (!fits_filter(filter, json_str(q, "reason", ""))) {
+      log = querylog_get(limit, search, filter, 1, &status);
+      if (!log) return explain(status);
+      break;
+    }
   filtering = get("/filtering/status", &status);
   JValue *list = json_get(log, "data");
   int n = count(list);
   Text t = {0};
   begin();
   d_opt("oldest", json_str(log, "oldest", NULL));
-  if (!n) add(&t, *search || strcmp(status_param, "all") ? "No query fits." : "The query log is empty.");
+  if (!n) add(&t, *search || filter ? "No query fits." : "The query log is empty.");
   else add(&t, "%d %s, newest first:\n", n, n == 1 ? "query" : "queries");
   int shown = 0;
   arr("queries");
