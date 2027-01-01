@@ -1,10 +1,10 @@
 # GitHub
 
-Lets your assistant read the security alerts and discussions of the GitHub repositories you list: code scanning alerts (CodeQL, Trivy …) with rule, place and history, Dependabot alerts with the affected and the fixed version, discussions with all comments and replies, and repository security advisories. It can comment in a discussion, reply, edit your own comments, edit security advisories, and, where you allow it, set security features, rulesets and GitHub Pages; every text is shown to you first and sent only after you confirmed it.
+Lets your assistant read the security alerts and discussions of the GitHub repositories of your token, or only those you choose: code scanning alerts (CodeQL, Trivy …) with rule, place and history, Dependabot alerts with the affected and the fixed version, discussions with all comments and replies, and repository security advisories. It can comment in a discussion, reply, edit your own comments, edit security advisories, and, where you allow it, set security features, rulesets and GitHub Pages; every text is shown to you first and sent only after you confirmed it.
 
 ## What it never does
 
-- **Reach another repository.** Only those of the settings, whatever the token could reach. Everything else is refused before GitHub is asked.
+- **Reach another repository.** With repositories chosen in the settings only those count, whatever the token could reach. Everything else is refused before GitHub is asked.
 - **Ask for a secret.** Secret scanning alerts can hold keys in plain text. The package asks GitHub to leave them out every time, and passes on only how many there are. Without the token right for these alerts it learns nothing about them.
 - **Delete anything, or run a free query.** Every request to GitHub is written in the package; there is no tool for REST or GraphQL of one's own.
 - **Show the token.** CustosHome keeps it sealed, hands it only to the package's code, and masks it in the request log.
@@ -12,7 +12,7 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
 ## Setting up
 
 1. On GitHub open **Settings → Developer settings → Personal access tokens → Fine-grained tokens → [Generate new token](https://github.com/settings/personal-access-tokens/new)**.
-2. Choose the owner of the repositories, an end date, and either **All repositories** or **Only select repositories**. With all of them you choose only in CustosHome which ones count, and a new repository needs no change of the token. With selected ones the token itself reaches less, should anybody get hold of it.
+2. Choose the owner of the repositories, an end date, and either **All repositories** or **Only select repositories**. With all of them a new repository counts by itself. With selected ones the token itself reaches less, should anybody get hold of it.
 3. Under **Repository permissions** set:
 
    | Right                          | Access         | For                                                                                                                                                                  |
@@ -32,14 +32,14 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
 
 4. In CustosHome open the package and set:
 
-| Setting                               | What                                                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused)                                                |
-| Allowed repositories                  | tick them under **Choose from a list**, or type one per line, such as `example-owner/example-app` or its address; at most 50 |
-| Warn before the token ends (days)     | 14 unless set                                                                                                                |
-| Allow dismissing and reopening alerts | off unless you switch it on                                                                                                  |
+| Setting                               | What                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused)                                                        |
+| Allowed repositories                  | **All repositories of the token**, or **Only chosen ones**: tick them under **Choose from a list**, or type one per line; at most 50 |
+| Warn before the token ends (days)     | 14 unless set                                                                                                                        |
+| Allow dismissing and reopening alerts | off unless you switch it on                                                                                                          |
 
-**The list** shows private repositories only when the token is set up for them. Public ones can stand there even when it is not; the connection test says so.
+**Which repositories the token has** GitHub does not say exactly: besides those it is set up for, it always names all your public ones. The list therefore shows them too. With "All repositories of the token" the reports for other programs (`github.service.…`) leave out a public repository that refuses its code scanning alerts while another one answers; the connection test shows every one. Archived repositories come last when there are more than 50. With more than 50 that are not archived, choose the ones you want.
 
 Save, then press **Test connection** below the settings (the button appears after the first save). It shows what the token can read in each repository and when it ends.
 

@@ -2,6 +2,7 @@
 
 ## 0.9.0
 
+- **Alle Repositorys des Tokens:** „Erlaubte Repositorys“ darf leer bleiben. Dann zählt jedes Repository, das GitHub für den Token nennt, auch neue. Eine Verbindung mit eingetragenen Namen behält genau diese, bis du es änderst.
 - **Aus einer Liste auswählen** unter „Erlaubte Repositorys“: Das Paket fragt GitHub, welche Repositorys es für den Token gibt, und zeigt sie zum Anhaken, private und archivierte gekennzeichnet. Von Hand eintragen geht weiterhin. Dafür braucht es ein CustosHome, das die Liste anbietet; ein älteres zeigt das Textfeld wie bisher.
 - Dafür erreicht das Paket auch `https://api.github.com/user/repos`; CustosHome fragt beim Aktualisieren deshalb nach deiner Zustimmung.
 

@@ -204,6 +204,10 @@ static void foreign(Text *t, const char *s, size_t max, int line) {
 static const char *token;
 static char *repos[REPOS_MAX];
 static int repo_count;
+/* No repository is entered: all that GitHub names for the token count. Public ones it names even when the token is not
+ * set up for them; `repo_public` tells which could be such. */
+static int all_repos;
+static int repo_public[REPOS_MAX];
 static int warn_days = 14;
 static int allow_alert_changes;
 static int allow_security_changes, allow_ruleset_changes, allow_pages_changes;
@@ -576,8 +580,7 @@ static int read_repos(const char *text, Text *why) {
     }
     repos[repo_count++] = p;
   }
-  if (!repo_count) puts_(why, "No repository is entered in the settings of the package");
-  return repo_count > 0;
+  return 1;
 }
 
 /* The repository the input names: owner/name, or the name alone when it fits one entry. NULL with *why set. */
@@ -2314,6 +2317,9 @@ static int32_t access_check(void) {
   else
     puts_(&t, "GitHub names no end date, so the token most likely does not expire; "
               "https://github.com/settings/personal-access-tokens shows it.\n");
+  if (all_repos)
+    puts_(&t, "No repository is entered in the settings, so all that GitHub names for the token count. GitHub also names "
+              "public ones the token is not set up for; those refuse everything below.\n");
   add(&t, "Repositories of this connection (%d):\n%s", repo_count, str(&lines));
   add(&t, "Dismissing and reopening code scanning alerts: switched %s in the settings.\n",
       allow_alert_changes ? "on" : "off");
@@ -2325,6 +2331,8 @@ static int32_t access_check(void) {
 /* ---- The repositories to choose from in the settings (action "lookup" of the ABI) ---- */
 
 #define LOOKUP_PAGES 10
+/* Without repositories of others the person only helps with: a fine-grained token cannot be set up for those. */
+#define REPOS_QUERY "per_page=100&sort=full_name&affiliation=owner,organization_member"
 /* Room in the result of 64,000 characters for the last entry and the hints; enough for several hundred repositories. */
 #define LOOKUP_ROOM 62000
 
@@ -2343,7 +2351,7 @@ static int32_t lookup_failed(const char *text, const char *de) {
 /* The form asks before it is saved, so the list of the settings plays no part: only the token counts. */
 static int32_t lookup_repos(void) {
   Text t = {0};
-  char query[600] = "per_page=100&sort=full_name";
+  char query[600] = REPOS_QUERY;
   int more = 0;
   puts_(&t, "{\"entries\":[");
   for (int page = 0, n = 0; *query; page++) {
@@ -2719,6 +2727,16 @@ static void finding_of(Finding *to, int kind, const JValue *v) {
   free(detail.s);
 }
 
+/* With all repositories of the token GitHub also names public ones the token is not set up for, and does not say which. The
+ * rights of a token are the same in each of its repositories: where a public one refuses code scanning and another one
+ * answers, the token is not set up for the first. It then stays out instead of being reported as not readable. */
+static int not_covered(int i) {
+  if (!all_repos || !repo_public[i] || findings[CODE][i].state != DENIED) return 0;
+  for (int k = 0; k < repo_count; k++)
+    if (findings[CODE][k].state == OPEN) return 1;
+  return 0;
+}
+
 static int time_is_up(void) { return time(NULL) - began >= FINDINGS_UNTIL; }
 
 /* 0: nothing was learned, the last answer stays; -1: and the others would fail alike. 1: *f is new. `first`: with no
@@ -2829,6 +2847,7 @@ static int32_t service_items(void) {
   load_findings();
   service_begin("items");
   for (int i = 0; i < repo_count; i++) {
+    if (not_covered(i)) continue;
     const RepoState *r = &repo_states[i];
     char id[300], detail[100];
     snprintf(id, sizeof id, "github:%s", repos[i]);
@@ -2919,7 +2938,7 @@ static void put_sensors(void) {
   service_begin("sensors");
   for (int i = 0; i < repo_count; i++) {
     const RepoState *r = &repo_states[i];
-    if (!r->found) continue;
+    if (!r->found || not_covered(i)) continue;
     char item[300], id[340], name[300], de[300];
     snprintf(item, sizeof item, "github:%s", repos[i]);
     const struct {
@@ -2949,6 +2968,7 @@ static void put_sensors(void) {
 
 static int32_t service_sensors(void) {
   load_repo_states(1);
+  if (all_repos) recall_findings(CODE); /* for not_covered */
   service_fit(put_sensors);
   if (service_out.cut) {
     repo_in_names = 0;
@@ -2962,7 +2982,7 @@ static int32_t service_sensors(void) {
 static void put_security(void) {
   service_begin("sensors");
   for (int i = 0; i < repo_count; i++) {
-    if (!repo_states[i].found || repo_states[i].archived) continue;
+    if (!repo_states[i].found || repo_states[i].archived || not_covered(i)) continue;
     for (int k = 0; k < KINDS; k++) {
       const Findings *f = &findings[k][i];
       /* Only code scanning is expected to be readable; the other rights are optional. */
@@ -2992,6 +3012,84 @@ static int32_t service_security(void) {
     service_fit(put_security);
   }
   return service_send(nothing_read());
+}
+
+/* ---- All repositories of the token ---- */
+
+static void add_repo(const char *name, int is_public) {
+  if (repo_count == REPOS_MAX || listed(name)) return;
+  repo_public[repo_count] = is_public;
+  repos[repo_count++] = strdup(name);
+}
+
+/* The list of the last call that worked, so that an outage of GitHub is told for each repository. */
+static int recall_repos(const char *key, const char *mark) {
+  if (basis_store_read(key, (int32_t)strlen(key)) <= 0) return 0;
+  size_t len;
+  char *s = read_answer(&len);
+  const JValue *kept = json_parse(s, len);
+  free(s);
+  if (strcmp(json_str(kept, "token", ""), mark)) return 0;
+  for (JValue *r = items_of(kept, "repos"); r; r = r->next)
+    if (r->type == J_STRING && *r->string && valid_repo(r->string + 1)) add_repo(r->string + 1, *r->string == '+');
+  return repo_count > 0;
+}
+
+static void keep_repos(const char *key, const char *mark) {
+  Text t = {0};
+  add(&t, "{\"token\":\"%s\",\"repos\":[", mark);
+  for (int i = 0; i < repo_count; i++) add(&t, "%s\"%c%s\"", i ? "," : "", repo_public[i] ? '+' : '-', repos[i]);
+  puts_(&t, "]}");
+  if (basis_store_read(key, (int32_t)strlen(key)) > 0) {
+    size_t len;
+    const char *before = read_answer(&len);
+    if (len == t.len && !memcmp(before, t.s, len)) return;
+  }
+  basis_store_write(key, (int32_t)strlen(key), t.s, (int32_t)t.len);
+}
+
+/* Archived repositories only fill up what room is left: nothing happens in them any more. */
+static int read_all_repos(Text *why) {
+  char key[200], mark[20], query[600] = REPOS_QUERY;
+  const JValue *archived[REPOS_MAX];
+  int archived_count = 0, active = 0;
+  all_repos = 1;
+  snprintf(key, sizeof key, "repos/%s", instance_id);
+  token_mark(mark, sizeof mark);
+  for (int page = 0; *query && page < LOOKUP_PAGES; page++) {
+    Text path = {0};
+    add(&path, "/user/repos?%s", query);
+    Answer a = http("GET", path.s, NULL);
+    if (a.status != 200 || !a.json || a.json->type != J_ARRAY) {
+      while (repo_count) repos[--repo_count] = NULL;
+      if (recall_repos(key, mark)) return 1;
+      puts_(why, "The repositories of the token cannot be read: ");
+      problem(why, &a, "Metadata: read");
+      return 0;
+    }
+    for (JValue *r = a.json->child; r; r = r->next) {
+      const char *name = json_str(r, "full_name", "");
+      if (!valid_repo(name)) continue;
+      if (!json_true(r, "archived")) {
+        active++;
+        add_repo(name, !json_true(r, "private"));
+      } else if (archived_count < REPOS_MAX) archived[archived_count++] = r;
+    }
+    snprintf(query, sizeof query, "%s", a.next);
+  }
+  if (active > REPOS_MAX) {
+    add(why, "GitHub names more than %d repositories for this token, and a connection takes at most %d; choose them under "
+             "\"Allowed repositories\" in the settings of the package", REPOS_MAX, REPOS_MAX);
+    return 0;
+  }
+  for (int i = 0; i < archived_count; i++)
+    add_repo(json_str(archived[i], "full_name", ""), !json_true(archived[i], "private"));
+  if (!repo_count) {
+    puts_(why, "GitHub names no repository for this token; set the token up for at least one");
+    return 0;
+  }
+  keep_repos(key, mark);
+  return 1;
 }
 
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
@@ -3036,7 +3134,7 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   if (strncmp(token, "github_pat_", 11))
     return refuse("The token in the settings is not a fine-grained one (they start with github_pat_). A classic token reaches every repository, so this package does not take it.");
   Text why = {0};
-  if (!read_repos(json_str(settings, "repos", ""), &why)) {
+  if (!read_repos(json_str(settings, "repos", ""), &why) || (!repo_count && !read_all_repos(&why))) {
     puts_(&why, ".");
     return failed(&why);
   }

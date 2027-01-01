@@ -2,6 +2,7 @@
 
 ## 0.9.0
 
+- **All repositories of the token:** "Allowed repositories" may stay empty. Then every repository GitHub names for the token counts, new ones too. A connection with names keeps exactly those until you change it.
 - **Choose from a list** under "Allowed repositories": the package asks GitHub which repositories there are for the token and shows them to tick, private and archived ones marked. Typing by hand stays possible. It needs a CustosHome that offers the list; an older one shows the text field as before.
 - For this the package also reaches `https://api.github.com/user/repos`, so CustosHome asks for your consent when you update.
 
