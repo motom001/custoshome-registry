@@ -2173,6 +2173,8 @@ static int32_t network_change(const JValue *input) {
 #define CONTROLLER "omada:controller"
 /* The newest firmware is one question per device; more than this many would take too long. */
 #define FIRMWARE_MAX 60
+/* So are the Wi-Fi networks of an access point; those of further ones stay unknown. */
+#define AP_NETWORKS_MAX 60
 
 /* The controller as the one item when it cannot be read; why is in `problem`. */
 static int32_t service_unreadable(const char *question) {
@@ -2317,6 +2319,103 @@ static void affected_network_devices(const JValue *devices, const char *type, in
   service_affected_end();
 }
 
+/* All rows of a list, or NULL when some are missing: a count over a part would be too low. */
+static JValue *get_whole(const char *path) {
+  JValue *all = get_all(path);
+  double n = 0;
+  for (JValue *r = all ? all->child : NULL; r; r = r->next) n++;
+  return n < rows_total ? NULL : all;
+}
+
+/* Is a Wi-Fi network switched on? 1 or 0; -1: the controller does not say. */
+static int network_on(const JValue *x) {
+  const JValue *on = json_get(x, "ssidEnable");
+  if (!on) on = json_get(x, "enable");
+  return !on ? -1 : on->type == J_TRUE;
+}
+
+/* How many clients are connected to this access point; -1: unknown. */
+static int ap_clients(const JValue *site, const JValue *ap) {
+  char path[300];
+  snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/clients", omada_id, site_id(site));
+  JValue *clients = once(path, get_whole);
+  if (!clients) return -1;
+  int n = 0;
+  for (JValue *c = clients->child; c; c = c->next) {
+    if (!json_true(c, "wireless")) continue;
+    const char *mac = json_str(c, "apMac", "");
+    n += *mac ? mac_eq(mac, json_str(ap, "mac", "")) : !strcmp(json_str(c, "apName", ""), json_str(ap, "name", "?"));
+  }
+  return n;
+}
+
+/* How many Wi-Fi networks this access point sends; -1: unknown. Its own list says what is switched on for it, also
+ * for a network that is switched off for the whole site, so both have to say "on". */
+static int ap_networks(const JValue *site, const JValue *ap) {
+  char path[400];
+  snprintf(path, sizeof path, "/openapi/v2/%s/sites/%s/wireless-network/ssids", omada_id, site_id(site));
+  JValue *all = once(path, get_whole);
+  if (!all) return -1;
+  snprintf(path, sizeof path, "/openapi/v2/%s/sites/%s/aps/%s/override", omada_id, site_id(site),
+           json_str(ap, "mac", ""));
+  JValue *own = json_get(json_get(once(path, get), "result"), "ssidOverrides");
+  if (!own || own->type != J_ARRAY) return -1;
+  int n = 0;
+  for (JValue *x = own->child; x; x = x->next) {
+    const char *id = json_str(x, "ssidId", "");
+    for (JValue *a = all->child; a; a = a->next) {
+      if (strcmp(json_str(a, "id", json_str(a, "ssidId", "?")), id)) continue;
+      int here = network_on(x), site_wide = network_on(a);
+      if (here < 0 || site_wide < 0) return -1;
+      n += here && site_wide;
+      break;
+    }
+  }
+  return n;
+}
+
+/* Two sensors per access point, unknown for one that is not connected. They come last: in a very large network those
+ * that no longer fit into the answer are left out, and no other sensor is lost. */
+static void put_access_points(void) {
+  int asked = 0;
+  EACH_SITE(s, NULL) {
+    char path[300];
+    snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/devices", omada_id, site_id(s));
+    JValue *devices = once(path, get_all);
+    for (JValue *d = devices ? devices->child : NULL; d; d = d->next) {
+      const char *mac = json_str(d, "mac", ""), *ap = json_str(d, "name", mac);
+      if (strcmp(json_str(d, "type", ""), "ap") || !safe_part(mac)) continue;
+      size_t len = service_out.len;
+      int count = service_out.count;
+      int connected = json_num(d, "status", -1) == 1;
+      int clients = connected ? ap_clients(s, d) : -1;
+      int networks = connected && asked++ < AP_NETWORKS_MAX ? ap_networks(s, d) : -1;
+      char item[120], id[150], text[300], name[400], de[400];
+      snprintf(item, sizeof item, "omada:%s", mac);
+      snprintf(id, sizeof id, "%s/clients", item);
+      snprintf(text, sizeof text, "Connected clients of %s", ap);
+      named(name, sizeof name, text, s);
+      snprintf(text, sizeof text, "Verbundene Clients von %s", ap);
+      named(de, sizeof de, text, s);
+      service_number(id, item, name, de, clients >= 0, clients, NULL, NULL);
+      snprintf(id, sizeof id, "%s/wifi_networks", item);
+      snprintf(text, sizeof text, "Wi-Fi networks %s sends", ap);
+      named(name, sizeof name, text, s);
+      snprintf(text, sizeof text, "WLANs, die %s sendet", ap);
+      named(de, sizeof de, text, s);
+      service_number(id, item, name, de, networks >= 0, networks, NULL, NULL);
+      /* 200: room for the end of the answer. */
+      if (service_out.cut || service_out.len + 200 > SERVICE_MAX) {
+        service_out.len = len;
+        service_out.s[len] = 0;
+        service_out.count = count;
+        service_out.cut = 0;
+        return;
+      }
+    }
+  }
+}
+
 static void put_sensors(void) {
   service_begin_at("sensors", service_browser(address));
   EACH_SITE(s, NULL) {
@@ -2376,6 +2475,7 @@ static void put_sensors(void) {
         service_number(id, line, name, de, json_get(p, "loss") != NULL, json_num(p, "loss", 0), "%", NULL);
       }
   }
+  if (!service_out.cut) put_access_points();
 }
 
 static int32_t service_sensors(const JValue *input) {

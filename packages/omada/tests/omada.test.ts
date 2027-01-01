@@ -11,7 +11,7 @@ import {
   readCode,
 } from "@basis-app/packages";
 import { serviceProblems } from "../../../scripts/service.ts";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
  * The omada package in the real runner of @basis-app/packages, against a made-up Omada controller with the paths of
@@ -96,6 +96,13 @@ const CLIENTS = [
     apName: "AP attic",
   })),
 ];
+
+/** Access points, clients and answers that only the test of the single access points adds. */
+let moreDevices: unknown[] = [];
+let moreClients: unknown[] = [];
+let clientsMissing = 0;
+let siteNetworks: unknown[] | null = null;
+const ownNetworks: Record<string, unknown> = {};
 
 let server: Server;
 let controller: string;
@@ -194,8 +201,23 @@ beforeAll(async () => {
           }),
         );
       if (url.pathname === `${base}/sites`) return paged([{ siteId: SITE, name: "Home" }]);
-      if (url.pathname === `${base}/sites/${SITE}/devices`) return paged(DEVICES);
-      if (url.pathname === `${base}/sites/${SITE}/clients`) return paged(CLIENTS);
+      if (url.pathname === `${base}/sites/${SITE}/devices`)
+        return paged([...DEVICES, ...moreDevices]);
+      if (url.pathname === `${base}/sites/${SITE}/clients`) {
+        const rows = [...CLIENTS, ...moreClients];
+        return json(
+          ok({
+            totalRows: rows.length + clientsMissing,
+            currentPage: page,
+            currentSize: size,
+            data: rows.slice((page - 1) * size, page * size),
+          }),
+        );
+      }
+      if (url.pathname === `/openapi/v2/${ID}/sites/${SITE}/wireless-network/ssids` && siteNetworks)
+        return paged(siteNetworks);
+      const own = url.pathname.match(/^\/openapi\/v2\/.*\/aps\/([^/]+)\/override$/)?.[1];
+      if (own && ownNetworks[own]) return json(ok(ownNetworks[own]));
       if (url.pathname === `${base}/sites/${SITE}/dashboard/overview-diagram`)
         return json(
           ok({
@@ -477,7 +499,7 @@ describe("omada package", () => {
     const sensors = await tools.get("omada.service.sensors")!.run({});
     expect(serviceProblems("sensors", sensors.data)).toEqual([]);
     const values = (sensors.data as { sensors: Array<Record<string, unknown>> }).sensors;
-    expect(values.map((s) => s.value)).toEqual([102, 1, 101, 0, 1, 1, 1, true, 12, 0]);
+    expect(values.map((s) => s.value)).toEqual([102, 1, 101, 0, 1, 1, 1, true, 12, 0, null, null]);
     expect(values[6]!.normal).toEqual({ min: 2 });
     expect(values.slice(3, 8).map((s) => s.affected)).toEqual([
       undefined,
@@ -499,6 +521,112 @@ describe("omada package", () => {
       ["Clients in Guests", 0],
     ]);
     expect(JSON.stringify([data, sensors.data])).not.toMatch(/Clients in|IoT/);
+  });
+
+  describe("per access point", () => {
+    const ap = (n: number, status = 1) => ({
+      mac: `AA-00-00-00-01-${String(n).padStart(2, "0")}`,
+      name: `AP ${n}`,
+      type: "ap",
+      status,
+    });
+    const networks = (...on: Array<boolean | undefined>) => ({
+      ssidOverrides: on.map((ssidEnable, i) => ({
+        ssidId: `ssid${i + 1}`,
+        ssidName: `Made-up network ${i + 1}`,
+        ssidPassword: "made-up-wifi-key",
+        ssidEnable,
+      })),
+    });
+    const sensors = async () => {
+      const { data } = await tools.get("omada.service.sensors")!.run({});
+      expect(serviceProblems("sensors", data)).toEqual([]);
+      expect(JSON.stringify(data)).not.toMatch(/Made-up network|made-up-wifi-key/);
+      return (data as { sensors: Array<Record<string, unknown>> }).sensors;
+    };
+    const perAp = async () =>
+      Object.fromEntries(
+        (await sensors())
+          .filter((s) => /\/(clients|wifi_networks)$/.test(String(s.id)) && /AA-/.test(`${s.id}`))
+          .map((s) => [String(s.id).replace("omada:AA-00-00-00-", ""), s.value]),
+      );
+
+    beforeEach(() => {
+      moreDevices = [ap(1), ap(2), ap(3, 3)];
+      moreClients = [
+        { mac: "EE-1", wireless: true, apMac: "aa:00:00:00:01:01", apName: "Another name" },
+        { mac: "EE-2", wireless: true, apName: "AP 1" },
+        { mac: "EE-3", wireless: false, apName: "AP 1" },
+      ];
+      siteNetworks = [
+        { id: "ssid1", name: "Made-up network 1", ssidEnable: true },
+        { id: "ssid2", name: "Made-up network 2", ssidEnable: true },
+        { id: "ssid3", name: "Made-up network 3", ssidEnable: false },
+      ];
+      // The list of an access point calls a network "on" that is off for the whole site, as the real controller does.
+      ownNetworks[ap(1).mac] = networks(true, true, true);
+      ownNetworks[ap(2).mac] = networks(true, false, true);
+    });
+    afterEach(() => {
+      moreDevices = [];
+      moreClients = [];
+      clientsMissing = 0;
+      siteNetworks = null;
+      for (const mac of Object.keys(ownNetworks)) delete ownNetworks[mac];
+    });
+
+    it("counts clients and sent networks, null where it is not connected", async () => {
+      expect(await perAp()).toEqual({
+        "00-03/clients": null,
+        "00-03/wifi_networks": null,
+        "01-01/clients": 2,
+        "01-01/wifi_networks": 2,
+        "01-02/clients": 0,
+        "01-02/wifi_networks": 1,
+        "01-03/clients": null,
+        "01-03/wifi_networks": null,
+      });
+      const one = (await sensors()).find((s) => s.id === "omada:AA-00-00-00-01-01/clients")!;
+      expect(one).toMatchObject({
+        item: "omada:AA-00-00-00-01-01",
+        name: "Connected clients of AP 1",
+        name_de: "Verbundene Clients von AP 1",
+      });
+      expect(one).not.toHaveProperty("normal");
+    });
+
+    it("says null, not 0, for what the controller does not say", async () => {
+      clientsMissing = 5;
+      delete ownNetworks[ap(1).mac];
+      ownNetworks[ap(2).mac] = networks(undefined, true);
+      const values = await perAp();
+      expect(values["01-01/clients"]).toBeNull();
+      expect(values["01-01/wifi_networks"]).toBeNull();
+      expect(values["01-02/wifi_networks"]).toBeNull();
+      siteNetworks = null;
+      ownNetworks[ap(2).mac] = networks(true);
+      expect((await perAp())["01-02/wifi_networks"]).toBeNull();
+    });
+
+    it("asks a bounded number of questions, and keeps the other sensors in a very large network", async () => {
+      const many = Array.from({ length: 400 }, (_, i) => ({
+        ...ap(i),
+        mac: `AB-00-00-00-00-${i}`,
+        name: `AP ${i} ${"ü".repeat(60)}`,
+      }));
+      moreDevices = many;
+      for (const d of many) ownNetworks[d.mac] = networks(true);
+      const before = asked.length;
+      const all = await sensors();
+      const questions = asked.slice(before);
+      expect(questions.filter((q) => q.includes("/override")).length).toBe(60);
+      expect(questions.length).toBeLessThan(80);
+      expect(all.find((s) => s.id === `omada:${SITE}/clients`)!.value).toBe(102);
+      const shown = all.filter((s) => String(s.id).endsWith("/wifi_networks"));
+      expect(shown.length).toBeGreaterThan(60);
+      expect(shown.slice(1, 61).every((s) => s.value === 1)).toBe(true);
+      expect(shown.slice(61).every((s) => s.value === null)).toBe(true);
+    });
   });
 
   it("lists network devices", async () => {
