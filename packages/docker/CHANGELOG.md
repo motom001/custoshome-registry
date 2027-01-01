@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+
+- `service.sensors` says how many images no container uses (`docker:images_unused`), counted like `images.list` with `unused: true`, and names the 20 largest with size and date. `docker:images_unused_size` is their size together in GB; removing them frees less, because images share layers. Neither has a normal range: unused images are no fault.
+
 ## 0.12.0
 
 - `service.items` passes on the labels by which an app says who it is (`labels`): `de.basis-app.schema`, `de.basis-app.id`, `org.opencontainers.image.title` and `org.opencontainers.image.source`, unchanged and only those that are set. Never any other label, because labels can hold secrets. When the answer would be too large, it comes without labels.

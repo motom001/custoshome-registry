@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.13.0
+
+- `service.sensors` nennt, wie viele Images kein Container nutzt (`docker:images_unused`), gezählt wie in `images.list` mit `unused: true`, und die 20 größten davon mit Größe und Datum. `docker:images_unused_size` ist ihre Größe zusammen in GB; beim Löschen wird weniger frei, weil Images Schichten teilen. Beide haben keinen Normalbereich, denn ungenutzte Images sind keine Störung.
+
 ## 0.12.0
 
 - `service.items` gibt die Etiketten weiter, mit denen eine App sagt, wer sie ist (`labels`): `de.basis-app.schema`, `de.basis-app.id`, `org.opencontainers.image.title` und `org.opencontainers.image.source`, unverändert und nur, wenn sie gesetzt sind. Nie ein anderes Etikett, denn Etiketten können Geheimnisse enthalten. Würde die Antwort zu groß, kommt sie ohne Etiketten.

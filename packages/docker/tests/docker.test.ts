@@ -11,7 +11,7 @@ import {
   readCode,
 } from "@basis-app/packages";
 import { serviceProblems } from "../../../scripts/service.ts";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
  * The docker package in the real runner of @basis-app/packages, against a made-up Docker API. Made-up data only.
@@ -170,6 +170,8 @@ const USERS = [
   { Names: ["/weather"], Image: "example/weather:1.2", ImageID: id("b"), State: "exited" },
 ];
 let manyImages = false;
+/** Further images beside MANY_IMAGES; null: the proxy refuses the list of images. */
+let moreImages: object[] | null = [];
 // For the state of the service: every state a container can be in, and a container whose tag moved on.
 const labels = (service: string, more: object = {}) => ({
   "com.docker.compose.project": "garden",
@@ -308,7 +310,11 @@ beforeAll(async () => {
         Config: { Image: "ghcr.io/example/garden:next", Env: ["KEY=made-up-secret-1"] },
       });
     if (manyImages && url.pathname === "/containers/json") return json(USERS);
-    if (manyImages && url.pathname === "/images/json") return json(MANY_IMAGES);
+    if (manyImages && url.pathname === "/images/json") {
+      if (moreImages) return json([...MANY_IMAGES, ...moreImages]);
+      res.statusCode = 403;
+      return json({ message: "refused by the proxy" });
+    }
     if (url.pathname === "/containers/json")
       return json(
         url.searchParams.get("all") === "1"
@@ -482,7 +488,7 @@ describe("docker package", () => {
       expect(serviceProblems("sensors", sensors.data)).toEqual([]);
       const values = (sensors.data as { sensors: Array<{ value: number; affected?: object[] }> })
         .sensors;
-      expect(values.map((x) => x.value)).toEqual([2, 2, 1]);
+      expect(values.map((x) => x.value)).toEqual([2, 2, 1, 0, 0]);
       // The same ids as in service.items.
       expect(values.map((x) => x.affected)).toEqual([
         undefined,
@@ -497,6 +503,8 @@ describe("docker package", () => {
             detail: expect.stringContaining("(unhealthy)"),
           },
         ],
+        [],
+        undefined,
       ]);
     } finally {
       states = false;
@@ -1061,9 +1069,82 @@ describe("unused images", () => {
     removing = true;
     deleted.length = 0;
   });
+  afterEach(() => {
+    moreImages = [];
+  });
   afterAll(() => {
     manyImages = false;
     removing = false;
+  });
+  const sensors = async () => {
+    const answer = await tools.get("docker.service.sensors")!.run({});
+    expect(answer.failed).toBeFalsy();
+    expect(serviceProblems("sensors", answer.data)).toEqual([]);
+    const all = (answer.data as { sensors: Array<{ id: string; affected?: object[] }> }).sensors;
+    const one = (id: string) => all.find((s) => s.id === id)!;
+    return { count: one("docker:images_unused"), size: one("docker:images_unused_size") };
+  };
+
+  it("counts them as a sensor like images.list, the largest first, without a normal range", async () => {
+    moreImages = [
+      image("7", [], { Size: 1_234_000_000 }),
+      image("8", ["<none>:<none>"], {
+        RepoDigests: ["example/moved@sha256:2"],
+        Size: 300_000_000,
+      }),
+    ];
+    const { count, size } = await sensors();
+    expect(count).toEqual({
+      id: "docker:images_unused",
+      item: "docker:engine",
+      name: "Images no container uses",
+      name_de: "Images, die kein Container nutzt",
+      value: (await list({ unused: true })).data.images.length,
+      unit: null,
+      affected: [
+        // Neither tag nor repository: its short id.
+        { id: "7".repeat(64), name: "7".repeat(12), detail: "1.2 GB, 2025-12-06" },
+        { id: "8".repeat(64), name: "example/moved", detail: "300.0 MB, 2025-12-06" },
+        { id: "c".repeat(64), name: "ghcr.io/example/garden", detail: "100.0 MB, 2025-12-06" },
+        { id: "d".repeat(64), name: "example/old:1", detail: "100.0 MB, 2025-12-06" },
+        { id: "e".repeat(64), name: "example/refused:1", detail: "100.0 MB, 2025-12-06" },
+        {
+          id: "f".repeat(64),
+          name: "example/two:1, example/two:latest",
+          detail: "100.0 MB, 2025-12-06",
+        },
+      ],
+    });
+    expect(size).toEqual({
+      id: "docker:images_unused_size",
+      item: "docker:engine",
+      name: "Size of the unused images",
+      name_de: "Speicher der ungenutzten Images",
+      value: 1.93,
+      unit: "GB",
+    });
+  });
+
+  it("names the 20 largest in the sensor and still counts all", async () => {
+    moreImages = Array.from({ length: 30 }, (_, n) =>
+      image("0", [`example/many:${n}`], {
+        Id: `sha256:${String(n).padStart(64, "0")}`,
+        Size: 200_000_000 + n * 1_000_000,
+      }),
+    );
+    const { count } = await sensors();
+    expect(count).toMatchObject({ value: 34 });
+    expect(count.affected!.map((a) => (a as { name: string }).name)).toEqual(
+      Array.from({ length: 20 }, (_, n) => `example/many:${29 - n}`),
+    );
+  });
+
+  it("says that the numbers of the images are unknown when Docker does not list them", async () => {
+    moreImages = null;
+    const { count, size } = await sensors();
+    expect(count).toMatchObject({ value: null });
+    expect(count).not.toHaveProperty("affected");
+    expect(size).toMatchObject({ value: null, unit: "GB" });
   });
 
   it("names who uses an image, by its id and also when the container is stopped", async () => {
