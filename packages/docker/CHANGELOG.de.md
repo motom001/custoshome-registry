@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.13.1
+
+- Aktualisieren lässt sich jeder Container außer CustosHome selbst, auch der Reverse Proxy. Gesperrte Werkzeuge öffnen sich unter Berechtigungen in ihrer eigenen Zeile oder weiter oben für das ganze Paket. Es braucht das CustosHome-Image vom selben Tag oder neuer.
+
 ## 0.13.0
 
 - `service.sensors` nennt, wie viele Images kein Container nutzt (`docker:images_unused`), gezählt wie in `images.list` mit `unused: true`, und die 20 größten davon mit Größe und Datum. `docker:images_unused_size` ist ihre Größe zusammen in GB; beim Löschen wird weniger frei, weil Images Schichten teilen. Beide haben keinen Normalbereich, denn ungenutzte Images sind keine Störung.

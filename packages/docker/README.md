@@ -40,19 +40,19 @@ Every tool but `containers.logs` also answers as structured JSON (`data`, the MC
 
 ## Remove unused images
 
-Old versions pile up with every update. To let your assistant clear them, allow **delete** for `docker.images.remove` under **Rights**, in the row of this tool: allowing the whole package does not open it. Then ask, for example: "Which Docker images does nothing use any more? Remove the ones without a name."
+Old versions pile up with every update. To let your assistant clear them, allow **delete** for `docker.images.remove` under **Rights**, in the row of this tool or further up, for the whole package. Then ask, for example: "Which Docker images does nothing use any more? Remove the ones without a name."
 
 The preview lists every image with name, age and size, and the confirmation removes exactly this list, at most 100 at once. An image of a container, running or stopped, always stays: the package leaves it out, CustosHome refuses it, and nothing is ever forced. That is also why an image with several tags stays. An image with a tag can usually be pulled again; one you built yourself, or an old version without a tag, may be gone for good. The freed space is less than the sizes together, because images share layers.
 
 ## Update a container
 
-For programs such as DomusVigil, or your assistant. Allow the steps under **Rights**, each in its own row, best set to ask: then every step waits for your yes.
+For programs such as DomusVigil, or your assistant. Allow the steps under **Rights**, each in its own row or all together further up, best set to ask: then every step waits for your yes.
 
 1. `images.pull` fetches another version of the image the container already uses.
 2. `containers.replace` moves the container to it. Ports, volumes, networks and variables stay. The old container is kept, stopped, as `<name>-custoshome-old`; if the new one does not start, the old one runs again.
 3. When the new version runs well, `containers.forget` removes the old container. If not, `containers.restore` brings it back.
 
-Each step runs in the background, `updates.list` says when it is done. Whether the new version works well, nobody checks for you here. Back up first: data the new version changed do not go back. If the compose file names a fixed version, change it there too, otherwise the next `docker compose up` goes back to it. CustosHome itself and the reverse proxy stay out of reach; more in [docs/deploy.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.md#update-a-container) of CustosHome. It works only for the Docker whose socket is mounted into CustosHome. An image that needs a sign-in at its registry cannot be pulled this way.
+Each step runs in the background, `updates.list` says when it is done. Whether the new version works well, nobody checks for you here. Back up first: data the new version changed do not go back. If the compose file names a fixed version, change it there too, otherwise the next `docker compose up` goes back to it. CustosHome itself stays out of reach; more in [docs/deploy.md](https://github.com/motom001/custoshome/blob/main/docs/deploy.md#update-a-container) of CustosHome. It works only for the Docker whose socket is mounted into CustosHome. An image that needs a sign-in at its registry cannot be pulled this way.
 
 ## Good to know
 

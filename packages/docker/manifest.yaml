@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, und stellt Container auf eine andere Version ihres Images um, sobald du es unter Berechtigungen erlaubst.
-version: 0.13.0
+version: 0.13.1
 author:
   name: Thomas Meissner
   github: motom001
@@ -157,8 +157,8 @@ code:
       title: Remove unused images
       de:
         title: Ungenutzte Images löschen
-        description: "Löscht die genannten Images endgültig; du siehst vorher Name, Alter und Größe jedes einzelnen. Ein Image, das ein Container nutzt, laufend oder gestoppt, bleibt immer. Für KI-Assistenten gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
-      description: "Removes the given images for good. The preview shows name, age and size of each; show the whole list to the person, and remove only after they agreed. Take the ids from images.list with unused true, and ask about images with a tag, which the person may want to keep. An image a container uses, running or stopped, always stays. Locked for AI assistants until the person allows it under Rights, in the row of this tool."
+        description: "Löscht die genannten Images endgültig; du siehst vorher Name, Alter und Größe jedes einzelnen. Ein Image, das ein Container nutzt, laufend oder gestoppt, bleibt immer. Für KI-Assistenten gesperrt, bis du es unter Berechtigungen in der Zeile dieses Werkzeugs oder weiter oben erlaubst."
+      description: "Removes the given images for good. The preview shows name, age and size of each; show the whole list to the person, and remove only after they agreed. Take the ids from images.list with unused true, and ask about images with a tag, which the person may want to keep. An image a container uses, running or stopped, always stays. Locked for AI assistants until the person allows it under Rights, in the row of this tool or further up."
       kind: write
       rights: [D]
       assistant: none
@@ -177,8 +177,8 @@ code:
       title: Pull an image
       de:
         title: Image laden
-        description: "Lädt eine andere Version des Images, das ein Container schon nutzt, nie ein fremdes. Der Container läuft unverändert weiter. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
-      description: "Pulls another version of the image a container already uses, never a foreign one. The container keeps running as it is. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+        description: "Lädt eine andere Version des Images, das ein Container schon nutzt, nie ein fremdes. Der Container läuft unverändert weiter. Gesperrt, bis du es unter Berechtigungen in der Zeile dieses Werkzeugs oder weiter oben erlaubst."
+      description: "Pulls another version of the image a container already uses, never a foreign one. The container keeps running as it is. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool or further up."
       kind: write
       rights: [C]
       assistant: none
@@ -203,8 +203,8 @@ code:
       title: Move a container to another image
       de:
         title: Container auf anderes Image umstellen
-        description: "Stellt einen Container auf eine geladene Version seines Images um. Alle übrigen Einstellungen und die Volumes bleiben, der alte Container bleibt gestoppt aufgehoben. Startet der neue nicht, läuft der alte wieder. CustosHome selbst und der Reverse Proxy sind ausgenommen. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
-      description: "Moves a running container to a version of its image that images.pull has fetched. Every other setting and the volumes stay, the old container is kept, stopped. If the new one does not start, the old one runs again. Never for CustosHome itself or the reverse proxy. Data the new version changes do not go back: back up first, and check afterwards whether the container runs well. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+        description: "Stellt einen Container auf eine geladene Version seines Images um. Alle übrigen Einstellungen und die Volumes bleiben, der alte Container bleibt gestoppt aufgehoben. Startet der neue nicht, läuft der alte wieder. CustosHome selbst ist ausgenommen. Gesperrt, bis du es unter Berechtigungen in der Zeile dieses Werkzeugs oder weiter oben erlaubst."
+      description: "Moves a running container to a version of its image that images.pull has fetched. Every other setting and the volumes stay, the old container is kept, stopped. If the new one does not start, the old one runs again. Never for CustosHome itself. Data the new version changes do not go back: back up first, and check afterwards whether the container runs well. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool or further up."
       kind: write
       rights: [U]
       assistant: none
@@ -229,8 +229,8 @@ code:
       title: Bring back the old container
       de:
         title: Alten Container zurückholen
-        description: "Holt nach einer Umstellung den aufgehobenen alten Container zurück und entfernt den neuen. Daten, die die neue Version geändert hat, bleiben geändert. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
-      description: "Brings back the old container that containers.replace kept, and removes the new one. Data the new version changed stay changed. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+        description: "Holt nach einer Umstellung den aufgehobenen alten Container zurück und entfernt den neuen. Daten, die die neue Version geändert hat, bleiben geändert. Gesperrt, bis du es unter Berechtigungen in der Zeile dieses Werkzeugs oder weiter oben erlaubst."
+      description: "Brings back the old container that containers.replace kept, and removes the new one. Data the new version changed stay changed. Runs in the background: updates.list says when it is done. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool or further up."
       kind: write
       rights: [U]
       assistant: none
@@ -249,8 +249,8 @@ code:
       title: Remove the kept old container
       de:
         title: Aufgehobenen alten Container entfernen
-        description: "Entfernt den alten Container, den eine Umstellung aufgehoben hat, sobald der neue läuft. Danach gibt es keinen Weg zurück. Volumes und Image bleiben. Gesperrt, bis du es unter Berechtigungen in der eigenen Zeile dieses Werkzeugs erlaubst."
-      description: "Removes the old container that containers.replace kept, once the new one runs. After that there is no way back. Its volumes and its image stay. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool."
+        description: "Entfernt den alten Container, den eine Umstellung aufgehoben hat, sobald der neue läuft. Danach gibt es keinen Weg zurück. Volumes und Image bleiben. Gesperrt, bis du es unter Berechtigungen in der Zeile dieses Werkzeugs oder weiter oben erlaubst."
+      description: "Removes the old container that containers.replace kept, once the new one runs. After that there is no way back. Its volumes and its image stay. Locked for AI assistants and API keys until the person allows it under Rights, in the row of this tool or further up."
       kind: write
       rights: [D]
       assistant: none
