@@ -6,7 +6,7 @@ description: Reads code scanning and Dependabot alerts, discussions, security ad
 de:
   name: GitHub
   description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Security Advisories und Einstellungen deiner GitHub-Repositorys. Kommentiert und bearbeitet erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo du es erlaubst. Liest keine Secret-Scanning-Warnungen, löscht nie.
-version: 0.6.0
+version: 0.7.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -690,8 +690,8 @@ code:
       title: "State of the repositories"
       de:
         title: "Zustand der Repositorys"
-        description: "Sagt für jedes eingetragene Repository, ob es offene Dependabot-Warnungen hat, wie viele davon kritisch oder hoch, oder warum das nicht bekannt ist. Für Programme wie DomusVigil, die einen Haushalt überwachen."
-      description: "Says for every listed repository whether it has open Dependabot alerts, how many of them critical or high, or why that is not known. In the shared language of service.items.list."
+        description: "Sagt für jedes eingetragene Repository, ob es offene Dependabot- oder Code-Scanning-Warnungen hat, wie viele davon kritisch oder hoch, oder warum das nicht bekannt ist. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says for every listed repository whether it has open Dependabot or code scanning alerts, how many of them critical or high, or why that is not known. In the shared language of service.items.list."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: service.sensors
@@ -700,5 +700,13 @@ code:
         title: "Zahlen der Repositorys"
         description: "Zählt je eingetragenem Repository offene Dependabot-Warnungen, offene Pull Requests, davon die älter als 7 Tage, offene Issues, davon die jünger als 24 Stunden, und die neuen Issues der letzten 7 Tage. Nennt die Warnungen und die alten Pull Requests. Braucht die Token-Rechte Pull requests: read und Issues: read; ohne sie ist der Wert unbekannt."
       description: "Counts open Dependabot alerts, open pull requests, those older than 7 days, open issues, those younger than 24 hours, and the new issues of the last 7 days of every listed repository. Names the alerts and the old pull requests. Needs the token rights Pull requests: read and Issues: read; without them the value is unknown. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.security
+      title: "Security findings of the repositories"
+      de:
+        title: "Sicherheitsbefunde der Repositorys"
+        description: "Zählt je eingetragenem Repository die offenen Code-Scanning-Warnungen des Standard-Branches und nennt sie, die schwersten zuerst. Liest sie etwa alle zehn Minuten neu, damit häufiges Fragen die Grenze von GitHub nicht aufbraucht. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Counts the open code scanning alerts of the default branch of every listed repository and names them, the most severe first. Reads them anew about every ten minutes, so that asking often does not use up the limit of GitHub. In the shared language of service.sensors.list."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

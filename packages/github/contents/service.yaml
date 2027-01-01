@@ -2,6 +2,11 @@
 # schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
 - { key: "service.items:1", name: "State of the repositories", tool: service.items }
 - { key: "service.sensors:1", name: "Numbers of the repositories", tool: service.sensors }
+- {
+    key: "service.sensors:1",
+    name: "Security findings of the repositories",
+    tool: service.security,
+  }
 - key: "service.help.not_reachable:1"
   name: "GitHub does not answer"
   means: "CustosHome does not reach GitHub, so nothing is known about the repositories."
@@ -112,3 +117,41 @@
     steps:
       - "Dem Token auf GitHub das Recht „Dependabot alerts: Read“ geben."
       - "Die Verbindung in CustosHome noch einmal testen."
+- key: "service.help.code_scanning_alerts:1"
+  name: "Open code scanning alerts"
+  means: "A scanner such as CodeQL or Trivy found at least one weak spot in the repository that nobody has looked after yet."
+  steps:
+    - "Open the code scanning alerts of the repository, the critical ones first."
+    - "Fix the place in the code, or update the image or package it comes from."
+    - "Dismiss an alert that does not apply, with a reason."
+  de:
+    name: "Offene Code-Scanning-Warnungen"
+    means: "Ein Scanner wie CodeQL oder Trivy hat im Repository mindestens eine Schwachstelle gefunden, um die sich noch niemand gekümmert hat."
+    steps:
+      - "Die Code-Scanning-Warnungen des Repositorys öffnen, die kritischen zuerst."
+      - "Die Stelle im Code beheben oder das Image oder Paket aktualisieren, aus dem sie kommt."
+      - "Eine Warnung, die nicht zutrifft, mit Begründung schließen."
+- key: "service.help.code_scanning_not_readable:1"
+  name: "Code scanning alerts not readable"
+  means: "The token may not read the code scanning alerts of this repository, so it is unknown whether there are any."
+  steps:
+    - 'Give the token the right "Code scanning alerts: Read" on GitHub.'
+    - "Wait about ten minutes; CustosHome then asks again by itself."
+  de:
+    name: "Code-Scanning-Warnungen nicht lesbar"
+    means: "Der Token darf die Code-Scanning-Warnungen dieses Repositorys nicht lesen. Ob es welche gibt, ist deshalb unbekannt."
+    steps:
+      - "Dem Token auf GitHub das Recht „Code scanning alerts: Read“ geben."
+      - "Etwa zehn Minuten warten, CustosHome fragt dann von selbst noch einmal."
+- key: "service.help.code_scanning_not_read:1"
+  name: "Code scanning alerts not read yet"
+  means: "GitHub has not answered yet about the code scanning alerts of this repository. That is normal for a few minutes after the start, with many repositories."
+  steps:
+    - "Wait a few minutes; CustosHome asks again by itself."
+    - "If it stays, look at githubstatus.com for an outage."
+  de:
+    name: "Code-Scanning-Warnungen noch nicht gelesen"
+    means: "GitHub hat zu den Code-Scanning-Warnungen dieses Repositorys noch nicht geantwortet. Bei vielen Repositorys ist das in den ersten Minuten normal."
+    steps:
+      - "Ein paar Minuten warten, CustosHome fragt von selbst noch einmal."
+      - "Bleibt es dabei, auf githubstatus.com nach einer Störung sehen."

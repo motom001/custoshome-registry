@@ -35,6 +35,9 @@ let asked: Asked[] = [];
 let settings: Record<string, unknown> = {};
 /** Overrides of a test: the first that answers wins. */
 let special: ((a: Asked) => Reply | undefined) | undefined;
+/** What GitHub says about the code scanning alerts when `service.*` asks; those tests set it. */
+let scanning: ((a: Asked) => Reply) | undefined;
+let store: ReturnType<typeof memoryStore>;
 let ends: string | undefined;
 let tools: Map<string, PackageToolHandle>;
 let runner: PackageRunner;
@@ -357,6 +360,7 @@ beforeAll(async () => {
     throw new Error("Build the module first: WASI_SDK=… bash code/build.sh in packages/github");
   }
   logger = memoryLogger();
+  store = memoryStore();
   runner = new PackageRunner({
     app,
     accounts: {
@@ -365,7 +369,7 @@ beforeAll(async () => {
       paused: async () => false,
       call: async () => ({ status: 403, body: new Uint8Array() }),
     },
-    store: memoryStore(),
+    store,
     logger,
     limits: { seconds: 20 },
     refusals: { limit: 1000 },
@@ -381,7 +385,8 @@ beforeAll(async () => {
         ...(url.pathname === "/graphql" ? { body: JSON.parse(raw) } : {}),
       };
       asked.push(a);
-      const r = special?.(a) ?? github(a);
+      const scan = a.path.includes("/code-scanning/alerts?") ? scanning?.(a) : undefined;
+      const r = scan ?? special?.(a) ?? github(a);
       if (r.fail) throw new Error("socket hang up");
       return new Response(r.status === 204 ? null : JSON.stringify(r.json ?? null), {
         status: r.status ?? 200,
@@ -402,6 +407,7 @@ beforeAll(async () => {
 beforeEach(() => {
   asked = [];
   special = undefined;
+  scanning = undefined;
   ends = inDays(200);
   settings = { token: TOKEN, repos: `${APP}\nhttps://github.com/${LIB}/\n`, warn_days: 14 };
 });
@@ -449,7 +455,7 @@ const framed = (text: string) => {
 };
 
 describe("github package", () => {
-  it("offers fifteen read tools and eight write tools with a preview, the alert change locked", () => {
+  it("offers sixteen read tools and eight write tools with a preview, the alert change locked", () => {
     const all = [...tools.values()].map((t) => [t.name.slice(7), t.kind, Boolean(t.preview)]);
     expect(all).toEqual([
       ["access.check", "read", false],
@@ -475,6 +481,7 @@ describe("github package", () => {
       ["pages.set", "write", true],
       ["service.items", "read", false],
       ["service.sensors", "read", false],
+      ["service.security", "read", false],
     ]);
     // Locked for AI assistants until its own row is allowed; `level: none` would lock the only admin out for good (#84).
     const change = tools.get("github.code_scanning.change")!;
@@ -492,6 +499,14 @@ describe("github package", () => {
   });
 
   describe("service 1", () => {
+    const KEPT = "packages.data.github";
+    const queries = () => asked.filter((a) => a.path === "/graphql");
+    const scans = () => asked.filter((a) => a.path.includes("/code-scanning/"));
+    const none: Reply = { status: 404, json: { message: "no analysis found" } };
+    beforeEach(async () => {
+      scanning = () => none;
+      await store.set(KEPT, undefined);
+    });
     let number = 0;
     const ago = (days: number, state = "OPEN") => ({
       state,
@@ -512,8 +527,9 @@ describe("github package", () => {
       old: { nodes: [ago(9), ago(6)] },
       vulnerabilityAlerts: { totalCount: 0, nodes: [] },
     };
-    const service = async (question: "items" | "sensors") => {
-      const r = (await call(`service.${question}`)) as unknown as {
+    const service = async (tool: "items" | "sensors" | "security") => {
+      const question = tool === "items" ? "items" : "sensors";
+      const r = (await call(`service.${tool}`)) as unknown as {
         failed?: true;
         data: Record<string, Array<Record<string, unknown>>>;
       };
@@ -561,8 +577,8 @@ describe("github package", () => {
           },
         ],
       });
-      expect(asked).toHaveLength(1);
-      expect(asked[0]!.body!.query).toContain(
+      expect(queries()).toHaveLength(1);
+      expect(queries()[0]!.body!.query).toContain(
         'repository(owner:"example-owner",name:"example-app"',
       );
       const sensors = await service("sensors");
@@ -667,7 +683,12 @@ describe("github package", () => {
         new_issues_24h: 100,
         old_pulls: 101,
       });
-      expect(asked.map((a) => a.body!.variables?.after)).toEqual([undefined, 'i"1', "i2", "p1"]);
+      expect(queries().map((a) => a.body!.variables?.after)).toEqual([
+        undefined,
+        'i"1',
+        "i2",
+        "p1",
+      ]);
       // The list ends at 100, the number does not.
       const old = (await service("sensors")).list.find((s) => String(s.id).endsWith("/old_pulls"))!;
       expect([old.value, (old.affected as object[]).length]).toEqual([101, 100]);
@@ -681,7 +702,7 @@ describe("github package", () => {
       // The state of the repositories needs no count, so it asks once.
       asked = [];
       await service("items");
-      expect(asked).toHaveLength(1);
+      expect(queries()).toHaveLength(1);
     });
 
     it("fits the numbers of fifty repositories into one answer", async () => {
@@ -742,7 +763,214 @@ describe("github package", () => {
         },
       });
       expect((await service("items")).list.every((i) => i.status === "ok")).toBe(true);
-      expect(asked).toHaveLength(3);
+      expect(queries()).toHaveLength(3);
+    });
+
+    describe("code scanning", () => {
+      const two = (a: object = good, b: object = good) => {
+        special = () => ({ json: { data: { r0: a, r1: b } } });
+      };
+      const found = (n: number, severity: string | null, more: object = {}) =>
+        alert(n, {
+          rule: {
+            id: "js/xss",
+            description: "Cross-site scripting",
+            severity: "warning",
+            security_severity_level: severity,
+          },
+          ...more,
+        });
+      const reasons = async () => (await service("items")).list.map((i) => [i.status, i.reasons]);
+      const security = async () => (await service("security")).list;
+      /** Makes what is kept older by so many seconds. */
+      const later = async (seconds: number) => {
+        const all = (await store.get(KEPT)) as Record<string, string>;
+        const aged = Object.entries(all).map(([key, value]) => {
+          const kept = JSON.parse(Buffer.from(value, "base64").toString());
+          for (const r of Object.values<Record<string, number>>(kept.repos)) {
+            r.at! -= seconds;
+            r.next! -= seconds;
+          }
+          return [key, Buffer.from(JSON.stringify(kept)).toString("base64")];
+        });
+        await store.set(KEPT, Object.fromEntries(aged));
+      };
+
+      it("counts the open alerts over all pages and names them, the most severe first", async () => {
+        two();
+        scanning = (a) => {
+          if (a.path.startsWith(`/repos/${LIB}/`)) return { json: [] };
+          if (a.path.includes("page=2"))
+            return { json: [found(100, "medium"), found(101, "critical"), found(102, null)] };
+          return {
+            json: Array.from({ length: 100 }, (_, i) => found(i + 1, i === 6 ? "high" : "medium")),
+            headers: { link: `<https://api.github.com/repositories/9/x?page=2>; rel="next"` },
+          };
+        };
+        expect(await reasons()).toEqual([
+          ["degraded", [{ id: "code_scanning_alerts", detail: "102 open, 1 critical, 1 high" }]],
+          ["ok", []],
+        ]);
+        expect(scans().map((a) => a.path)).toEqual([
+          `/repos/${APP}/code-scanning/alerts?state=open&per_page=100`,
+          `/repos/${APP}/code-scanning/alerts?page=2`,
+          `/repos/${LIB}/code-scanning/alerts?state=open&per_page=100`,
+        ]);
+        const [app, lib] = await security();
+        // Number 100 stood on both pages and counts once.
+        expect(app).toMatchObject({
+          id: `github:${APP}/code_scanning`,
+          item: `github:${APP}`,
+          value: 102,
+          normal: { max: 0 },
+        });
+        const affected = app!.affected as { id: string; detail: string }[];
+        expect(affected).toHaveLength(100);
+        expect(affected[0]).toEqual({
+          id: "101",
+          name: "Cross-site scripting",
+          detail: "critical, src/page.ts:12-14",
+          link: `https://github.com/${APP}/security/code-scanning/101`,
+        });
+        expect(affected.slice(1, 4).map((e) => [e.id, e.detail.split(",")[0]])).toEqual([
+          ["7", "high"],
+          ["100", "medium"],
+          ["99", "medium"],
+        ]);
+        expect(lib).toMatchObject({ value: 0, affected: [] });
+      });
+
+      it("tells switched off, a missing right and none open apart", async () => {
+        const alerts = { totalCount: 1, nodes: [severity("HIGH")] };
+        two({ ...good, vulnerabilityAlerts: alerts });
+        const dependabot = { id: "dependabot_alerts", detail: "1 open, 0 critical, 1 high" };
+        scanning = (a) =>
+          a.path.includes(APP)
+            ? {
+                status: 403,
+                json: { message: "Resource not accessible by personal access token" },
+              }
+            : none;
+        expect(await reasons()).toEqual([
+          ["degraded", [dependabot, { id: "code_scanning_not_readable" }]],
+          ["ok", []],
+        ]);
+        expect((await security()).map((s) => [s.id, s.value, s.affected])).toEqual([
+          [`github:${APP}/code_scanning`, null, undefined],
+        ]);
+        await later(601);
+        scanning = (a) =>
+          a.path.includes(APP)
+            ? { json: [found(5, "high")] }
+            : {
+                status: 403,
+                json: { message: "Code scanning is not enabled for this repository." },
+              };
+        expect(await reasons()).toEqual([
+          [
+            "degraded",
+            [dependabot, { id: "code_scanning_alerts", detail: "1 open, 0 critical, 1 high" }],
+          ],
+          ["ok", []],
+        ]);
+      });
+
+      it("asks GitHub again after ten minutes, not with every call", async () => {
+        two();
+        scanning = () => ({ json: [found(1, "high")] });
+        for (const tool of ["items", "security", "items"] as const) await service(tool);
+        expect(scans()).toHaveLength(2);
+        await later(599);
+        await service("items");
+        expect(scans()).toHaveLength(2);
+        await later(2);
+        await service("items");
+        expect(scans()).toHaveLength(4);
+        // Another token may see something else.
+        settings = { ...settings, token: `${TOKEN}other` };
+        await service("items");
+        expect(scans()).toHaveLength(6);
+        expect(JSON.stringify(await store.get(KEPT))).not.toContain(TOKEN);
+      });
+
+      it("keeps the last answer through a failure for an hour, then says that it is unknown", async () => {
+        two();
+        scanning = () => ({ json: [found(1, "high")] });
+        await service("items");
+        const open = { id: "code_scanning_alerts", detail: "1 open, 0 critical, 1 high" };
+        scanning = () => ({ status: 502, json: {} });
+        await later(700);
+        asked = [];
+        expect(await reasons()).toEqual(Array(2).fill(["degraded", [open]]));
+        await service("security");
+        // Not with every call while it fails.
+        expect(scans()).toHaveLength(2);
+        await later(3000);
+        expect(await reasons()).toEqual(
+          Array(2).fill(["unknown", [{ id: "code_scanning_not_read" }]]),
+        );
+        expect((await security()).map((s) => s.value)).toEqual([null, null]);
+      });
+
+      it("stops at the rate limit, and leaves archived repositories alone", async () => {
+        two();
+        scanning = () => ({ status: 403, json: {}, headers: { "x-ratelimit-remaining": "0" } });
+        expect(await reasons()).toEqual(
+          Array(2).fill(["unknown", [{ id: "code_scanning_not_read" }]]),
+        );
+        expect(scans()).toHaveLength(1);
+        await store.set(KEPT, undefined);
+        asked = [];
+        two({ ...good, isArchived: true }, { ...good, isArchived: true });
+        expect(await reasons()).toEqual(Array(2).fill(["ok", []]));
+        expect(await security()).toEqual([]);
+        expect(scans()).toEqual([]);
+      });
+
+      it("never gives a number that is too small", async () => {
+        settings = { ...settings, repos: APP };
+        special = () => ({ json: { data: { r0: good } } });
+        let n = 0;
+        scanning = () => ({
+          json: Array.from({ length: 100 }, () => found(++n, "low")),
+          headers: { link: `<https://api.github.com/repositories/9/x?page=${n}>; rel="next"` },
+        });
+        expect(await reasons()).toEqual([
+          [
+            "degraded",
+            [
+              {
+                id: "code_scanning_alerts",
+                detail: "at least 3000 open, 0 critical, 0 high",
+              },
+            ],
+          ],
+        ]);
+        expect(scans()).toHaveLength(30);
+        expect((await security())[0]).toMatchObject({ value: null });
+      });
+
+      it("fits fifty repositories with many alerts into one answer", async () => {
+        settings = {
+          ...settings,
+          repos: Array.from({ length: 50 }, (_, i) => `example-owner/example-app-${i}`).join("\n"),
+        };
+        special = (a) => ({
+          json: {
+            data: Object.fromEntries(
+              [...a.body!.query.matchAll(/(r\d+):repository/g)].map((m) => [m[1], good]),
+            ),
+          },
+        });
+        scanning = () => ({ json: Array.from({ length: 60 }, (_, i) => found(i + 1, "high")) });
+        const { failed, list } = await service("security");
+        expect(failed).toBeUndefined();
+        expect(list.map((s) => s.value)).toEqual(Array(50).fill(60));
+        expect(list.every((s) => (s.affected as object[] | undefined)?.length !== 0)).toBe(true);
+        expect(scans()).toHaveLength(50);
+        await service("items");
+        expect(scans()).toHaveLength(50);
+      });
     });
   });
 

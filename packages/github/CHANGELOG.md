@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- `service.items` also reports open code scanning alerts (CodeQL, Trivy …): a repository with open ones is no longer "ok", and the answer says how many there are and how many of them are critical or high. A missing token right or an answer still to come is said as such.
+- New tool `service.security`: counts the open code scanning alerts of every listed repository and names them, the most severe first, each with severity, place and a link to its page. It needs the token right Code scanning alerts: read.
+- CustosHome reads these alerts about every ten minutes, so that a program may ask every minute without using up the hourly limit of the token.
+
 ## 0.6.0
 
 - `service.sensors` names the entries behind its numbers (`affected`): the open Dependabot alerts with package and severity, and the open pull requests older than 7 days with title and age in days, each with a link to its page. At most 100 per number, fewer with many repositories; the number stays whole.
