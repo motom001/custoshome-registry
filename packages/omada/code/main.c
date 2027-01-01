@@ -523,6 +523,15 @@ static int32_t devices_list(const JValue *input) {
   return finish(&head);
 }
 
+/* Whether a client fits `query`: part of its name, host name, IP, MAC address, vendor, model or Wi-Fi network. */
+static int client_fits(const JValue *c, const char *query) {
+  static const char *const fields[] = {"name", "hostName", "ip", "mac", "vendor", "model", "ssid"};
+  if (!query || !*query) return 1;
+  for (size_t i = 0; i < sizeof fields / sizeof *fields; i++)
+    if (contains(json_str(c, fields[i], ""), query)) return 1;
+  return 0;
+}
+
 static int32_t clients_list(const JValue *input) {
   const char *wanted = json_str(input, "site", NULL);
   const char *query = json_str(input, "query", NULL);
@@ -540,10 +549,7 @@ static int32_t clients_list(const JValue *input) {
     }
     for (JValue *c = clients->child; c; c = c->next) {
       const char *name = json_str(c, "name", json_str(c, "hostName", json_str(c, "mac", "?")));
-      if (query && !contains(name, query) && !contains(json_str(c, "hostName", ""), query) &&
-          !contains(json_str(c, "ip", ""), query) && !contains(json_str(c, "mac", ""), query) &&
-          !contains(json_str(c, "vendor", ""), query))
-        continue;
+      if (!client_fits(c, query)) continue;
       int wireless = json_true(c, "wireless");
       if (wireless_only && (wireless_only->type == J_TRUE) != wireless) continue;
       count++;
@@ -1283,6 +1289,36 @@ static int32_t clients_get(const JValue *input) {
   return finish(&t);
 }
 
+/* One line of the known clients. `now` is its row among the connected clients, or NULL when it is offline: the known
+ * list gives a connected client the start of its connection as "lastSeen", which reads as if it were long gone. */
+static void known_line(Text *t, const JValue *c, const JValue *now) {
+  add(t, "- %s (%s)", client_name(c), json_str(c, "mac", "?"));
+  const char *v = json_str(now, "ip", json_str(c, "ip", ""));
+  if (*v) add(t, ", IP %s", v);
+  v = json_str(c, "ssid", "");
+  if (*v) add(t, ", Wi-Fi %s", v);
+  else if (json_get(c, "wireless") && !json_true(c, "wireless")) add(t, ", wired");
+  if (now) {
+    add(t, ", online now");
+    if (json_get(now, "uptime")) {
+      add(t, ", connected ");
+      duration_text(t, json_num(now, "uptime", -1));
+    }
+  } else if (json_get(c, "lastSeen")) {
+    add(t, ", last seen ");
+    time_text(t, json_num(c, "lastSeen", 0));
+  }
+  if (json_true(c, "guest")) add(t, ", guest");
+  if (json_true(c, "block") || json_true(c, "blocked")) add(t, ", blocked");
+  add(t, "\n");
+}
+
+static const JValue *row_with_mac(const JValue *rows, const char *mac) {
+  for (const JValue *c = rows ? rows->child : NULL; c; c = c->next)
+    if (*mac && mac_eq(json_str(c, "mac", ""), mac)) return c;
+  return NULL;
+}
+
 static int32_t clients_known(const JValue *input) {
   const char *wanted = json_str(input, "site", NULL);
   const char *query = json_str(input, "query", NULL);
@@ -1306,27 +1342,27 @@ static int32_t clients_known(const JValue *input) {
       add(&t, "Site %s: %s\n", json_str(s, "name", "?"), problem);
       continue;
     }
+    char online_path[300];
+    snprintf(online_path, sizeof online_path, "/openapi/v1/%s/sites/%s/clients", omada_id, site_id(s));
+    JValue *online = get_all(online_path);
+    if (!online)
+      add(&t, "Site %s: who is online now cannot be read (%s), so \"last seen\" may be the start of a connection.\n",
+          json_str(s, "name", "?"), problem);
+    /* Connected clients the controller's own search leaves out: it knows neither IP address nor model, and the time
+     * range goes by the start of the connection. */
+    for (JValue *c = online ? online->child : NULL; c; c = c->next) {
+      if (!client_fits(c, query) || row_with_mac(rows, json_str(c, "mac", ""))) continue;
+      count++;
+      known_line(&t, c, c);
+    }
     for (JValue *c = rows->child; c; c = c->next) {
       count++;
-      add(&t, "- %s (%s)", client_name(c), json_str(c, "mac", "?"));
-      const char *v = json_str(c, "ip", "");
-      if (*v) add(&t, ", IP %s", v);
-      v = json_str(c, "ssid", "");
-      if (*v) add(&t, ", Wi-Fi %s", v);
-      else if (json_get(c, "wireless") && !json_true(c, "wireless")) add(&t, ", wired");
-      if (json_get(c, "lastSeen")) {
-        add(&t, ", last seen ");
-        time_text(&t, json_num(c, "lastSeen", 0));
-      }
-      if (json_true(c, "guest")) add(&t, ", guest");
-      if (json_true(c, "block") || json_true(c, "blocked")) add(&t, ", blocked");
-      add(&t, "\n");
+      known_line(&t, c, row_with_mac(online, json_str(c, "mac", "")));
     }
   }
   if (!count && !t.len) return none("No known client fits.");
   Text head = {0};
-  add(&head, "%d known %s (online and offline, newest first):\n%s", count, count == 1 ? "client" : "clients",
-      t.s ? t.s : "");
+  add(&head, "%d known %s (online and offline):\n%s", count, count == 1 ? "client" : "clients", t.s ? t.s : "");
   head.cut |= t.cut;
   return finish(&head);
 }
