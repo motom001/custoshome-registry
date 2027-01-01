@@ -31,6 +31,7 @@ IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
 #include "service.h"
+#include "service_affected.h"
 
 /* The result may hold at most 64,000 characters; keep room for the closing line. */
 #define RESULT_MAX 60000
@@ -1747,25 +1748,48 @@ static int32_t service_items(void) {
   return service_send(0);
 }
 
-static int32_t service_sensors(void) {
-  int32_t status;
-  JValue *list = get_json("/containers/json?all=1", &status);
-  if (!list || list->type != J_ARRAY) return engine_unreadable("sensors", status);
+static int is_running(const JValue *c) { return !strcmp(json_str(c, "State", ""), "running"); }
+static int is_stopped(const JValue *c) { return !is_running(c); }
+static int is_ill(const JValue *c) { return is_running(c) && unhealthy(c); }
+
+/* All containers, for put_sensors. */
+static JValue *every_container;
+
+/* Names the containers a sensor counts, by the ids they have in service.items. Docker has no page to open. */
+static void affected_containers(int (*counts)(const JValue *)) {
+  service_affected_begin();
+  for (JValue *c = every_container->child; c; c = c->next) {
+    if (one_off(c) || of_update(c) || !counts(c)) continue;
+    char id[300];
+    container_id(c, id, sizeof id);
+    service_affect(id, first_name(c), json_str(c, "Status", json_str(c, "State", NULL)), NULL, NULL);
+  }
+  service_affected_end();
+}
+
+static void put_sensors(void) {
   int running = 0, stopped = 0, ill = 0;
-  for (JValue *c = list->child; c; c = c->next) {
+  for (JValue *c = every_container->child; c; c = c->next) {
     if (one_off(c) || of_update(c)) continue;
-    if (strcmp(json_str(c, "State", ""), "running")) stopped++;
-    else {
-      running++;
-      ill += unhealthy(c);
-    }
+    running += is_running(c);
+    stopped += is_stopped(c);
+    ill += is_ill(c);
   }
   service_begin("sensors");
   service_number("docker:running", ENGINE, "Running containers", "Laufende Container", 1, running, NULL, NULL);
   service_number("docker:stopped", ENGINE, "Containers that do not run", "Container, die nicht laufen", 1, stopped, NULL,
                  NULL);
+  affected_containers(is_stopped);
   service_number("docker:unhealthy", ENGINE, "Containers that report a problem", "Container, die ein Problem melden", 1,
                  ill, NULL, "{\"max\":0}");
+  affected_containers(is_ill);
+}
+
+static int32_t service_sensors(void) {
+  int32_t status;
+  every_container = get_json("/containers/json?all=1", &status);
+  if (!every_container || every_container->type != J_ARRAY) return engine_unreadable("sensors", status);
+  service_fit(put_sensors);
   return service_send(0);
 }
 

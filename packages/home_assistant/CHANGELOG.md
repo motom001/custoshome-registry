@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- `service.sensors` counts devices as Home Assistant does: `registry_devices` are the devices that are not disabled, `unreachable_devices` those of which every active entity is unavailable. `devices` and `unreachable` count entities, as before, and are now called so. A limit you set for them stays; for devices, set one on the new values.
+- `service.sensors` names the entries behind its numbers (`affected`), each with the way to its page: devices not reachable with their room, integrations that do not load with the error, waiting updates with the new version, open repairs with their severity. An integration named after a mail address appears by its type, and addresses in an error text lose their sign-in and query.
+
 ## 0.8.0
 
 - `service.items` and `service.sensors` name the address at which you open Home Assistant in the browser (`address`), so that a program that watches a home can link to it: the external address set in Home Assistant, else the internal one, else the address of the connection. An address only containers can reach is left out.

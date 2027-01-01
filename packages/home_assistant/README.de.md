@@ -42,7 +42,7 @@ Das Paket liest die REST-API und die WebSocket-API von Home Assistant (`/api/web
 | `home_assistant.automations.change`  | Automationen, Skripte und Szenen anlegen, ändern und löschen, bis zu 50 auf einmal; Automationen ein- und ausschalten; sie ausführen                                                         |
 | `home_assistant.api.change`          | jeder weitere Befehl der WebSocket-API oder POST und DELETE der REST-API                                                                                                                     |
 | `home_assistant.service.items`       | sagt, ob Home Assistant läuft, ob Integrationen nicht laden oder eine ernste Reparatur offen ist, welche Version läuft und welches Update Home Assistant selbst meldet                       |
-| `home_assistant.service.sensors`     | zählt wartende Updates, offene Reparaturen, Integrationen, die nicht laden, Geräte und nicht erreichbare Geräte                                                                              |
+| `home_assistant.service.sensors`     | zählt wartende Updates, offene Reparaturen, Integrationen, die nicht laden, Geräte und nicht erreichbare Geräte und nennt sie; zählt außerdem Entitäten                                      |
 
 - **Viele auf einmal:** eine Vorschau und eine Bestätigung für die ganze Liste. Was es schon gibt, wird nicht doppelt angelegt, dieselbe Liste kann also noch einmal kommen; ein Eintrag, der scheitert, wird genannt und hält die anderen nicht auf.
 - **Löschen** zeigt, welche Automationen, Skripte und Szenen den Eintrag nutzen. Rückgängig macht es nur ein Backup von Home Assistant; leg vorher eines an (Aktion `backup.create` oder `backup.create_automatic` über `home_assistant.home.change`).

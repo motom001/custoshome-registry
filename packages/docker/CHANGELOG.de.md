@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.11.0
+
+- `service.sensors` nennt die Container hinter seinen Zahlen (`affected`): welche nicht laufen und welche ein Problem melden, jeweils mit dem, was Docker dazu sagt. Die Kennungen sind die aus `service.items`.
+
 ## 0.10.0
 
 - Auf einen Containernamen, den es nicht gibt, folgen bis zu fünf, die wohl gemeint waren; niemand muss dafür erst alle Container auflisten. Gesucht wird nach Name, Compose-Dienst, Stack und Image, auch bei Tippfehlern. Das gilt für `containers.inspect`, `containers.logs`, `containers.stats` und die Schritte eines Updates, die nie selbst einen Container aussuchen.

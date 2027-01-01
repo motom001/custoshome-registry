@@ -492,11 +492,17 @@ describe("github package", () => {
   });
 
   describe("service 1", () => {
+    let number = 0;
     const ago = (days: number, state = "OPEN") => ({
       state,
+      number: ++number,
+      title: `Change ${days}`,
       createdAt: `${new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 19)}Z`,
     });
-    const severity = (s: string) => ({ securityVulnerability: { severity: s } });
+    const severity = (s: string) => ({
+      number: ++number,
+      securityVulnerability: { severity: s, package: { name: `example-${s.toLowerCase()}` } },
+    });
     const good = {
       isArchived: false,
       hasVulnerabilityAlertsEnabled: true,
@@ -518,6 +524,7 @@ describe("github package", () => {
     };
 
     it("counts alerts, pull requests, issues and new issues of every repository in one request", async () => {
+      const alerts = [severity("CRITICAL"), severity("HIGH"), severity("LOW")];
       special = () => ({
         json: {
           data: {
@@ -526,7 +533,7 @@ describe("github package", () => {
               ...good,
               vulnerabilityAlerts: {
                 totalCount: 3,
-                nodes: [severity("CRITICAL"), severity("HIGH"), severity("LOW")],
+                nodes: alerts,
               },
             },
           },
@@ -568,6 +575,26 @@ describe("github package", () => {
         [`github:${APP}/new_issues_24h`, undefined],
       ]);
       expect(sensors.list.map((s) => s.value)).toEqual([0, 2, 1, 30, 3, 1, 3, 2, 1, 30, 3, 1]);
+
+      const affected = (id: string) => sensors.list.find((s) => s.id === id)!.affected;
+      const entry = (repo: string, page: string, n: number, name: string, detail: string) => ({
+        id: `${n}`,
+        name,
+        detail,
+        link: `https://github.com/${repo}/${page}/${n}`,
+      });
+      expect(affected(`github:${APP}/alerts`)).toEqual([]);
+      const [critical, high, low] = alerts.map((a) => a.number);
+      expect(affected(`github:${LIB}/alerts`)).toEqual([
+        entry(LIB, "security/dependabot", critical!, "example-critical", "critical"),
+        entry(LIB, "security/dependabot", high!, "example-high", "high"),
+        entry(LIB, "security/dependabot", low!, "example-low", "low"),
+      ]);
+      // Only the one that counts as old, not the younger one beside it.
+      expect(affected(`github:${APP}/old_pulls`)).toEqual([
+        entry(APP, "pull", good.old.nodes[0]!.number, "Change 9", "9 d"),
+      ]);
+      expect(affected(`github:${APP}/pulls`)).toBeUndefined();
     });
 
     it("keeps what the token may not read unknown, one repository apart from the other", async () => {
@@ -641,6 +668,9 @@ describe("github package", () => {
         old_pulls: 101,
       });
       expect(asked.map((a) => a.body!.variables?.after)).toEqual([undefined, 'i"1', "i2", "p1"]);
+      // The list ends at 100, the number does not.
+      const old = (await service("sensors")).list.find((s) => String(s.id).endsWith("/old_pulls"))!;
+      expect([old.value, (old.affected as object[]).length]).toEqual([101, 100]);
       broken = true;
       expect(await values()).toMatchObject({
         issues: 30,
@@ -659,10 +689,13 @@ describe("github package", () => {
         ...settings,
         repos: Array.from({ length: 50 }, (_, i) => `example-owner/example-app-${i}`).join("\n"),
       };
+      // Far more entries than fit: the lists get shorter, no number is lost.
+      const many = Array.from({ length: 60 }, () => severity("HIGH"));
+      const full = { ...good, vulnerabilityAlerts: { totalCount: 60, nodes: many } };
       special = (a) => ({
         json: {
           data: Object.fromEntries(
-            [...a.body!.query.matchAll(/(r\d+):repository/g)].map((m) => [m[1], good]),
+            [...a.body!.query.matchAll(/(r\d+):repository/g)].map((m) => [m[1], full]),
           ),
         },
       });
@@ -672,7 +705,12 @@ describe("github package", () => {
       expect(list[0]).toMatchObject({
         item: "github:example-owner/example-app-0",
         name: "open Dependabot alerts",
+        value: 60,
       });
+      // Left out rather than empty, which would say that there is none.
+      expect(
+        list.filter((s) => s.value && (s.affected as object[] | undefined)?.length === 0),
+      ).toEqual([]);
     });
 
     it("says why nothing is known", async () => {

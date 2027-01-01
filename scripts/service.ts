@@ -25,13 +25,17 @@ export function serviceProblems(question: ServiceQuestion, data: unknown, pkg?: 
   }
   if (!validate(data))
     return (validate.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`);
-  const entries = (data as Record<string, Array<{ id: string; reasons?: { id: string }[] }>>)[
-    question
-  ]!;
+  type Entry = { id: string; reasons?: { id: string }[]; affected?: { id: string }[] };
+  const entries = (data as Record<string, Entry[]>)[question]!;
   const problems: string[] = [];
-  const ids = entries.map((e) => e.id);
-  for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
-    problems.push(`${id} is there twice`);
+  const twice = (list: { id: string }[]) => {
+    const ids = list.map((e) => e.id);
+    return new Set(ids.filter((id, i) => ids.indexOf(id) !== i));
+  };
+  for (const id of twice(entries)) problems.push(`${id} is there twice`);
+  for (const e of entries)
+    for (const id of twice(e.affected ?? []))
+      problems.push(`${id} is there twice, affected by ${e.id}`);
   if (pkg) {
     const help = read(`packages/${pkg}/contents/service.yaml`);
     for (const r of new Set(entries.flatMap((e) => e.reasons ?? []).map((r) => r.id)))

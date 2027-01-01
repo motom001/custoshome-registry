@@ -42,7 +42,7 @@ The package reads the REST API and the WebSocket API of Home Assistant (`/api/we
 | `home_assistant.automations.change`  | create, change and delete automations, scripts and scenes, up to 50 at once; switch automations on and off; run them                                                               |
 | `home_assistant.api.change`          | any other command of the WebSocket API or POST and DELETE of the REST API                                                                                                          |
 | `home_assistant.service.items`       | says whether Home Assistant runs, whether integrations fail to load or a serious repair is open, which version runs and which update Home Assistant itself reports                 |
-| `home_assistant.service.sensors`     | counts waiting updates, open repairs, integrations that do not load, devices and devices not reachable                                                                             |
+| `home_assistant.service.sensors`     | counts waiting updates, open repairs, integrations that do not load, devices and devices not reachable, and names them; also counts entities                                       |
 
 - **Many at once:** one preview and one confirmation for the whole list. What exists already is not created twice, so the same list can be sent again; an entry that fails is named and does not stop the others.
 - **Deleting** shows which automations, scripts and scenes use the entry. It can only be undone with a backup of Home Assistant; make one first (action `backup.create` or `backup.create_automatic` through `home_assistant.home.change`).

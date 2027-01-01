@@ -59,6 +59,35 @@ describe("service 1", () => {
       expect(at(wrong)).toHaveLength(2);
   });
 
+  it("takes the entries a sensor is about, each with a page in the system or elsewhere", () => {
+    const sensor = { id: "demo:off", item: "demo:app", name: "Off", name_de: "Aus", unit: null };
+    const about = (...affected: object[]) =>
+      serviceProblems("sensors", { sensors: [{ ...sensor, value: 1, affected }] });
+    const lamp = { id: "lamp-1", name: "Lamp" };
+    expect(about()).toEqual([]);
+    expect(
+      about(
+        { ...lamp, detail: "Kitchen", path: "/devices/lamp-1?tab=state" },
+        { id: "12", name: "example-lib", link: "https://github.com/example-owner/app/pull/12" },
+      ),
+    ).toEqual([]);
+    for (const wrong of [
+      { id: "lamp-1" },
+      { ...lamp, value: 21.5 },
+      { ...lamp, detail: "" },
+      { ...lamp, path: "//example.org/devices" },
+      { ...lamp, path: "https://example.org/devices" },
+      { ...lamp, link: "http://example.org/devices" },
+      { ...lamp, link: "https://me:secret@example.org/devices" },
+      { ...lamp, path: "/devices", link: "https://example.org/devices" },
+    ])
+      expect(about(wrong), JSON.stringify(wrong)).not.toEqual([]);
+    expect(about(lamp, lamp)).toEqual(["lamp-1 is there twice, affected by demo:off"]);
+    expect(about(...Array.from({ length: 101 }, (_, i) => ({ ...lamp, id: `${i}` })))).toHaveLength(
+      1,
+    );
+  });
+
   it("names what does not fit: ok with a reason, a problem without one, an id twice", () => {
     const wrong = (more: object) => serviceProblems("items", { items: [{ ...item, ...more }] });
     expect(wrong({ reasons: [{ id: "stopped" }] })).not.toEqual([]);
@@ -131,5 +160,14 @@ describe("packages that declare service", () => {
     expect(naming).toEqual(["adguard_home", "fritzbox", "home_assistant", "omada"]);
     const first = read(naming[0]!, "code", "service_address.h");
     for (const p of naming) expect(read(p, "code", "service_address.h") === first, p).toBe(true);
+  });
+
+  it("share one service_affected.h, where they name what a sensor is about", () => {
+    const naming = declaring.filter((p) =>
+      readdirSync(join(root, p, "code")).includes("service_affected.h"),
+    );
+    expect(naming).toEqual(["docker", "github", "home_assistant", "omada"]);
+    const first = read(naming[0]!, "code", "service_affected.h");
+    for (const p of naming) expect(read(p, "code", "service_affected.h") === first, p).toBe(true);
   });
 });

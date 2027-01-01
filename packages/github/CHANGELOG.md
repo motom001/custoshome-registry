@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- `service.sensors` names the entries behind its numbers (`affected`): the open Dependabot alerts with package and severity, and the open pull requests older than 7 days with title and age in days, each with a link to its page. At most 100 per number, fewer with many repositories; the number stays whole.
+
 ## 0.5.0
 
 - `service.sensors` also counts, per repository, the open pull requests older than 7 days (normal: none) and the open issues younger than 24 hours.

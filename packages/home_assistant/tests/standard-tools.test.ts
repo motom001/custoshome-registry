@@ -217,14 +217,20 @@ describe("home_assistant standard tools", () => {
     });
     const sensors = await call("home_assistant.service.sensors");
     expect(serviceProblems("sensors", sensors.data)).toEqual([]);
-    const values = (sensors.data as { sensors: Array<{ id: string; value: number }> }).sensors;
+    const values = (
+      sensors.data as { sensors: Array<{ id: string; value: number; affected?: object[] }> }
+    ).sensors;
     expect(values.map((s) => [s.id.slice("home_assistant:".length), s.value])).toEqual([
       ["updates", 0],
       ["repairs", null],
       ["failed_integrations", null],
+      ["registry_devices", null],
+      ["unreachable_devices", null],
       ["devices", 6],
       ["unreachable", 1],
     ]);
+    // Updates come from the states, and none waits; what could not be read names no entries.
+    expect(values.map((s) => s.affected)).toEqual([[], ...Array(6).fill(undefined)]);
   });
 
   it("names the address Home Assistant gives itself for the browser, in both answers", async () => {

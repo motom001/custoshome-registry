@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- `service.sensors` names the gateways, switches and access points that are missing behind its numbers of connected devices (`affected`), each with its site. The ids are those of `service.items`.
+
 ## 0.6.1
 
 - `service.items` also says for a network device with the newest firmware that no update waits (`reported` with `update: false`). The controller names no newest version for such a device, often an access point, and the field was missing.
