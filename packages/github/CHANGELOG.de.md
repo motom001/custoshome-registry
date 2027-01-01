@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.7.0
+
+- `service.items` meldet auch offene Code-Scanning-Warnungen (CodeQL, Trivy …): Ein Repository mit offenen ist nicht mehr „ok“, und die Antwort sagt, wie viele es sind und wie viele davon kritisch oder hoch. Fehlt das Token-Recht oder steht die Antwort noch aus, steht auch das da.
+- Neues Werkzeug `service.security`: zählt die offenen Code-Scanning-Warnungen jedes eingetragenen Repositorys und nennt sie, die schwersten zuerst, jeweils mit Schwere, Fundstelle und einem Link auf ihre Seite. Nötig ist das Token-Recht Code scanning alerts: read.
+- CustosHome liest diese Warnungen etwa alle zehn Minuten. So darf ein Programm jede Minute fragen, ohne die Stundengrenze des Tokens aufzubrauchen.
+
 ## 0.6.0
 
 - `service.sensors` nennt die Einträge hinter seinen Zahlen (`affected`): die offenen Dependabot-Warnungen mit Paket und Schwere und die offenen Pull Requests, die älter als 7 Tage sind, mit Titel und Alter in Tagen, jeweils mit einem Link auf ihre Seite. Höchstens 100 je Zahl, bei vielen Repositorys weniger; die Zahl bleibt vollständig.

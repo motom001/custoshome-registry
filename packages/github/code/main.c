@@ -45,6 +45,8 @@ IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 #include "service_affected.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
+IMPORT("store_read") int32_t basis_store_read(const char *key, int32_t key_len);
+IMPORT("store_write") int32_t basis_store_write(const char *key, int32_t key_len, const char *value, int32_t len);
 
 #define API "https://api.github.com"
 #define API_VERSION "2022-11-28"
@@ -204,6 +206,9 @@ static int warn_days = 14;
 static int allow_alert_changes;
 static int allow_security_changes, allow_ruleset_changes, allow_pages_changes;
 static int preview_mode;
+/* The connection of this call, and when the call began. */
+static const char *instance_id = "";
+static time_t began;
 static const char *tool_name = "";
 /* When the token ends, as GitHub says with every answer; empty: GitHub named no end. */
 static char token_ends[40];
@@ -2471,8 +2476,233 @@ static int nothing_read(void) {
   return 1;
 }
 
+/* ---- Code scanning findings, kept between the calls ---- */
+
+/* The findings exist only in REST, at least one request per repository, and whoever watches may ask every minute. So
+ * the store of the package keeps them per connection, and each repository is asked again only now and then: every ten
+ * minutes, less often when that would take more than this many requests an hour over all repositories. Both service
+ * tools may ask at the same moment, so it can be twice as many; GitHub allows a token 5,000. */
+#define FINDINGS_EVERY 600
+#define FINDINGS_PER_HOUR 2000
+/* After a failure: so soon again, and until so old the last answer still counts. */
+#define FINDINGS_RETRY 120
+#define FINDINGS_KEEP 3600
+#define FINDING_PAGES 30
+/* CustosHome waits 20 seconds for an answer. What is not read by then comes with the next call. */
+#define FINDINGS_UNTIL 13
+/* So many findings are kept by name over all repositories; one value of the store holds 1 MB. */
+#define FINDINGS_KEPT 1000
+
+typedef enum { NOT_READ, OPEN, OFF, DENIED } FindingState;
+
+typedef struct {
+  int number, rank;
+  char name[200], detail[160];
+} Finding;
+
+typedef struct {
+  FindingState state;
+  double at, next;                  /* when it was read, and when to ask again */
+  int total, more, critical, high;  /* more: there are more than could be counted */
+  Finding *list;                    /* the most severe ones */
+  int listed;
+} Findings;
+static Findings findings[REPOS_MAX];
+
+static int rank_of(const char *severity) {
+  static const char *const RANKS[] = {"critical", "high", "error", "medium", "warning", "low", "note"};
+  int rank = 0, count = sizeof RANKS / sizeof *RANKS;
+  while (rank < count && strcmp(severity, RANKS[rank])) rank++;
+  return rank;
+}
+
+/* The most severe first, among equals the newest. */
+static int by_rank(const void *a, const void *b) {
+  const Finding *x = a, *y = b;
+  return x->rank != y->rank ? x->rank - y->rank : y->number - x->number;
+}
+
+static void findings_key(char *to, size_t size) { snprintf(to, size, "code_scanning/%s", instance_id); }
+
+/* Tells one token from another without keeping it (FNV-1a). */
+static void token_mark(char *to, size_t size) {
+  uint64_t h = 14695981039346656037ull;
+  for (const unsigned char *p = (const unsigned char *)token; *p; p++) h = (h ^ *p) * 1099511628211ull;
+  snprintf(to, size, "%016llx", (unsigned long long)h);
+}
+
+static int kept_per_repo(void) {
+  int n = FINDINGS_KEPT / repo_count;
+  return n > SERVICE_AFFECTED_MAX ? SERVICE_AFFECTED_MAX : n;
+}
+
+/* What the last calls read. Another token may see something else, so it starts anew. */
+static void recall_findings(void) {
+  char key[200], mark[20];
+  findings_key(key, sizeof key);
+  token_mark(mark, sizeof mark);
+  if (basis_store_read(key, (int32_t)strlen(key)) <= 0) return;
+  size_t len;
+  char *s = read_answer(&len);
+  const JValue *kept = json_parse(s, len);
+  free(s);
+  if (strcmp(json_str(kept, "token", ""), mark)) return;
+  for (int i = 0; i < repo_count; i++) {
+    const JValue *v = json_get(json_get(kept, "repos"), repos[i]);
+    if (!v) continue;
+    Findings *f = &findings[i];
+    f->at = json_num(v, "at", 0);
+    f->next = json_num(v, "next", 0);
+    f->state = (FindingState)json_num(v, "state", NOT_READ);
+    f->total = (int)json_num(v, "total", 0);
+    f->more = (int)json_num(v, "more", 0);
+    f->critical = (int)json_num(v, "critical", 0);
+    f->high = (int)json_num(v, "high", 0);
+    f->list = calloc(SERVICE_AFFECTED_MAX, sizeof *f->list);
+    if (!f->list) abort();
+    for (JValue *e = items_of(v, "list"); e && f->listed < SERVICE_AFFECTED_MAX; e = e->next) {
+      Finding *x = &f->list[f->listed++];
+      x->number = (int)json_num(e, "number", 0);
+      service_copy(x->name, sizeof x->name, json_str(e, "name", ""));
+      service_copy(x->detail, sizeof x->detail, json_str(e, "detail", ""));
+    }
+  }
+}
+
+static void keep_findings(void) {
+  char key[200], mark[20];
+  findings_key(key, sizeof key);
+  token_mark(mark, sizeof mark);
+  Text t = {0};
+  add(&t, "{\"token\":\"%s\",\"repos\":{", mark);
+  for (int i = 0; i < repo_count; i++) {
+    const Findings *f = &findings[i];
+    if (i) puts_(&t, ",");
+    jstr(&t, repos[i]);
+    add(&t, ":{\"at\":%.0f,\"next\":%.0f,\"state\":%d,\"total\":%d,\"more\":%d,\"critical\":%d,\"high\":%d,\"list\":[",
+        f->at, f->next, (int)f->state, f->total, f->more, f->critical, f->high);
+    for (int k = 0; k < f->listed; k++) {
+      add(&t, "%s{\"number\":%d,\"name\":", k ? "," : "", f->list[k].number);
+      jstr(&t, f->list[k].name);
+      puts_(&t, ",\"detail\":");
+      jstr(&t, f->list[k].detail);
+      puts_(&t, "}");
+    }
+    puts_(&t, "]}");
+  }
+  puts_(&t, "}}");
+  basis_store_write(key, (int32_t)strlen(key), t.s, (int32_t)t.len);
+}
+
+static void finding_of(Finding *to, const JValue *alert) {
+  const JValue *rule = json_get(alert, "rule");
+  const char *severity = severity_of(alert);
+  Text name = {0}, detail = {0};
+  foreign(&name, json_str(rule, "description", json_str(rule, "id", "")), 150, 1);
+  foreign(&detail, severity, 20, 1);
+  puts_(&detail, ", ");
+  place(&detail, json_get(alert, "most_recent_instance"));
+  to->number = (int)json_num(alert, "number", 0);
+  to->rank = rank_of(severity);
+  service_copy(to->name, sizeof to->name, str(&name));
+  service_copy(to->detail, sizeof to->detail, str(&detail));
+  free(name.s);
+  free(detail.s);
+}
+
+static int time_is_up(void) { return time(NULL) - began >= FINDINGS_UNTIL; }
+
+/* 0: nothing was learned, the last answer stays; -1: and the others would fail alike. 1: *f is new. `first`: with no
+ * repository before it, running out of time is an answer too where there is no better one, otherwise it has its turn with the next call. */
+static int read_findings(const char *repo, Findings *f, int first) {
+  Findings new = {.state = OPEN, .at = (double)time(NULL)};
+  int room = 0, pages = 0, cut_short = 0;
+  char next[600] = "";
+  do {
+    if (pages == FINDING_PAGES || (pages && time_is_up())) {
+      cut_short = pages < FINDING_PAGES;
+      if (cut_short && (!first || (f->state == OPEN && !f->more))) {
+        free(new.list);
+        return 0;
+      }
+      new.more = 1;
+      break;
+    }
+    Text path = {0};
+    add(&path, "/repos/%s/code-scanning/alerts?%s", repo, pages ? next : "state=open&per_page=100");
+    pages++;
+    Answer a = http("GET", path.s, NULL);
+    const char *message = json_str(a.json, "message", "");
+    if (a.status != 200 || !a.json || a.json->type != J_ARRAY) {
+      free(new.list);
+      new.list = NULL;
+      if (a.status < 0 || a.status == 401 || a.limited) return -1;
+      if ((a.status == 404 && !strcmp(message, "no analysis found")) ||
+          (a.status == 403 && (strstr(message, " disabled ") || strstr(message, " not enabled ") ||
+                               strstr(message, " must be enabled "))))
+        new.state = OFF;
+      else if (a.status == 403 || a.status == 404) new.state = DENIED;
+      else return 0;
+      new.total = 0;
+      break;
+    }
+    for (JValue *alert = items(a.json); alert; alert = alert->next) {
+      if (new.total == room) {
+        room = room ? room * 2 : 100;
+        new.list = realloc(new.list, (size_t)room * sizeof *new.list);
+        if (!new.list) abort();
+      }
+      finding_of(&new.list[new.total++], alert);
+    }
+    snprintf(next, sizeof next, "%s", a.next);
+  } while (*next);
+
+  if (new.total) qsort(new.list, (size_t)new.total, sizeof *new.list, by_rank);
+  /* A finding that came in between two pages moves the last one of a page to the next, so it may be there twice. */
+  int count = 0;
+  for (int i = 0; i < new.total; i++) {
+    if (count && new.list[count - 1].number == new.list[i].number) continue;
+    new.list[count++] = new.list[i];
+    new.critical += new.list[i].rank == 0;
+    new.high += new.list[i].rank == 1;
+  }
+  new.total = count;
+  new.listed = count < kept_per_repo() ? count : kept_per_repo();
+  double every = (double)pages * repo_count * 3600 / FINDINGS_PER_HOUR;
+  new.next = new.at + (cut_short ? FINDINGS_RETRY : every > FINDINGS_EVERY ? every : FINDINGS_EVERY);
+  free(f->list);
+  *f = new;
+  return 1;
+}
+
+/* Brings the findings up to date, the ones waiting longest first, as far as the time of the call allows. */
+static void load_findings(void) {
+  recall_findings();
+  double now = (double)time(NULL);
+  int asked[REPOS_MAX] = {0}, changed = 0;
+  while (!time_is_up()) {
+    int due = -1;
+    for (int i = 0; i < repo_count; i++)
+      if (repo_states[i].found && !repo_states[i].archived && !asked[i] && findings[i].next <= now &&
+          (due < 0 || findings[i].next < findings[due].next))
+        due = i;
+    if (due < 0) break;
+    int first = !changed, got = read_findings(repos[due], &findings[due], first);
+    asked[due] = changed = 1;
+    if (got > 0) continue;
+    if (!got && !first && time_is_up()) break;
+    for (int i = 0; i < repo_count; i++)
+      if (i == due || (got < 0 && findings[i].next <= now)) findings[i].next = now + FINDINGS_RETRY;
+    if (got < 0) break;
+  }
+  if (changed) keep_findings();
+  for (int i = 0; i < repo_count; i++)
+    if (now - findings[i].at > FINDINGS_KEEP) findings[i].state = NOT_READ;
+}
+
 static int32_t service_items(void) {
   load_repo_states(0);
+  load_findings();
   service_begin("items");
   for (int i = 0; i < repo_count; i++) {
     const RepoState *r = &repo_states[i];
@@ -2486,15 +2716,25 @@ static int32_t service_items(void) {
       snprintf(detail, sizeof detail, "%d open, %d critical, %d high", r->alerts, r->critical, r->high);
       service_because(&it, "degraded", "dependabot_alerts", detail);
     }
+    if (!r->trouble && !r->archived) {
+      const Findings *f = &findings[i];
+      if (f->state == DENIED) service_because(&it, "unknown", "code_scanning_not_readable", NULL);
+      else if (f->state == NOT_READ) service_because(&it, "unknown", "code_scanning_not_read", NULL);
+      else if (f->state == OPEN && f->total) {
+        snprintf(detail, sizeof detail, "%s%d open, %d critical, %d high", f->more ? "at least " : "", f->total,
+                 f->critical, f->high);
+        service_because(&it, "degraded", "code_scanning_alerts", detail);
+      }
+    }
     service_put(&it);
   }
   return service_send(nothing_read());
 }
 
 /* An entry of a repository by its number, with its page on GitHub. */
-static void affect_numbered(const char *repo, const JValue *n, const char *page, const char *name, const char *detail) {
+static void affect_numbered(const char *repo, double number, const char *page, const char *name, const char *detail) {
   char id[20], link[400];
-  snprintf(id, sizeof id, "%.0f", json_num(n, "number", 0));
+  snprintf(id, sizeof id, "%.0f", number);
   snprintf(link, sizeof link, "https://github.com/%s/%s/%s", repo, page, id);
   service_affect(id, name, detail, NULL, link);
 }
@@ -2507,7 +2747,7 @@ static void affected_alerts(const RepoState *r, const char *repo) {
     snprintf(severity, sizeof severity, "%s", json_str(what, "severity", ""));
     for (char *p = severity; *p; p++)
       if (*p >= 'A' && *p <= 'Z') *p += 32;
-    affect_numbered(repo, n, "security/dependabot", path_str(what, "package", "name", ""), severity);
+    affect_numbered(repo, json_num(n, "number", 0), "security/dependabot", path_str(what, "package", "name", ""), severity);
   }
   service_affected_end();
 }
@@ -2528,7 +2768,7 @@ static void affected_pulls(const RepoState *r, const char *repo) {
     const JValue *n = r->old_list[i];
     char age[20];
     snprintf(age, sizeof age, "%d d", days_since(json_str(n, "createdAt", "")));
-    affect_numbered(repo, n, "pull", json_str(n, "title", ""), age);
+    affect_numbered(repo, json_num(n, "number", 0), "pull", json_str(n, "title", ""), age);
   }
   service_affected_end();
 }
@@ -2579,6 +2819,36 @@ static int32_t service_sensors(void) {
   return service_send(nothing_read());
 }
 
+/* The security findings stand in an answer of their own: with them the numbers of fifty repositories would not fit into
+ * one. */
+static void put_security(void) {
+  service_begin("sensors");
+  for (int i = 0; i < repo_count; i++) {
+    const RepoState *r = &repo_states[i];
+    const Findings *f = &findings[i];
+    if (!r->found || r->archived || f->state == OFF) continue;
+    char item[300], id[340], name[300], de[300];
+    snprintf(item, sizeof item, "github:%s", repos[i]);
+    snprintf(id, sizeof id, "%s/code_scanning", item);
+    snprintf(name, sizeof name, "%s: open code scanning alerts", repos[i]);
+    snprintf(de, sizeof de, "%s: offene Code-Scanning-Warnungen", repos[i]);
+    int known = f->state == OPEN && !f->more;
+    service_number(id, item, name, de, known, f->total, NULL, "{\"max\":0}");
+    if (!known) continue;
+    service_affected_begin();
+    for (int k = 0; k < f->listed; k++)
+      affect_numbered(repos[i], f->list[k].number, "security/code-scanning", f->list[k].name, f->list[k].detail);
+    service_affected_end();
+  }
+}
+
+static int32_t service_security(void) {
+  load_repo_states(0);
+  load_findings();
+  service_fit(put_security);
+  return service_send(nothing_read());
+}
+
 EXPORT("buffer") void *buffer(int32_t len) { return malloc((size_t)len + 1); }
 
 /* The package reacts to no event of the app. */
@@ -2595,6 +2865,8 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   const JValue *settings = json_get(call, "settings"), *in = json_get(call, "input");
   tool_name = json_str(call, "tool", "");
   preview_mode = json_true(call, "preview");
+  instance_id = json_str(json_get(call, "instance"), "id", "");
+  began = time(NULL);
   allow_alert_changes = json_true(settings, "allow_alert_changes");
   allow_security_changes = json_true(settings, "allow_security_changes");
   allow_ruleset_changes = json_true(settings, "allow_ruleset_changes");
@@ -2615,6 +2887,7 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
 
   if (!strcmp(tool_name, "service.items")) return service_items();
   if (!strcmp(tool_name, "service.sensors")) return service_sensors();
+  if (!strcmp(tool_name, "service.security")) return service_security();
   if (!strcmp(tool_name, "access.check")) return access_check();
   if (!strcmp(tool_name, "code_scanning.list")) return code_list(in);
   if (!strcmp(tool_name, "code_scanning.get")) return code_get(in);

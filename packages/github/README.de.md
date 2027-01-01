@@ -15,16 +15,16 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 2. Wähle den Besitzer der Repositorys, ein Ablaufdatum und **Only select repositories** mit den gewünschten Repositorys.
 3. Stell unter **Repository permissions** ein:
 
-   | Recht                          | Zugriff        | Wofür                                                                                                                                                            |
-   | ------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Code scanning alerts           | Read           | die Code-Scanning-Werkzeuge; **Read and write** nur, wenn Warnungen geschlossen werden dürfen                                                                    |
-   | Dependabot alerts              | Read           | die Dependabot-Werkzeuge                                                                                                                                         |
-   | Pull requests                  | Read           | offene Pull Requests zählen (`service.sensors`)                                                                                                                  |
-   | Issues                         | Read           | offene und neue Issues zählen (`service.sensors`)                                                                                                                |
-   | Discussions                    | Read and write | Lesen und Kommentieren; **Read** reicht, wenn der Assistent dort nicht schreiben soll                                                                            |
-   | Repository security advisories | Read and write | die Werkzeuge für Security Advisories, auch für Entwürfe; **Read** reicht, wenn der Assistent sie nicht bearbeiten soll, lass es weg, wenn du sie nicht brauchst |
-   | Administration                 | Read and write | nur in einer zweiten Verbindung (unten): Sicherheitsfunktionen, Rulesets und Pages ändern; **Read** zeigt den Stand der Sicherheitsfunktionen                    |
-   | Pages                          | Read and write | nur dort: Pages ändern; **Read** zeigt die Einstellungen                                                                                                         |
+   | Recht                          | Zugriff        | Wofür                                                                                                                                                                |
+   | ------------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Code scanning alerts           | Read           | die Code-Scanning-Werkzeuge und das Überwachen der Warnungen (`service.items`, `service.security`); **Read and write** nur, wenn Warnungen geschlossen werden dürfen |
+   | Dependabot alerts              | Read           | die Dependabot-Werkzeuge                                                                                                                                             |
+   | Pull requests                  | Read           | offene Pull Requests zählen (`service.sensors`)                                                                                                                      |
+   | Issues                         | Read           | offene und neue Issues zählen (`service.sensors`)                                                                                                                    |
+   | Discussions                    | Read and write | Lesen und Kommentieren; **Read** reicht, wenn der Assistent dort nicht schreiben soll                                                                                |
+   | Repository security advisories | Read and write | die Werkzeuge für Security Advisories, auch für Entwürfe; **Read** reicht, wenn der Assistent sie nicht bearbeiten soll, lass es weg, wenn du sie nicht brauchst     |
+   | Administration                 | Read and write | nur in einer zweiten Verbindung (unten): Sicherheitsfunktionen, Rulesets und Pages ändern; **Read** zeigt den Stand der Sicherheitsfunktionen                        |
+   | Pages                          | Read and write | nur dort: Pages ändern; **Read** zeigt die Einstellungen                                                                                                             |
 
    Lass **Secret scanning alerts** aus. **Metadata: Read** setzt GitHub von selbst dazu.
 
@@ -76,10 +76,13 @@ Eine einzelne Verbindung hat keinen eigenen Schalter. **Ausschalten** beim Diens
 | `github.rulesets.create`, `.edit` | **schreibt**, von Haus aus aus: legt ein Ruleset an oder ändert Name, Zustand, Geltung, Ausnahmen und Regeln                                                                                                                                                                                                                                              |
 | `github.pages.get`                | GitHub Pages eines Repositorys: Quelle, Adresse, eigene Domain, HTTPS                                                                                                                                                                                                                                                                                     |
 | `github.pages.set`                | **schreibt**, von Haus aus aus: richtet Pages ein oder ändert Quelle, eigene Domain und HTTPS                                                                                                                                                                                                                                                             |
-| `github.service.items`            | sagt für jedes eingetragene Repository, ob es offene Dependabot-Warnungen hat, wie viele davon kritisch oder hoch, oder warum das nicht bekannt ist                                                                                                                                                                                                       |
+| `github.service.items`            | sagt für jedes eingetragene Repository, ob es offene Dependabot- oder Code-Scanning-Warnungen hat, wie viele davon kritisch oder hoch, oder warum das nicht bekannt ist                                                                                                                                                                                   |
 | `github.service.sensors`          | zählt je eingetragenem Repository offene Dependabot-Warnungen, offene Pull Requests, davon die älter als 7 Tage, offene Issues, davon die jünger als 24 Stunden, und die neuen Issues der letzten 7 Tage. Nennt die Warnungen und die alten Pull Requests. Braucht die Token-Rechte Pull requests: read und Issues: read; ohne sie ist der Wert unbekannt |
+| `github.service.security`         | zählt je eingetragenem Repository die offenen Code-Scanning-Warnungen des Standard-Branches und nennt sie, die schwersten zuerst, mit Schwere, Fundstelle und Link. Braucht das Token-Recht Code scanning alerts: read; ohne es ist der Wert unbekannt. Ein Repository ohne Code Scanning fehlt                                                           |
 
 Eine Liste liest höchstens 2.000 Warnungen je Aufruf; darüber sagt sie „at least“ und bittet um einen Filter.
+
+**Wie frisch die Code-Scanning-Warnungen sind:** Für `service.items` und `service.security` liest das Paket die Code-Scanning-Warnungen eines Repositorys etwa alle zehn Minuten, bei sehr vielen Warnungen seltener, und behält das Ergebnis dazwischen in CustosHome: Nummer, Regel, Schwere und Fundstelle. So darf ein Programm jede Minute fragen, ohne aufzubrauchen, was GitHub einem Token je Stunde erlaubt. Bei vielen Repositorys braucht die erste Runde ein paar Aufrufe; bis dahin heißt der Zustand „noch nicht gelesen“, nie „ok“. Archivierte Repositorys fragt es nicht ab.
 
 ## Schreiben
 
