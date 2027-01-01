@@ -2,11 +2,11 @@
 schema: 1
 id: github
 name: GitHub
-description: Reads code scanning and Dependabot alerts, discussions, security advisories and settings of the GitHub repositories you list. After you confirmed it, comments, edits advisories and, where you allow it, sets security features, rulesets and Pages. Never reads secret scanning alerts, never deletes.
+description: Reads code scanning and Dependabot alerts, discussions, security advisories and settings of the GitHub repositories you list. After you confirmed it, comments, edits advisories and, where you allow it, sets security features, rulesets and Pages. Never asks for found secrets, never deletes.
 de:
   name: GitHub
-  description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Security Advisories und Einstellungen deiner GitHub-Repositorys. Kommentiert und bearbeitet erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo du es erlaubst. Liest keine Secret-Scanning-Warnungen, löscht nie.
-version: 0.7.0
+  description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Security Advisories und Einstellungen deiner GitHub-Repositorys. Kommentiert und bearbeitet erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo du es erlaubst. Fragt nie nach gefundenen Geheimnissen, löscht nie.
+version: 0.8.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -29,10 +29,10 @@ code:
       type: secret
       required: true
       link: https://github.com/settings/personal-access-tokens/new
-      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Pull requests: read, Issues: read, Discussions and Repository security advisories: read and write. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
+      help: "Only for the repositories below, with the rights Code scanning alerts: read, Dependabot alerts: read, Pull requests: read, Issues: read, Discussions and Repository security advisories: read and write. To have them watched too, Secret scanning alerts: read and Code quality: read. Classic tokens are refused. CustosHome keeps it sealed; the assistant never sees it."
       de:
         name: Fein eingestellter Token
-        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Pull requests: read, Issues: read, Discussions und Repository security advisories: read and write. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
+        help: "Nur für die Repositorys unten, mit den Rechten Code scanning alerts: read, Dependabot alerts: read, Pull requests: read, Issues: read, Discussions und Repository security advisories: read and write. Damit auch sie überwacht werden, Secret scanning alerts: read und Code quality: read. Klassische Tokens lehnt das Paket ab. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
     - key: repos
       name: Allowed repositories
       type: multiline
@@ -690,8 +690,8 @@ code:
       title: "State of the repositories"
       de:
         title: "Zustand der Repositorys"
-        description: "Sagt für jedes eingetragene Repository, ob es offene Dependabot- oder Code-Scanning-Warnungen hat, wie viele davon kritisch oder hoch, oder warum das nicht bekannt ist. Für Programme wie DomusVigil, die einen Haushalt überwachen."
-      description: "Says for every listed repository whether it has open Dependabot or code scanning alerts, how many of them critical or high, or why that is not known. In the shared language of service.items.list."
+        description: "Sagt für jedes eingetragene Repository, ob es offene Dependabot-, Code-Scanning- oder Secret-Scanning-Warnungen oder ungeprüfte gemeldete Schwachstellen hat, wie viele, oder warum das nicht bekannt ist. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says for every listed repository whether it has open Dependabot, code scanning or secret scanning alerts or reported vulnerabilities to look at, how many, or why that is not known. In the shared language of service.items.list."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: service.sensors
@@ -706,7 +706,7 @@ code:
       title: "Security findings of the repositories"
       de:
         title: "Sicherheitsbefunde der Repositorys"
-        description: "Zählt je eingetragenem Repository die offenen Code-Scanning-Warnungen des Standard-Branches und nennt sie, die schwersten zuerst. Liest sie etwa alle zehn Minuten neu, damit häufiges Fragen die Grenze von GitHub nicht aufbraucht. Für Programme wie DomusVigil, die einen Haushalt überwachen."
-      description: "Counts the open code scanning alerts of the default branch of every listed repository and names them, the most severe first. Reads them anew about every ten minutes, so that asking often does not use up the limit of GitHub. In the shared language of service.sensors.list."
+        description: "Zählt je eingetragenem Repository die offenen Code-Scanning-Warnungen des Standard-Branches und die gemeldeten Schwachstellen und nennt sie, die schwersten zuerst; Secret-Scanning-Warnungen und Befunde zur Codequalität zählt es nur. Was der Token nicht lesen darf, fehlt. Liest sie etwa alle zehn Minuten neu, damit häufiges Fragen die Grenze von GitHub nicht aufbraucht. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Counts the open code scanning alerts of the default branch and the reported vulnerabilities of every listed repository and names them, the most severe first; secret scanning alerts and code quality findings it only counts. What the token may not read is left out. Reads them anew about every ten minutes, so that asking often does not use up the limit of GitHub. In the shared language of service.sensors.list."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }

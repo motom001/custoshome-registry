@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.8.0
+
+- `service.items` und `service.security` melden auch Secret-Scanning-Warnungen und gemeldete Schwachstellen, die noch niemand geprüft hat, und `service.security` zählt die Befunde zur Codequalität. Secret Scanning und Codequalität brauchen die neuen, freiwilligen Token-Rechte Secret scanning alerts: read und Code quality: read; ohne sie ändert sich nichts.
+- Das Paket fragt jetzt Secret-Scanning-Warnungen ab, immer ohne die Geheimnisse selbst. Weiter gibt es nur, wie viele es sind. Von einer gemeldeten Schwachstelle gibt es nur Kennung, Schwere und Link weiter, nicht den Titel.
+- **Verbindung testen** sagt, ob die beiden freiwilligen Rechte da sind.
+
 ## 0.7.0
 
 - `service.items` meldet auch offene Code-Scanning-Warnungen (CodeQL, Trivy …): Ein Repository mit offenen ist nicht mehr „ok“, und die Antwort sagt, wie viele es sind und wie viele davon kritisch oder hoch. Fehlt das Token-Recht oder steht die Antwort noch aus, steht auch das da.
