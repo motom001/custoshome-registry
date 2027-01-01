@@ -143,6 +143,7 @@ let base: string;
 const asked: string[] = [];
 let tools: Map<string, PackageToolHandle>;
 let password = PASSWORD;
+let addressSetting = "";
 /** Fields of the status that a test changes. */
 let status: Record<string, unknown> = {};
 const answers: string[] = [];
@@ -243,7 +244,11 @@ beforeAll(async () => {
     logger: memoryLogger(),
     limits: { seconds: 10 },
   });
-  runner.useSettings(async () => ({ address: `${base}/`, username: USER, password }));
+  runner.useSettings(async () => ({
+    address: addressSetting || `${base}/`,
+    username: USER,
+    password,
+  }));
   await runner.load([
     {
       id: "adguard_home",
@@ -337,6 +342,43 @@ describe("adguard_home package", () => {
       });
     } finally {
       password = PASSWORD;
+    }
+  });
+
+  it("names the address for the browser only when a person can surely open it", async () => {
+    // CustosHome lets the package reach none of these, so each answer comes at once.
+    const named = async (address: string) => {
+      addressSetting = address;
+      const answers = [];
+      for (const question of ["items", "sensors"] as const) {
+        const { data } = await call(`adguard_home.service.${question}`);
+        expect(serviceProblems(question, data)).toEqual([]);
+        answers.push(data.address);
+      }
+      expect(answers[0]).toBe(answers[1]);
+      return answers[0];
+    };
+    try {
+      for (const good of [
+        "https://dns.example.org",
+        "http://192.168.1.2:3000",
+        "http://172.16.0.2",
+        "http://adguard.local:3000",
+      ])
+        expect(await named(good)).toBe(good);
+      expect(await named("https://dns.example.org/")).toBe("https://dns.example.org");
+      for (const inside of [
+        "http://adguard:3000",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://172.18.0.5:3000",
+        "http://host.docker.internal:3000",
+        "http://HOST.docker.INTERNAL:3000",
+        "http://me:secret@dns.example.org",
+      ])
+        expect(await named(inside), inside).toBeUndefined();
+    } finally {
+      addressSetting = "";
     }
   });
 

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.0
+
+- `service.items`, `service.sensors`, `service.wifi` und `service.phones` nennen die Adresse, unter der du die FRITZ!Box im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann: `http://` und die IP-Adresse oder `fritz.box` der Verbindung. Bei einem anderen Namen fehlt sie.
+
 ## 0.2.0
 
 - Neue Werkzeuge `service.items` und `service.sensors`: Zustand und Grund von Box, Internet und Telefonie, FRITZ!OS, Geschwindigkeit und Güte der Leitung und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

@@ -10,7 +10,7 @@ description: "Reads and, where you allow it, sets up and changes Home Assistant 
 de:
   name: Home Assistant
   description: "Liest Home Assistant und richtet es ein, wo du es erlaubst, mit wenigen Werkzeugen: Geräte, Bereiche, Helfer, Automationen, Skripte, Szenen, Dashboards, Integrationen, Verlauf und mehr, viele Einträge auf einmal, jede Änderung mit Vorschau und deiner Bestätigung."
-version: 0.7.0
+version: 0.8.0
 author:
   name: Thomas Meissner
   github: motom001

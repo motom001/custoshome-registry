@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- `service.items` and `service.sensors` name the address at which you open AdGuard Home in the browser (`address`), so that a program that watches a home can link to it. It is the address of the connection; one that only containers can reach is left out.
+
 ## 0.4.0
 
 - New tools `service.items` and `service.sensors`: the state, the reason and the running version of AdGuard Home, its most important numbers, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.

@@ -202,10 +202,19 @@
         }
       }
     },
+    "address": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^https?://[^\\s/@?#\\\\]+(/[^\\s@?#\\\\]*)?$",
+      "description": "Where a person opens the system in the browser, without credentials and query. Left out when the package does not know it for sure; never an address only containers can reach. CustosHome passes it on as `address` in `source`."
+    },
     "items": {
       "type": "object",
       "required": ["items"],
       "properties": {
+        "address": {
+          "$ref": "#/$defs/address"
+        },
         "items": {
           "type": "array",
           "items": {
@@ -218,6 +227,9 @@
       "type": "object",
       "required": ["sensors"],
       "properties": {
+        "address": {
+          "$ref": "#/$defs/address"
+        },
         "sensors": {
           "type": "array",
           "items": {

@@ -31,6 +31,7 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
+#include "service_address.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -2943,6 +2944,14 @@ static Troubles troubles(void) {
   return x;
 }
 
+/* Where a person opens Home Assistant: as it says itself (Settings, System, Network), else the address of the
+ * connection, which serves the same pages. */
+static const char *surface(const JValue *config) {
+  const char *own = service_browser(json_str(config, "external_url", NULL));
+  if (!own) own = service_browser(json_str(config, "internal_url", NULL));
+  return own ? own : service_browser(address);
+}
+
 static int32_t service_items(void) {
   int32_t status;
   JValue *config = call("GET", "/api/config", NULL, &status);
@@ -2966,7 +2975,7 @@ static int32_t service_items(void) {
     snprintf(detail, sizeof detail, "%d", x.urgent);
     service_because(&it, "degraded", "repair_needed", detail);
   }
-  service_begin("items");
+  service_begin_at("items", surface(config));
   service_put(&it);
   return service_send(0);
 }
@@ -2982,8 +2991,9 @@ static int32_t service_sensors(void) {
     }
     updates += domain_is(json_str(e, "entity_id", ""), "update") && is(json_str(e, "state", ""), "on");
   }
+  JValue *config = call("GET", "/api/config", NULL, &status);
   Troubles x = troubles();
-  service_begin("sensors");
+  service_begin_at("sensors", config ? surface(config) : NULL);
   service_number("home_assistant:updates", CORE, "Updates waiting", "Wartende Updates", 1, updates, NULL,
                  "{\"max\":0}");
   service_number("home_assistant:repairs", CORE, "Open repairs", "Offene Reparaturen", x.repairs >= 0, x.repairs, NULL,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- `service.items` and `service.sensors` name the address at which you open Home Assistant in the browser (`address`), so that a program that watches a home can link to it: the external address set in Home Assistant, else the internal one, else the address of the connection. An address only containers can reach is left out.
+
 ## 0.7.0
 
 - New tools `service.items` and `service.sensors`: the state, the reason and the running version of Home Assistant, waiting updates, open repairs and integrations that do not load, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.

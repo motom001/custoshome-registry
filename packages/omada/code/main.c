@@ -34,6 +34,7 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
+#include "service_address.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 IMPORT("store_read") int32_t basis_store_read(const char *key, int32_t key_len);
@@ -2138,7 +2139,7 @@ static int32_t network_change(const JValue *input) {
 
 /* The controller as the one item when it cannot be read; why is in `problem`. */
 static int32_t service_unreadable(const char *question) {
-  service_begin(question);
+  service_begin_at(question, service_browser(address));
   if (strcmp(question, "items")) return service_send(1);
   ServiceItem it = service_item(CONTROLLER, "Omada Controller", "app");
   if (contains(problem, "certificate")) service_because(&it, "unknown", "certificate_changed", NULL);
@@ -2190,7 +2191,7 @@ static int32_t service_items(const JValue *input) {
   (void)input;
   if (!load_sites()) return service_unreadable("items");
   JValue *info = json_get(call("GET", "/api/info", NULL), "result");
-  service_begin("items");
+  service_begin_at("items", service_browser(address));
   ServiceItem controller = service_item(CONTROLLER, "Omada Controller", "app");
   controller.version = json_str(info, "controllerVer", NULL);
   int asked = 0;
@@ -2247,7 +2248,7 @@ static int32_t service_items(const JValue *input) {
 static int32_t service_sensors(const JValue *input) {
   (void)input;
   if (!load_sites()) return service_unreadable("sensors");
-  service_begin("sensors");
+  service_begin_at("sensors", service_browser(address));
   EACH_SITE(s, NULL) {
     char path[300], id[200], name[200], de[200];
     snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/dashboard/overview-diagram", omada_id, site_id(s));
@@ -2332,7 +2333,7 @@ static int service_ssid(JValue *s, JValue *g, JValue *x, void *data) {
 static int32_t service_wifi(const JValue *input) {
   (void)input;
   if (!load_sites()) return service_unreadable("sensors");
-  service_begin("sensors");
+  service_begin_at("sensors", service_browser(address));
   each_ssid(NULL, service_ssid, NULL, NULL);
   return service_send(0);
 }

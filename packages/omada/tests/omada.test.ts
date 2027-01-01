@@ -100,6 +100,7 @@ const asked: string[] = [];
 const bodies: string[] = [];
 let valid = "token-1";
 let secretSetting = SECRET;
+let addressSetting = "";
 let issued = 0;
 let tools: Map<string, PackageToolHandle>;
 const answers: string[] = [];
@@ -383,7 +384,7 @@ beforeAll(async () => {
     limits: { seconds: 10 },
   });
   runner.useSettings(async () => ({
-    address: controller,
+    address: addressSetting || controller,
     client_id: CLIENT,
     client_secret: secretSetting,
   }));
@@ -760,6 +761,19 @@ describe("omada package", () => {
       });
     } finally {
       secretSetting = SECRET;
+    }
+  });
+
+  it("names the address of the controller for the browser in every answer of service 1", async () => {
+    addressSetting = "https://192.168.1.10:8043/";
+    try {
+      for (const tool of ["items", "sensors", "wifi"]) {
+        const { data } = await tools.get(`omada.service.${tool}`)!.run({});
+        expect(serviceProblems(tool === "items" ? "items" : "sensors", data)).toEqual([]);
+        expect(data).toMatchObject({ address: "https://192.168.1.10:8043" });
+      }
+    } finally {
+      addressSetting = "";
     }
   });
 

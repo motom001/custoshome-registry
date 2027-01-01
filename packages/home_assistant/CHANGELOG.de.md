@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.8.0
+
+- `service.items` und `service.sensors` nennen die Adresse, unter der du Home Assistant im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann: die in Home Assistant eingestellte externe Adresse, sonst die interne, sonst die Adresse der Verbindung. Eine Adresse, die nur Container erreichen, fehlt.
+
 ## 0.7.0
 
 - Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und laufende Version von Home Assistant, wartende Updates, offene Reparaturen und Integrationen, die nicht laden, und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

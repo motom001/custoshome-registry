@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- `service.items`, `service.sensors` and `service.wifi` name the address at which you open the controller in the browser (`address`), so that a program that watches a home can link to it. It is the address of the connection; one that only containers can reach is left out.
+
 ## 0.5.0
 
 - New tools `service.items` and `service.sensors`: the state, the reason and the firmware of the controller, every network device and every internet line, the number of clients, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.
