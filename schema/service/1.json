@@ -187,6 +187,7 @@
           "$ref": "#/$defs/name"
         },
         "value": {
+          "description": "Null when it cannot be read. `<package>:last_backup` is the time of the last successful backup of the service in UTC, such as 2026-12-30T03:00:00Z; null there means that there is no backup yet, and a package that cannot find out leaves the sensor out.",
           "type": ["number", "string", "boolean", "null"]
         },
         "unit": {

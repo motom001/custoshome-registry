@@ -865,6 +865,53 @@ describe("home_assistant beyond level 1", () => {
     }
   });
 
+  it("says when Home Assistant last backed itself up, and nothing when it cannot know", async () => {
+    const last = async (state: string | null, registry: object | null = {}) => {
+      // Renamed on purpose: the registry says which entity it is.
+      const entity_id = "sensor.my_backup";
+      const entry = { entity_id, device_id: null, disabled_by: null, platform: "backup" };
+      const translation_key = "last_successful_automatic_backup";
+      more = {
+        ...NOTHING,
+        entities: [
+          {
+            ...entry,
+            entity_id: "sensor.tried",
+            translation_key: "last_attempted_automatic_backup",
+          },
+          ...(registry ? [{ ...entry, translation_key, ...registry }] : []),
+        ],
+        states: [
+          { entity_id: "sensor.tried", state: "2026-12-31T03:00:00+00:00", attributes: {} },
+          ...(state === null ? [] : [{ entity_id, state, attributes: {} }]),
+        ],
+      };
+      const { data } = await tools.get("home_assistant.service.sensors")!.run({});
+      expect(serviceProblems("sensors", data)).toEqual([]);
+      const { sensors } = data as { sensors: Array<{ id: string; value: unknown }> };
+      return sensors.find((s) => s.id === "home_assistant:last_backup");
+    };
+    try {
+      expect(await last("2026-12-30T03:00:00+00:00")).toEqual({
+        id: "home_assistant:last_backup",
+        item: "home_assistant:core",
+        name: "Last backup",
+        name_de: "Letzte Sicherung",
+        value: "2026-12-30T03:00:00Z",
+        unit: null,
+      });
+      expect((await last("unknown"))!.value).toBeNull();
+      expect(await last("unavailable")).toBeUndefined();
+      expect(await last("yesterday")).toBeUndefined();
+      expect(await last(null, { disabled_by: "user" })).toBeUndefined();
+      expect(await last(null, null)).toBeUndefined();
+      // Another integration may name a sensor alike.
+      expect(await last("2026-12-30T03:00:00+00:00", { platform: "other" })).toBeUndefined();
+    } finally {
+      more = NOTHING;
+    }
+  });
+
   it("bundles everything into few tools: five that read, six that change with a preview", () => {
     const more = [...tools.keys()].filter((n) => /\.(read|change)$/u.test(n)).sort();
     expect(more).toEqual([
