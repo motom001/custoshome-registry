@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.0
+
+- `service.items`, `service.sensors` und `service.wifi` nennen die Adresse, unter der du den Controller im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann. Es ist die Adresse der Verbindung; eine, die nur Container erreichen, fehlt.
+
 ## 0.5.0
 
 - Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und Firmware des Controllers, jedes Netzwerkgeräts und jeder Internetleitung, die Zahl der Clients und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

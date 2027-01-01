@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.0
+
+- `service.items` und `service.sensors` nennen die Adresse, unter der du AdGuard Home im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann. Es ist die Adresse der Verbindung; eine, die nur Container erreichen, fehlt.
+
 ## 0.4.0
 
 - Neue Werkzeuge `service.items` und `service.sensors`: Zustand, Grund und laufende Version von AdGuard Home, seine wichtigsten Zahlen und was hilft (`contents/service.yaml`), für Programme, die einen Haushalt überwachen. Nötig ist das CustosHome-Image vom selben Tag oder ein neueres.

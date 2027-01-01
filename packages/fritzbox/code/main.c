@@ -41,6 +41,7 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
+#include "service_address.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -1884,8 +1885,20 @@ static void service_trouble(ServiceItem *it) {
   else service_because(it, "unknown", "answer_unusable", NULL);
 }
 
+/* The web interface for the browser: at home always plain http on port 80, whatever port TR-064 uses. Only for an IP
+ * address or fritz.box; whether another name leads to the web interface is not sure. */
+static const char *surface(void) {
+  const char *host = strstr(address, "://") + 3;
+  size_t n = strcspn(host, ":/");
+  if (strspn(host, "0123456789.") < n && !(n == 9 && !strncmp(host, "fritz.box", 9))) return NULL;
+  char url[80];
+  if (n > 60) return NULL;
+  snprintf(url, sizeof url, "http://%.*s", (int)n, host);
+  return service_browser(url);
+}
+
 static int32_t service_unreadable(const char *question) {
-  service_begin(question);
+  service_begin_at(question, surface());
   if (strcmp(question, "items")) return service_send(1);
   ServiceItem it = service_item(BOX, "FRITZ!Box", "device");
   service_trouble(&it);
@@ -1933,7 +1946,7 @@ static int32_t service_items(const JValue *in) {
   (void)in;
   XNode *info = call0("DeviceInfo1", "GetInfo");
   if (!info) return service_unreadable("items");
-  service_begin("items");
+  service_begin_at("items", surface());
   const char *name = val(info, "NewModelName");
   ServiceItem it = service_item(BOX, *name ? name : model, "device");
   it.version = fritz_os(val(info, "NewSoftwareVersion"));
@@ -1984,7 +1997,7 @@ static int32_t service_sensors(const JValue *in) {
   (void)in;
   XNode *info = call0("DeviceInfo1", "GetInfo");
   if (!info) return service_unreadable("sensors");
-  service_begin("sensors");
+  service_begin_at("sensors", surface());
   service_number("fritzbox:uptime", BOX, "Running since the last start", "Laufzeit seit dem letzten Start",
                  *val(info, "NewUpTime") != 0, num(info, "NewUpTime"), "s", NULL);
   const char *conn = connection_service();
@@ -2022,7 +2035,7 @@ static int32_t service_sensors(const JValue *in) {
 static int32_t service_wifi(const JValue *in) {
   (void)in;
   if (!load_wlans() && *problem) return service_unreadable("sensors");
-  service_begin("sensors");
+  service_begin_at("sensors", surface());
   for (int i = 0; i < n_wlans; i++) {
     const Wlan *w = &wlans[i];
     char id[100], name[200], de[200];
@@ -2043,7 +2056,7 @@ static int32_t service_phones(const JValue *in) {
   (void)in;
   int n = load_numbers();
   if (n == -2) return service_unreadable("sensors");
-  service_begin("sensors");
+  service_begin_at("sensors", surface());
   for (int i = 0; i < n; i++) {
     char id[120], name[200], de[200], who[130];
     const char *label = numbers[i].name;

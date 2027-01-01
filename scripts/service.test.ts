@@ -43,6 +43,22 @@ describe("service 1", () => {
     ).toEqual([]);
   });
 
+  it("takes the address for the browser, without credentials and query", () => {
+    const at = (address: unknown) => [
+      ...serviceProblems("items", { address, items: [item] }),
+      ...serviceProblems("sensors", { address, sensors: [] }),
+    ];
+    for (const good of ["https://demo.example.org", "http://192.0.2.10:8123/demo"])
+      expect(at(good)).toEqual([]);
+    for (const wrong of [
+      "demo.example.org",
+      "https://me:secret@demo.example.org",
+      "https://demo.example.org/?token=1",
+      null,
+    ])
+      expect(at(wrong)).toHaveLength(2);
+  });
+
   it("names what does not fit: ok with a reason, a problem without one, an id twice", () => {
     const wrong = (more: object) => serviceProblems("items", { items: [{ ...item, ...more }] });
     expect(wrong({ reasons: [{ id: "stopped" }] })).not.toEqual([]);
@@ -106,5 +122,14 @@ describe("packages that declare service", () => {
   it("share one service.h", () => {
     const first = read(declaring[0]!, "code", "service.h");
     for (const p of declaring) expect(read(p, "code", "service.h") === first, p).toBe(true);
+  });
+
+  it("share one service_address.h, where they name an address", () => {
+    const naming = declaring.filter((p) =>
+      readdirSync(join(root, p, "code")).includes("service_address.h"),
+    );
+    expect(naming).toEqual(["adguard_home", "fritzbox", "home_assistant", "omada"]);
+    const first = read(naming[0]!, "code", "service_address.h");
+    for (const p of naming) expect(read(p, "code", "service_address.h") === first, p).toBe(true);
   });
 });

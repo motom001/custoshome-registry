@@ -30,6 +30,7 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
+#include "service_address.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -1338,7 +1339,7 @@ static int32_t rewrites_list(void) {
 #define SERVER "adguard_home:server"
 
 static int32_t service_unreadable(const char *question, int32_t status) {
-  service_begin(question);
+  service_begin_at(question, service_browser(address));
   if (strcmp(question, "items")) return service_send(1);
   ServiceItem it = service_item(SERVER, "AdGuard Home", "app");
   char detail[40];
@@ -1356,7 +1357,7 @@ static int32_t service_items(void) {
   int32_t status;
   JValue *s = get("/status", &status);
   if (!s) return service_unreadable("items", status);
-  service_begin("items");
+  service_begin_at("items", service_browser(address));
   ServiceItem it = service_item(SERVER, "AdGuard Home", "app");
   it.version = json_str(s, "version", NULL);
   it.github = "AdguardTeam/AdGuardHome";
@@ -1377,7 +1378,7 @@ static int32_t service_sensors(void) {
   JValue *s = get("/stats", &status);
   if (!s) return service_unreadable("sensors", status);
   double total = json_num(s, "num_dns_queries", 0), blocked = json_num(s, "num_blocked_filtering", 0);
-  service_begin("sensors");
+  service_begin_at("sensors", service_browser(address));
   service_number("adguard_home:queries", SERVER, "DNS queries in the time of the statistics",
                  "DNS-Anfragen im Zeitraum der Statistik", json_get(s, "num_dns_queries") != NULL, total, NULL, NULL);
   service_number("adguard_home:blocked", SERVER, "Share of blocked queries", "Anteil geblockter Anfragen", total > 0,

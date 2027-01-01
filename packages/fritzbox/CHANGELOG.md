@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- `service.items`, `service.sensors`, `service.wifi` and `service.phones` name the address at which you open the FRITZ!Box in the browser (`address`), so that a program that watches a home can link to it: `http://` and the IP address or `fritz.box` of the connection. With any other name it is left out.
+
 ## 0.2.0
 
 - New tools `service.items` and `service.sensors`: the state and the reason of the box, the internet and the telephony, FRITZ!OS, speed and quality of the line, and what helps (`contents/service.yaml`), for programs that watch a home. They need the CustosHome image of the same day or newer.
