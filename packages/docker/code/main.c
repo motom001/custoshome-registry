@@ -588,18 +588,30 @@ static int tag_count(const JValue *i) {
   return n;
 }
 
-/* The tags of an image; without one "<none>" and the repository it came from, which its digest still names. */
-static void image_name(Text *t, const JValue *i) {
+/* The tags of an image; 0 when it has none. */
+static int image_tags(Text *t, const JValue *i) {
   JValue *tags = json_get(i, "RepoTags");
   int any = 0;
   for (JValue *x = tags && tags->type == J_ARRAY ? tags->child : NULL; x; x = x->next)
     if (x->type == J_STRING && strcmp(x->string, "<none>:<none>")) add(t, "%s%s", any++ ? ", " : "", x->string);
-  if (any) return;
-  add(t, "<none>");
+  return any;
+}
+
+/* The repository an image came from, which its digest still names without a tag; 0 when it came from none. */
+static int image_repository(Text *t, const char *before, const JValue *i) {
   JValue *digests = json_get(i, "RepoDigests");
   JValue *first = digests && digests->type == J_ARRAY ? digests->child : NULL;
   const char *at = first && first->type == J_STRING ? strchr(first->string, '@') : NULL;
-  if (at && strncmp(first->string, "<none>", 6)) add(t, " from %.*s", (int)(at - first->string), first->string);
+  if (!at || !strncmp(first->string, "<none>", 6)) return 0;
+  add(t, "%s%.*s", before, (int)(at - first->string), first->string);
+  return 1;
+}
+
+/* The tags of an image; without one "<none>" and its repository. */
+static void image_name(Text *t, const JValue *i) {
+  if (image_tags(t, i)) return;
+  add(t, "<none>");
+  image_repository(t, " from ", i);
 }
 
 /* "postgres:17, id 0123456789ab, 450.0 MB, created 2025-12-06" */
@@ -1793,6 +1805,50 @@ static void affected_containers(int (*counts)(const JValue *)) {
   service_affected_end();
 }
 
+/* The images no container uses, the largest first, for put_sensors; NULL when the images cannot be read. */
+#define UNUSED_NAMED 20
+static const JValue **unused_images;
+static int unused_count;
+static double unused_bytes;
+
+/* By size, then by id, so that the order is the same from answer to answer. */
+static int larger_first(const void *a, const void *b) {
+  const JValue *x = *(const JValue *const *)a, *y = *(const JValue *const *)b;
+  double sx = json_num(x, "Size", 0), sy = json_num(y, "Size", 0);
+  return sx > sy ? -1 : sx < sy ? 1 : strcmp(image_id(x), image_id(y));
+}
+
+/* Counts like images.list: every container counts, also a stopped one and the one an update keeps. */
+static void find_unused(const JValue *images) {
+  int all = 0;
+  for (JValue *i = images->child; i; i = i->next) all++;
+  unused_images = malloc(((size_t)all + 1) * sizeof *unused_images);
+  if (!unused_images) return;
+  for (JValue *i = images->child; i; i = i->next) {
+    if (in_use(every_container, i)) continue;
+    unused_images[unused_count++] = i;
+    unused_bytes += json_num(i, "Size", 0);
+  }
+  qsort(unused_images, (size_t)unused_count, sizeof *unused_images, larger_first);
+}
+
+/* Names the largest ones, by the ids they have in images.list; the detail is the same in every language. */
+static void affected_images(void) {
+  service_affected_begin();
+  for (int n = 0; n < unused_count && n < UNUSED_NAMED; n++) {
+    const JValue *i = unused_images[n];
+    Text name = {0}, detail = {0};
+    if (!image_tags(&name, i) && !image_repository(&name, "", i)) add(&name, "%.12s", image_id(i));
+    size_text(&detail, json_num(i, "Size", 0));
+    add(&detail, ", ");
+    date_text(&detail, json_num(i, "Created", 0));
+    service_affect(image_id(i), name.s, detail.s, NULL, NULL);
+    free(name.s);
+    free(detail.s);
+  }
+  service_affected_end();
+}
+
 static void put_sensors(void) {
   int running = 0, stopped = 0, ill = 0;
   for (JValue *c = every_container->child; c; c = c->next) {
@@ -1809,12 +1865,23 @@ static void put_sensors(void) {
   service_number("docker:unhealthy", ENGINE, "Containers that report a problem", "Container, die ein Problem melden", 1,
                  ill, NULL, "{\"max\":0}");
   affected_containers(is_ill);
+  /* No normal range: unused images are no fault. */
+  int known = unused_images != NULL;
+  service_number("docker:images_unused", ENGINE, "Images no container uses", "Images, die kein Container nutzt", known,
+                 unused_count, NULL, NULL);
+  if (known) affected_images();
+  double gb = (double)(long long)(unused_bytes / 1e7 + 0.5) / 100;
+  service_number("docker:images_unused_size", ENGINE, "Size of the unused images", "Speicher der ungenutzten Images",
+                 known, gb, "GB", NULL);
 }
 
 static int32_t service_sensors(void) {
   int32_t status;
   every_container = get_json("/containers/json?all=1", &status);
   if (!every_container || every_container->type != J_ARRAY) return engine_unreadable("sensors", status);
+  /* Without the images only their two numbers are unknown. */
+  const JValue *images = get_json("/images/json", &status);
+  if (images && images->type == J_ARRAY) find_unused(images);
   service_fit(put_sensors);
   return service_send(0);
 }

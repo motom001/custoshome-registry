@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, und stellt Container auf eine andere Version ihres Images um, sobald du es unter Berechtigungen erlaubst.
-version: 0.12.0
+version: 0.13.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -298,10 +298,10 @@ code:
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: service.sensors
-      title: Numbers of containers
+      title: Numbers of containers and images
       de:
-        title: Anzahl der Container
-        description: "Nennt, wie viele Container laufen, nicht laufen oder ein Problem melden, und welche das sind."
-      description: Says how many containers run, do not run or report a problem, and which ones, in the shared language of service.sensors.list.
+        title: Anzahl der Container und Images
+        description: "Nennt, wie viele Container laufen, nicht laufen oder ein Problem melden, und welche das sind. Dazu, wie viele Images kein Container nutzt, mit den 20 größten, und wie groß sie zusammen sind. Beim Löschen wird weniger frei, weil Images Schichten teilen."
+      description: "Says how many containers run, do not run or report a problem, and which ones, in the shared language of service.sensors.list. Also how many images no container uses, with the 20 largest, and their size together. Removing them frees less than that, because images share layers."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
