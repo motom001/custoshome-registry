@@ -60,6 +60,8 @@ const DEVICES = [
     status: 0,
   },
 ];
+/** What the controller says about the firmware of the access point: up to date, it names no newest version. */
+let apFirmware: Record<string, string> = { curFwVer: "1.3.13" };
 const CLIENTS = [
   {
     mac: "BB-00-00-00-00-01",
@@ -330,7 +332,9 @@ beforeAll(async () => {
           ok(
             url.pathname.includes("-02/")
               ? { curFwVer: "5.0.1", lastFwVer: "5.0.3", fwReleaseLog: "Fixes made-up bugs." }
-              : { curFwVer: "2.2.6", lastFwVer: "2.2.6" },
+              : url.pathname.includes("-03/")
+                ? apFirmware
+                : { curFwVer: "2.2.6", lastFwVer: "2.2.6" },
           ),
         );
       if (url.pathname === `${site}/switches/AA-00-00-00-00-02`)
@@ -453,6 +457,9 @@ describe("omada package", () => {
     ]);
     expect(items[2]!.reported).toEqual({ update: true, version: "5.0.3" });
     expect(items[0]!.reported).toEqual({ update: false, version: null });
+    expect(items[3]!.reported).toEqual({ update: false, version: null });
+    // The Open API says nothing about updates of the controller itself.
+    expect(items[4]).not.toHaveProperty("reported");
     expect(items[3]!.reasons).toEqual([{ id: "disconnected" }]);
 
     const sensors = await tools.get("omada.service.sensors")!.run({});
@@ -590,6 +597,18 @@ describe("omada package", () => {
     expect(await run("omada.network.read", { area: "nope" })).toContain(
       "Name an area: sites, wlans, networks, ports, firmware, internet",
     );
+  });
+
+  it("reports nothing about updates when the controller names no firmware", async () => {
+    const before = apFirmware;
+    apFirmware = {};
+    try {
+      const { data } = await tools.get("omada.service.items")!.run({});
+      const items = (data as { items: Array<Record<string, unknown>> }).items;
+      expect(items.find((i) => i.name === "AP attic")).not.toHaveProperty("reported");
+    } finally {
+      apFirmware = before;
+    }
   });
 
   it("checks firmware", async () => {

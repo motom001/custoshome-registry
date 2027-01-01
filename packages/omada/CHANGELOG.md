@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- `service.items` also says for a network device with the newest firmware that no update waits (`reported` with `update: false`). The controller names no newest version for such a device, often an access point, and the field was missing.
+
 ## 0.6.0
 
 - `service.items`, `service.sensors` and `service.wifi` name the address at which you open the controller in the browser (`address`), so that a program that watches a home can link to it. It is the address of the connection; one that only containers can reach is left out.
