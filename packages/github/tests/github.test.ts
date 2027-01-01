@@ -902,7 +902,7 @@ describe("github package", () => {
         });
         const quality = { number: 1, state: "open", rule: { severity: "warning" } };
 
-        it("counts them and names secrets and reports without what is confidential", async () => {
+        it("counts them, and names only the reports, without their title", async () => {
           settings = { ...settings, repos: APP };
           special = () => ({ json: { data: { r0: good } } });
           scanning = () => ({ json: [] });
@@ -938,13 +938,7 @@ describe("github package", () => {
             ["code_quality", 2],
             ["reported_advisories", 2],
           ]);
-          expect(list[1]!.affected).toEqual(
-            [3, 2, 1].map((n) => ({
-              id: `${n}`,
-              name: "Made-up key",
-              link: `https://github.com/${APP}/security/secret-scanning/${n}`,
-            })),
-          );
+          expect([list[1]!.normal, list[1]!.affected]).toEqual([{ max: 0 }, undefined]);
           expect([list[2]!.normal, list[2]!.affected]).toEqual([undefined, undefined]);
           expect(list[3]!.affected).toEqual([
             {
@@ -965,7 +959,7 @@ describe("github package", () => {
           const kept = Object.values((await store.get(KEPT)) as Record<string, string>)
             .map((v) => Buffer.from(v, "base64").toString())
             .join("");
-          expect(kept + JSON.stringify(list)).not.toMatch(/s3cr3t|Confidential/);
+          expect(kept + JSON.stringify(list)).not.toMatch(/s3cr3t|Made-up key|Confidential/);
         });
 
         it("leaves them out without the right, and changes nothing else", async () => {

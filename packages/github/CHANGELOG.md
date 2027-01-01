@@ -3,7 +3,7 @@
 ## 0.8.0
 
 - `service.items` and `service.security` also report secret scanning alerts and reported vulnerabilities nobody has looked at yet, and `service.security` counts the code quality findings. Secret scanning and code quality need the new, optional token rights Secret scanning alerts: read and Code quality: read; without them nothing changes.
-- The package now asks for secret scanning alerts, always without the secrets themselves. It passes on only number, kind and link. Of a reported vulnerability it passes on only id, severity and link, not the title.
+- The package now asks for secret scanning alerts, always without the secrets themselves. It passes on only how many there are. Of a reported vulnerability it passes on only id, severity and link, not the title.
 - **Test connection** says whether the two optional rights are there.
 
 ## 0.7.0

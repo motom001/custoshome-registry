@@ -12,7 +12,7 @@
  *   what comes back by node id or search is checked against the list again.
  * - Run a query of the caller: GraphQL documents are fixed texts below, the input goes in as variables only.
  * - Ask for a secret that secret scanning found: every request for these alerts carries hide_secret=true, and only
- *   number, kind and link go on.
+ *   their number goes on.
  * - Delete anything. There is no such request in this file; the one "DELETE" is how GitHub wants a security feature
  *   switched off.
  * - Show or log the token.
@@ -2510,8 +2510,8 @@ static const struct {
 } KIND[KINDS] = {
     {"code_scanning", "code-scanning/alerts", "state=open", "security/code-scanning", "open code scanning alerts",
      "offene Code-Scanning-Warnungen"},
-    {"secret_scanning", "secret-scanning/alerts", "state=open&hide_secret=true", "security/secret-scanning",
-     "open secret scanning alerts", "offene Secret-Scanning-Warnungen"},
+    {"secret_scanning", "secret-scanning/alerts", "state=open&hide_secret=true", NULL, "open secret scanning alerts",
+     "offene Secret-Scanning-Warnungen"},
     {"code_quality", "code-quality/findings", "state=open", NULL, "open code quality findings",
      "offene Befunde zur Codequalität"},
     {"reported_advisories", "security-advisories", "state=triage", "security/advisories",
@@ -2634,7 +2634,6 @@ static void finding_of(Finding *to, int kind, const JValue *v) {
     puts_(&detail, ", ");
     place(&detail, json_get(v, "most_recent_instance"));
   }
-  if (kind == SECRETS) foreign(&name, json_str(v, "secret_type_display_name", json_str(v, "secret_type", "")), 150, 1);
   /* A report is confidential until it is published: its title stays on GitHub. */
   if (kind == REPORTS) foreign(&detail, severity, 20, 1);
   service_copy(to->name, sizeof to->name, str(&name));
