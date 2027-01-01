@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@actual-app/crdt": "^3.1.4",
-    "@basis-app/packages": "0.15.0",
+    "@basis-app/packages": "0.15.1-next.202701010259",
     "@types/node": "^26.6.11",
     "ajv": "^8.20.0",
     "prettier": "^3.10.3",
