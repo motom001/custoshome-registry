@@ -11,8 +11,10 @@
  * - Reach a repository that is not in the settings. Every path and query is built here from an entry of that list;
  *   what comes back by node id or search is checked against the list again.
  * - Run a query of the caller: GraphQL documents are fixed texts below, the input goes in as variables only.
- * - Read secret scanning alerts, or delete anything. There is no such request in this file; the one "DELETE" is how
- *   GitHub wants a security feature switched off.
+ * - Ask for a secret that secret scanning found: every request for these alerts carries hide_secret=true, and only
+ *   number, kind and link go on.
+ * - Delete anything. There is no such request in this file; the one "DELETE" is how GitHub wants a security feature
+ *   switched off.
  * - Show or log the token.
  *
  * Text from GitHub (titles, comments, alert messages) may be written by strangers. It stands between marks with a
@@ -420,6 +422,8 @@ static void after_refusal(const Answer *a, const char *repo) {
 #define CODE_READ "Code scanning alerts: read"
 #define CODE_WRITE "Code scanning alerts: write"
 #define DEPENDABOT_READ "Dependabot alerts: read"
+#define SECRETS_READ "Secret scanning alerts: read"
+#define QUALITY_READ "Code quality: read"
 #define DISCUSSIONS_READ "Discussions: read"
 #define DISCUSSIONS_WRITE "Discussions: write"
 #define ADVISORIES_READ "Repository security advisories: read"
@@ -2247,9 +2251,9 @@ static int32_t pages_set(const JValue *in) {
 
 /* ---- Access: what the token can do, and until when ---- */
 
-static int probe(Text *t, const char *repo, const char *kind, const char *label, const char *right) {
+static int probe(Text *t, const char *repo, const char *list, const char *label, const char *right) {
   Text path = {0};
-  add(&path, "/repos/%s/%s/alerts?per_page=1", repo, kind);
+  add(&path, "/repos/%s/%s", repo, list);
   Answer a = http("GET", path.s, NULL);
   after_refusal(&a, repo);
   add(t, "  %s: ", label);
@@ -2295,9 +2299,12 @@ static int32_t access_check(void) {
       } else puts_(&lines, r && r->type == J_OBJECT ? "switched off in this repository" : "the token has no access to this repository");
     }
     puts_(&lines, "\n");
-    ok += probe(&lines, repos[i], "code-scanning", "Code scanning alerts", CODE_READ);
-    ok += probe(&lines, repos[i], "dependabot", "Dependabot alerts", DEPENDABOT_READ);
+    ok += probe(&lines, repos[i], "code-scanning/alerts?per_page=1", "Code scanning alerts", CODE_READ);
+    ok += probe(&lines, repos[i], "dependabot/alerts?per_page=1", "Dependabot alerts", DEPENDABOT_READ);
     ok += probe_advisories(&lines, repos[i]);
+    probe(&lines, repos[i], "secret-scanning/alerts?hide_secret=true&per_page=1", "Secret scanning alerts (optional)",
+          SECRETS_READ);
+    probe(&lines, repos[i], "code-quality/findings?per_page=1", "Code quality (optional)", QUALITY_READ);
   }
   int days;
   if (!ok) puts_(&t, "The token can read nothing in the repositories of this connection.\n");
@@ -2476,15 +2483,14 @@ static int nothing_read(void) {
   return 1;
 }
 
-/* ---- Code scanning findings, kept between the calls ---- */
+/* ---- Security findings, kept between the calls ---- */
 
-/* The findings exist only in REST, at least one request per repository, and whoever watches may ask every minute. So
- * the store of the package keeps them per connection, and each repository is asked again only now and then: every ten
- * minutes, less often when that would take more than this many requests an hour over all repositories. Both service
+/* The findings exist only in REST, at least one request per repository and kind, and whoever watches may ask every minute.
+ * So the store of the package keeps them per connection, and GitHub is asked again only now and then: every ten minutes, less often when that would take more than this many requests an hour over all repositories. Both service
  * tools may ask at the same moment, so it can be twice as many; GitHub allows a token 5,000. */
 #define FINDINGS_EVERY 600
 #define FINDINGS_PER_HOUR 2000
-/* After a failure: so soon again, and until so old the last answer still counts. */
+/* After a failure: so soon again, and so long after its turn the last answer still counts. */
 #define FINDINGS_RETRY 120
 #define FINDINGS_KEEP 3600
 #define FINDING_PAGES 30
@@ -2493,21 +2499,38 @@ static int nothing_read(void) {
 /* So many findings are kept by name over all repositories; one value of the store holds 1 MB. */
 #define FINDINGS_KEPT 1000
 
-typedef enum { NOT_READ, OPEN, OFF, DENIED } FindingState;
+/* STALE: there was an answer once, but it is too old. */
+typedef enum { NOT_READ, OPEN, OFF, DENIED, STALE } FindingState;
+
+enum { CODE, SECRETS, QUALITY, REPORTS, KINDS };
+static const struct {
+  const char *key, *path, *query; /* `query` goes along with every page */
+  const char *page;               /* of one finding on GitHub; NULL: only the number counts */
+  const char *name, *de;
+} KIND[KINDS] = {
+    {"code_scanning", "code-scanning/alerts", "state=open", "security/code-scanning", "open code scanning alerts",
+     "offene Code-Scanning-Warnungen"},
+    {"secret_scanning", "secret-scanning/alerts", "state=open&hide_secret=true", "security/secret-scanning",
+     "open secret scanning alerts", "offene Secret-Scanning-Warnungen"},
+    {"code_quality", "code-quality/findings", "state=open", NULL, "open code quality findings",
+     "offene Befunde zur Codequalität"},
+    {"reported_advisories", "security-advisories", "state=triage", "security/advisories",
+     "reported vulnerabilities to look at", "gemeldete Schwachstellen, noch nicht geprüft"},
+};
 
 typedef struct {
-  int number, rank;
-  char name[200], detail[160];
+  int rank;
+  char id[24], name[200], detail[160];
 } Finding;
 
 typedef struct {
   FindingState state;
-  double at, next;                  /* when it was read, and when to ask again */
+  double next, until;               /* when to ask again, and how long this counts */
   int total, more, critical, high;  /* more: there are more than could be counted */
   Finding *list;                    /* the most severe ones */
   int listed;
 } Findings;
-static Findings findings[REPOS_MAX];
+static Findings findings[KINDS][REPOS_MAX];
 
 static int rank_of(const char *severity) {
   static const char *const RANKS[] = {"critical", "high", "error", "medium", "warning", "low", "note"};
@@ -2519,10 +2542,12 @@ static int rank_of(const char *severity) {
 /* The most severe first, among equals the newest. */
 static int by_rank(const void *a, const void *b) {
   const Finding *x = a, *y = b;
-  return x->rank != y->rank ? x->rank - y->rank : y->number - x->number;
+  if (x->rank != y->rank) return x->rank - y->rank;
+  int newer = atoi(y->id) - atoi(x->id);
+  return newer ? newer : strcmp(x->id, y->id);
 }
 
-static void findings_key(char *to, size_t size) { snprintf(to, size, "code_scanning/%s", instance_id); }
+static void findings_key(char *to, size_t size, int kind) { snprintf(to, size, "findings/%s/%s", KIND[kind].key, instance_id); }
 
 /* Tells one token from another without keeping it (FNV-1a). */
 static void token_mark(char *to, size_t size) {
@@ -2537,9 +2562,9 @@ static int kept_per_repo(void) {
 }
 
 /* What the last calls read. Another token may see something else, so it starts anew. */
-static void recall_findings(void) {
+static void recall_findings(int kind) {
   char key[200], mark[20];
-  findings_key(key, sizeof key);
+  findings_key(key, sizeof key, kind);
   token_mark(mark, sizeof mark);
   if (basis_store_read(key, (int32_t)strlen(key)) <= 0) return;
   size_t len;
@@ -2550,9 +2575,9 @@ static void recall_findings(void) {
   for (int i = 0; i < repo_count; i++) {
     const JValue *v = json_get(json_get(kept, "repos"), repos[i]);
     if (!v) continue;
-    Findings *f = &findings[i];
-    f->at = json_num(v, "at", 0);
+    Findings *f = &findings[kind][i];
     f->next = json_num(v, "next", 0);
+    f->until = json_num(v, "until", 0);
     f->state = (FindingState)json_num(v, "state", NOT_READ);
     f->total = (int)json_num(v, "total", 0);
     f->more = (int)json_num(v, "more", 0);
@@ -2562,27 +2587,29 @@ static void recall_findings(void) {
     if (!f->list) abort();
     for (JValue *e = items_of(v, "list"); e && f->listed < SERVICE_AFFECTED_MAX; e = e->next) {
       Finding *x = &f->list[f->listed++];
-      x->number = (int)json_num(e, "number", 0);
+      service_copy(x->id, sizeof x->id, json_str(e, "id", ""));
       service_copy(x->name, sizeof x->name, json_str(e, "name", ""));
       service_copy(x->detail, sizeof x->detail, json_str(e, "detail", ""));
     }
   }
 }
 
-static void keep_findings(void) {
+static void keep_findings(int kind) {
   char key[200], mark[20];
-  findings_key(key, sizeof key);
+  findings_key(key, sizeof key, kind);
   token_mark(mark, sizeof mark);
   Text t = {0};
   add(&t, "{\"token\":\"%s\",\"repos\":{", mark);
   for (int i = 0; i < repo_count; i++) {
-    const Findings *f = &findings[i];
+    const Findings *f = &findings[kind][i];
     if (i) puts_(&t, ",");
     jstr(&t, repos[i]);
-    add(&t, ":{\"at\":%.0f,\"next\":%.0f,\"state\":%d,\"total\":%d,\"more\":%d,\"critical\":%d,\"high\":%d,\"list\":[",
-        f->at, f->next, (int)f->state, f->total, f->more, f->critical, f->high);
+    add(&t, ":{\"next\":%.0f,\"until\":%.0f,\"state\":%d,\"total\":%d,\"more\":%d,\"critical\":%d,\"high\":%d,\"list\":[",
+        f->next, f->until, (int)f->state, f->total, f->more, f->critical, f->high);
     for (int k = 0; k < f->listed; k++) {
-      add(&t, "%s{\"number\":%d,\"name\":", k ? "," : "", f->list[k].number);
+      add(&t, "%s{\"id\":", k ? "," : "");
+      jstr(&t, f->list[k].id);
+      puts_(&t, ",\"name\":");
       jstr(&t, f->list[k].name);
       puts_(&t, ",\"detail\":");
       jstr(&t, f->list[k].detail);
@@ -2594,16 +2621,22 @@ static void keep_findings(void) {
   basis_store_write(key, (int32_t)strlen(key), t.s, (int32_t)t.len);
 }
 
-static void finding_of(Finding *to, const JValue *alert) {
-  const JValue *rule = json_get(alert, "rule");
-  const char *severity = severity_of(alert);
+static void finding_of(Finding *to, int kind, const JValue *v) {
+  const char *severity = kind == CODE ? severity_of(v) : json_str(v, "severity", "");
   Text name = {0}, detail = {0};
-  foreign(&name, json_str(rule, "description", json_str(rule, "id", "")), 150, 1);
-  foreign(&detail, severity, 20, 1);
-  puts_(&detail, ", ");
-  place(&detail, json_get(alert, "most_recent_instance"));
-  to->number = (int)json_num(alert, "number", 0);
+  if (kind == REPORTS) service_copy(to->id, sizeof to->id, json_str(v, "ghsa_id", ""));
+  else snprintf(to->id, sizeof to->id, "%.0f", json_num(v, "number", 0));
   to->rank = rank_of(severity);
+  if (kind == CODE) {
+    const JValue *rule = json_get(v, "rule");
+    foreign(&name, json_str(rule, "description", json_str(rule, "id", "")), 150, 1);
+    foreign(&detail, severity, 20, 1);
+    puts_(&detail, ", ");
+    place(&detail, json_get(v, "most_recent_instance"));
+  }
+  if (kind == SECRETS) foreign(&name, json_str(v, "secret_type_display_name", json_str(v, "secret_type", "")), 150, 1);
+  /* A report is confidential until it is published: its title stays on GitHub. */
+  if (kind == REPORTS) foreign(&detail, severity, 20, 1);
   service_copy(to->name, sizeof to->name, str(&name));
   service_copy(to->detail, sizeof to->detail, str(&detail));
   free(name.s);
@@ -2614,8 +2647,8 @@ static int time_is_up(void) { return time(NULL) - began >= FINDINGS_UNTIL; }
 
 /* 0: nothing was learned, the last answer stays; -1: and the others would fail alike. 1: *f is new. `first`: with no
  * repository before it, running out of time is an answer too where there is no better one, otherwise it has its turn with the next call. */
-static int read_findings(const char *repo, Findings *f, int first) {
-  Findings new = {.state = OPEN, .at = (double)time(NULL)};
+static int read_findings(int kind, const char *repo, Findings *f, int first) {
+  Findings new = {.state = OPEN};
   int room = 0, pages = 0, cut_short = 0;
   char next[600] = "";
   do {
@@ -2629,7 +2662,10 @@ static int read_findings(const char *repo, Findings *f, int first) {
       break;
     }
     Text path = {0};
-    add(&path, "/repos/%s/code-scanning/alerts?%s", repo, pages ? next : "state=open&per_page=100");
+    add(&path, "/repos/%s/%s?", repo, KIND[kind].path);
+    if (!pages) add(&path, "%s&per_page=100", KIND[kind].query);
+    else if (strstr(next, KIND[kind].query)) puts_(&path, next);
+    else add(&path, "%s&%s", KIND[kind].query, next);
     pages++;
     Answer a = http("GET", path.s, NULL);
     const char *message = json_str(a.json, "message", "");
@@ -2637,7 +2673,7 @@ static int read_findings(const char *repo, Findings *f, int first) {
       free(new.list);
       new.list = NULL;
       if (a.status < 0 || a.status == 401 || a.limited) return -1;
-      if ((a.status == 404 && !strcmp(message, "no analysis found")) ||
+      if ((a.status == 404 && (kind != CODE || !strcmp(message, "no analysis found"))) ||
           (a.status == 403 && (strstr(message, " disabled ") || strstr(message, " not enabled ") ||
                                strstr(message, " must be enabled "))))
         new.state = OFF;
@@ -2652,7 +2688,7 @@ static int read_findings(const char *repo, Findings *f, int first) {
         new.list = realloc(new.list, (size_t)room * sizeof *new.list);
         if (!new.list) abort();
       }
-      finding_of(&new.list[new.total++], alert);
+      finding_of(&new.list[new.total++], kind, alert);
     }
     snprintf(next, sizeof next, "%s", a.next);
   } while (*next);
@@ -2661,43 +2697,55 @@ static int read_findings(const char *repo, Findings *f, int first) {
   /* A finding that came in between two pages moves the last one of a page to the next, so it may be there twice. */
   int count = 0;
   for (int i = 0; i < new.total; i++) {
-    if (count && new.list[count - 1].number == new.list[i].number) continue;
+    if (count && !strcmp(new.list[count - 1].id, new.list[i].id)) continue;
     new.list[count++] = new.list[i];
     new.critical += new.list[i].rank == 0;
     new.high += new.list[i].rank == 1;
   }
   new.total = count;
-  new.listed = count < kept_per_repo() ? count : kept_per_repo();
-  double every = (double)pages * repo_count * 3600 / FINDINGS_PER_HOUR;
-  new.next = new.at + (cut_short ? FINDINGS_RETRY : every > FINDINGS_EVERY ? every : FINDINGS_EVERY);
+  new.listed = !KIND[kind].page ? 0 : count < kept_per_repo() ? count : kept_per_repo();
+  double every = (double)pages * repo_count * KINDS * 3600 / FINDINGS_PER_HOUR;
+  new.next = (double)time(NULL) + (cut_short ? FINDINGS_RETRY : every > FINDINGS_EVERY ? every : FINDINGS_EVERY);
+  new.until = new.next + FINDINGS_KEEP;
   free(f->list);
   *f = new;
   return 1;
 }
 
-/* Brings the findings up to date, the ones waiting longest first, as far as the time of the call allows. */
+/* Brings the findings up to date, the ones waiting longest first and code scanning before the others, as far as the time
+ * of the call allows. */
 static void load_findings(void) {
-  recall_findings();
+  for (int k = 0; k < KINDS; k++) recall_findings(k);
   double now = (double)time(NULL);
-  int asked[REPOS_MAX] = {0}, changed = 0;
+  int asked[KINDS][REPOS_MAX] = {0}, changed[KINDS] = {0}, first = 1;
   while (!time_is_up()) {
-    int due = -1;
-    for (int i = 0; i < repo_count; i++)
-      if (repo_states[i].found && !repo_states[i].archived && !asked[i] && findings[i].next <= now &&
-          (due < 0 || findings[i].next < findings[due].next))
-        due = i;
-    if (due < 0) break;
-    int first = !changed, got = read_findings(repos[due], &findings[due], first);
-    asked[due] = changed = 1;
-    if (got > 0) continue;
+    int kind = -1, due = 0;
+    for (int k = 0; k < KINDS; k++)
+      for (int i = 0; i < repo_count; i++)
+        if (repo_states[i].found && !repo_states[i].archived && !asked[k][i] && findings[k][i].next <= now &&
+            (kind < 0 || findings[k][i].next < findings[kind][due].next)) {
+          kind = k;
+          due = i;
+        }
+    if (kind < 0) break;
+    int got = read_findings(kind, repos[due], &findings[kind][due], first);
+    asked[kind][due] = changed[kind] = 1;
     if (!got && !first && time_is_up()) break;
-    for (int i = 0; i < repo_count; i++)
-      if (i == due || (got < 0 && findings[i].next <= now)) findings[i].next = now + FINDINGS_RETRY;
+    first = 0;
+    if (got > 0) continue;
+    for (int k = 0; k < KINDS; k++)
+      for (int i = 0; i < repo_count; i++)
+        if ((k == kind && i == due) || (got < 0 && findings[k][i].next <= now)) {
+          findings[k][i].next = now + FINDINGS_RETRY;
+          changed[k] = 1;
+        }
     if (got < 0) break;
   }
-  if (changed) keep_findings();
-  for (int i = 0; i < repo_count; i++)
-    if (now - findings[i].at > FINDINGS_KEEP) findings[i].state = NOT_READ;
+  for (int k = 0; k < KINDS; k++) {
+    if (changed[k]) keep_findings(k);
+    for (int i = 0; i < repo_count; i++)
+      if (now > findings[k][i].until) findings[k][i].state = findings[k][i].state == OPEN ? STALE : NOT_READ;
+  }
 }
 
 static int32_t service_items(void) {
@@ -2717,13 +2765,22 @@ static int32_t service_items(void) {
       service_because(&it, "degraded", "dependabot_alerts", detail);
     }
     if (!r->trouble && !r->archived) {
-      const Findings *f = &findings[i];
+      const Findings *f = &findings[CODE][i], *secrets = &findings[SECRETS][i], *reports = &findings[REPORTS][i];
       if (f->state == DENIED) service_because(&it, "unknown", "code_scanning_not_readable", NULL);
-      else if (f->state == NOT_READ) service_because(&it, "unknown", "code_scanning_not_read", NULL);
+      else if (f->state == NOT_READ || f->state == STALE) service_because(&it, "unknown", "code_scanning_not_read", NULL);
       else if (f->state == OPEN && f->total) {
         snprintf(detail, sizeof detail, "%s%d open, %d critical, %d high", f->more ? "at least " : "", f->total,
                  f->critical, f->high);
         service_because(&it, "degraded", "code_scanning_alerts", detail);
+      }
+      if (secrets->state == OPEN && secrets->total) {
+        snprintf(detail, sizeof detail, "%s%d open", secrets->more ? "at least " : "", secrets->total);
+        service_because(&it, "degraded", "secret_scanning_alerts", detail);
+      }
+      if (reports->state == OPEN && reports->total) {
+        snprintf(detail, sizeof detail, "%s%d open, %d critical, %d high", reports->more ? "at least " : "",
+                 reports->total, reports->critical, reports->high);
+        service_because(&it, "degraded", "reported_advisories", detail);
       }
     }
     service_put(&it);
@@ -2731,12 +2788,17 @@ static int32_t service_items(void) {
   return service_send(nothing_read());
 }
 
-/* An entry of a repository by its number, with its page on GitHub. */
-static void affect_numbered(const char *repo, double number, const char *page, const char *name, const char *detail) {
-  char id[20], link[400];
-  snprintf(id, sizeof id, "%.0f", number);
+/* An entry of a repository, with its page on GitHub. */
+static void affect(const char *repo, const char *id, const char *page, const char *name, const char *detail) {
+  char link[400];
   snprintf(link, sizeof link, "https://github.com/%s/%s/%s", repo, page, id);
   service_affect(id, name, detail, NULL, link);
+}
+
+static void affect_numbered(const char *repo, const JValue *n, const char *page, const char *name, const char *detail) {
+  char id[20];
+  snprintf(id, sizeof id, "%.0f", json_num(n, "number", 0));
+  affect(repo, id, page, name, detail);
 }
 
 static void affected_alerts(const RepoState *r, const char *repo) {
@@ -2747,7 +2809,7 @@ static void affected_alerts(const RepoState *r, const char *repo) {
     snprintf(severity, sizeof severity, "%s", json_str(what, "severity", ""));
     for (char *p = severity; *p; p++)
       if (*p >= 'A' && *p <= 'Z') *p += 32;
-    affect_numbered(repo, json_num(n, "number", 0), "security/dependabot", path_str(what, "package", "name", ""), severity);
+    affect_numbered(repo, n, "security/dependabot", path_str(what, "package", "name", ""), severity);
   }
   service_affected_end();
 }
@@ -2768,7 +2830,7 @@ static void affected_pulls(const RepoState *r, const char *repo) {
     const JValue *n = r->old_list[i];
     char age[20];
     snprintf(age, sizeof age, "%d d", days_since(json_str(n, "createdAt", "")));
-    affect_numbered(repo, json_num(n, "number", 0), "pull", json_str(n, "title", ""), age);
+    affect_numbered(repo, n, "pull", json_str(n, "title", ""), age);
   }
   service_affected_end();
 }
@@ -2824,21 +2886,24 @@ static int32_t service_sensors(void) {
 static void put_security(void) {
   service_begin("sensors");
   for (int i = 0; i < repo_count; i++) {
-    const RepoState *r = &repo_states[i];
-    const Findings *f = &findings[i];
-    if (!r->found || r->archived || f->state == OFF) continue;
-    char item[300], id[340], name[300], de[300];
-    snprintf(item, sizeof item, "github:%s", repos[i]);
-    snprintf(id, sizeof id, "%s/code_scanning", item);
-    snprintf(name, sizeof name, "%s: open code scanning alerts", repos[i]);
-    snprintf(de, sizeof de, "%s: offene Code-Scanning-Warnungen", repos[i]);
-    int known = f->state == OPEN && !f->more;
-    service_number(id, item, name, de, known, f->total, NULL, "{\"max\":0}");
-    if (!known) continue;
-    service_affected_begin();
-    for (int k = 0; k < f->listed; k++)
-      affect_numbered(repos[i], f->list[k].number, "security/code-scanning", f->list[k].name, f->list[k].detail);
-    service_affected_end();
+    if (!repo_states[i].found || repo_states[i].archived) continue;
+    for (int k = 0; k < KINDS; k++) {
+      const Findings *f = &findings[k][i];
+      /* Only code scanning is expected to be readable; the other rights are optional. */
+      if (f->state == OFF || (k != CODE && (f->state == DENIED || f->state == NOT_READ))) continue;
+      char item[300], id[340], name[300], de[300];
+      snprintf(item, sizeof item, "github:%s", repos[i]);
+      snprintf(id, sizeof id, "%s/%s", item, KIND[k].key);
+      snprintf(name, sizeof name, "%s%s%s", repo_in_names ? repos[i] : "", repo_in_names ? ": " : "", KIND[k].name);
+      snprintf(de, sizeof de, "%s%s%s", repo_in_names ? repos[i] : "", repo_in_names ? ": " : "", KIND[k].de);
+      int known = f->state == OPEN && !f->more;
+      service_number(id, item, name, de, known, f->total, NULL, k == QUALITY ? NULL : "{\"max\":0}");
+      if (!known || !KIND[k].page) continue;
+      service_affected_begin();
+      for (int n = 0; n < f->listed; n++)
+        affect(repos[i], f->list[n].id, KIND[k].page, f->list[n].name, f->list[n].detail);
+      service_affected_end();
+    }
   }
 }
 
@@ -2846,6 +2911,10 @@ static int32_t service_security(void) {
   load_repo_states(0);
   load_findings();
   service_fit(put_security);
+  if (service_out.cut) {
+    repo_in_names = 0;
+    service_fit(put_security);
+  }
   return service_send(nothing_read());
 }
 

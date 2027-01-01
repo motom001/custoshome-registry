@@ -155,3 +155,29 @@
     steps:
       - "Ein paar Minuten warten, CustosHome fragt von selbst noch einmal."
       - "Bleibt es dabei, auf githubstatus.com nach einer Störung sehen."
+- key: "service.help.secret_scanning_alerts:1"
+  name: "Secret found in the code"
+  means: "GitHub found at least one password, key or token in the repository. Whoever can read the repository can use it."
+  steps:
+    - "Open the secret scanning alerts of the repository."
+    - "Revoke the secret where it came from first, and make a new one. Deleting it from the code is not enough."
+    - "Close the alert with the reason."
+  de:
+    name: "Geheimnis im Code gefunden"
+    means: "GitHub hat im Repository mindestens ein Passwort, einen Schlüssel oder einen Token gefunden. Wer das Repository lesen kann, kann es benutzen."
+    steps:
+      - "Die Secret-Scanning-Warnungen des Repositorys öffnen."
+      - "Das Geheimnis zuerst dort sperren, wo es herkommt, und ein neues anlegen. Es aus dem Code zu löschen reicht nicht."
+      - "Die Warnung mit dem Grund schließen."
+- key: "service.help.reported_advisories:1"
+  name: "Vulnerability reported"
+  means: "Somebody reported a vulnerability in this repository in private, and nobody has looked at it yet."
+  steps:
+    - "Open the security advisories of the repository and read the report. It is confidential until it is published."
+    - "Accept it as a draft and fix it, or close it with an answer."
+  de:
+    name: "Schwachstelle gemeldet"
+    means: "Jemand hat vertraulich eine Schwachstelle in diesem Repository gemeldet, und noch niemand hat sie geprüft."
+    steps:
+      - "Die Security Advisories des Repositorys öffnen und die Meldung lesen. Sie ist vertraulich, bis sie veröffentlicht ist."
+      - "Sie als Entwurf annehmen und beheben oder mit einer Antwort schließen."

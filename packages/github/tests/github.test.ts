@@ -37,6 +37,8 @@ let settings: Record<string, unknown> = {};
 let special: ((a: Asked) => Reply | undefined) | undefined;
 /** What GitHub says about the code scanning alerts when `service.*` asks; those tests set it. */
 let scanning: ((a: Asked) => Reply) | undefined;
+/** The same for secret scanning, code quality and reported advisories. */
+let others: ((a: Asked) => Reply) | undefined;
 let store: ReturnType<typeof memoryStore>;
 let ends: string | undefined;
 let tools: Map<string, PackageToolHandle>;
@@ -385,7 +387,11 @@ beforeAll(async () => {
         ...(url.pathname === "/graphql" ? { body: JSON.parse(raw) } : {}),
       };
       asked.push(a);
-      const scan = a.path.includes("/code-scanning/alerts?") ? scanning?.(a) : undefined;
+      const scan = a.path.includes("/code-scanning/alerts?")
+        ? scanning?.(a)
+        : a.path === "/graphql"
+          ? undefined
+          : others?.(a);
       const r = scan ?? special?.(a) ?? github(a);
       if (r.fail) throw new Error("socket hang up");
       return new Response(r.status === 204 ? null : JSON.stringify(r.json ?? null), {
@@ -407,7 +413,7 @@ beforeAll(async () => {
 beforeEach(() => {
   asked = [];
   special = undefined;
-  scanning = undefined;
+  scanning = others = undefined;
   ends = inDays(200);
   settings = { token: TOKEN, repos: `${APP}\nhttps://github.com/${LIB}/\n`, warn_days: 14 };
 });
@@ -489,9 +495,11 @@ describe("github package", () => {
     expect(tools.get("github.discussions.comment")!.level ?? "confirm").toBe("confirm");
   });
 
-  it("has no way to secret scanning, to deleting or to a free query", () => {
+  it("asks for no secret, deletes nothing and has no free query", () => {
     const source = readFileSync(`${dir}/code/main.c`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(source).not.toMatch(/secret-scanning|secretScanning|delete[A-Z]/);
+    expect(source).not.toMatch(/secretScanning|delete[A-Z]/);
+    for (const [request] of source.matchAll(/"secret-scanning\/[^\n]*/g))
+      expect(request).toContain("hide_secret=true");
     // The one DELETE switches a security feature off; nothing else can pass it on.
     expect(source.match(/DELETE/g)).toHaveLength(1);
     expect(source).toContain('const char *method = on ? "PUT" : "DELETE";');
@@ -505,6 +513,7 @@ describe("github package", () => {
     const none: Reply = { status: 404, json: { message: "no analysis found" } };
     beforeEach(async () => {
       scanning = () => none;
+      others = () => ({ status: 404, json: { message: "Not Found" } });
       await store.set(KEPT, undefined);
     });
     let number = 0;
@@ -788,8 +797,8 @@ describe("github package", () => {
         const aged = Object.entries(all).map(([key, value]) => {
           const kept = JSON.parse(Buffer.from(value, "base64").toString());
           for (const r of Object.values<Record<string, number>>(kept.repos)) {
-            r.at! -= seconds;
             r.next! -= seconds;
+            r.until! -= seconds;
           }
           return [key, Buffer.from(JSON.stringify(kept)).toString("base64")];
         });
@@ -813,7 +822,7 @@ describe("github package", () => {
         ]);
         expect(scans().map((a) => a.path)).toEqual([
           `/repos/${APP}/code-scanning/alerts?state=open&per_page=100`,
-          `/repos/${APP}/code-scanning/alerts?page=2`,
+          `/repos/${APP}/code-scanning/alerts?state=open&page=2`,
           `/repos/${LIB}/code-scanning/alerts?state=open&per_page=100`,
         ]);
         const [app, lib] = await security();
@@ -875,6 +884,116 @@ describe("github package", () => {
         ]);
       });
 
+      describe("the other kinds", () => {
+        const keys = async () =>
+          (await security()).map((s) => [String(s.id).split("/").at(-1), s.value]);
+        const secret = (n: number) => ({
+          number: n,
+          state: "open",
+          secret_type: "made_up_key",
+          secret_type_display_name: "Made-up key",
+          secret: "s3cr3t-value",
+        });
+        const report = (id: string, severity: string | null) => ({
+          ghsa_id: id,
+          state: "triage",
+          severity,
+          summary: "Confidential title",
+        });
+        const quality = { number: 1, state: "open", rule: { severity: "warning" } };
+
+        it("counts them and names secrets and reports without what is confidential", async () => {
+          settings = { ...settings, repos: APP };
+          special = () => ({ json: { data: { r0: good } } });
+          scanning = () => ({ json: [] });
+          others = (a) => {
+            if (a.path.includes("/code-quality/findings?state=open"))
+              return { json: [quality, { ...quality, number: 2 }] };
+            if (a.path.includes("/security-advisories?state=triage"))
+              return {
+                json: [report("GHSA-aaaa-bbbb-cccc", null), report("GHSA-aaaa-bbbb-dddd", "high")],
+              };
+            if (!a.path.includes("/secret-scanning/")) throw new Error(a.path);
+            // The address of the next page forgets to ask for no secrets.
+            return a.path.includes("page=2")
+              ? { json: [secret(1)] }
+              : {
+                  json: [secret(3), secret(2)],
+                  headers: { link: `<https://api.github.com/repositories/9/x?page=2>; rel="next"` },
+                };
+          };
+          expect(await reasons()).toEqual([
+            [
+              "degraded",
+              [
+                { id: "secret_scanning_alerts", detail: "3 open" },
+                { id: "reported_advisories", detail: "2 open, 0 critical, 1 high" },
+              ],
+            ],
+          ]);
+          const list = await security();
+          expect(await keys()).toEqual([
+            ["code_scanning", 0],
+            ["secret_scanning", 3],
+            ["code_quality", 2],
+            ["reported_advisories", 2],
+          ]);
+          expect(list[1]!.affected).toEqual(
+            [3, 2, 1].map((n) => ({
+              id: `${n}`,
+              name: "Made-up key",
+              link: `https://github.com/${APP}/security/secret-scanning/${n}`,
+            })),
+          );
+          expect([list[2]!.normal, list[2]!.affected]).toEqual([undefined, undefined]);
+          expect(list[3]!.affected).toEqual([
+            {
+              id: "GHSA-aaaa-bbbb-dddd",
+              name: "GHSA-aaaa-bbbb-dddd",
+              detail: "high",
+              link: `https://github.com/${APP}/security/advisories/GHSA-aaaa-bbbb-dddd`,
+            },
+            {
+              id: "GHSA-aaaa-bbbb-cccc",
+              name: "GHSA-aaaa-bbbb-cccc",
+              link: `https://github.com/${APP}/security/advisories/GHSA-aaaa-bbbb-cccc`,
+            },
+          ]);
+          const secrets = asked.filter((a) => a.path.includes("/secret-scanning/"));
+          expect(secrets).toHaveLength(2);
+          for (const a of secrets) expect(a.path).toContain("hide_secret=true");
+          const kept = Object.values((await store.get(KEPT)) as Record<string, string>)
+            .map((v) => Buffer.from(v, "base64").toString())
+            .join("");
+          expect(kept + JSON.stringify(list)).not.toMatch(/s3cr3t|Confidential/);
+        });
+
+        it("leaves them out without the right, and changes nothing else", async () => {
+          two();
+          others = () => ({
+            status: 403,
+            json: { message: "Resource not accessible by personal access token" },
+          });
+          scanning = () => ({ json: [] });
+          expect(await reasons()).toEqual(Array(2).fill(["ok", []]));
+          expect(await keys()).toEqual(Array(2).fill(["code_scanning", 0]));
+        });
+
+        it("keeps them through a failure, then says that the number is unknown", async () => {
+          settings = { ...settings, repos: APP };
+          special = () => ({ json: { data: { r0: good } } });
+          scanning = () => ({ json: [] });
+          const before = others;
+          others = (a) => (a.path.includes("/secret-") ? { json: [secret(1)] } : before!(a));
+          expect(await keys()).toContainEqual(["secret_scanning", 1]);
+          others = () => ({ status: 502, json: {} });
+          await later(700);
+          expect(await keys()).toContainEqual(["secret_scanning", 1]);
+          await later(4000);
+          expect(await keys()).toContainEqual(["secret_scanning", null]);
+        });
+      });
+
       it("asks GitHub again after ten minutes, not with every call", async () => {
         two();
         scanning = () => ({ json: [found(1, "high")] });
@@ -905,7 +1024,7 @@ describe("github package", () => {
         await service("security");
         // Not with every call while it fails.
         expect(scans()).toHaveLength(2);
-        await later(3000);
+        await later(3600);
         expect(await reasons()).toEqual(
           Array(2).fill(["unknown", [{ id: "code_scanning_not_read" }]]),
         );
@@ -963,9 +1082,14 @@ describe("github package", () => {
           },
         });
         scanning = () => ({ json: Array.from({ length: 60 }, (_, i) => found(i + 1, "high")) });
+        others = (a) =>
+          a.path.includes("/security-advisories")
+            ? { json: [{ ghsa_id: "GHSA-aaaa-bbbb-cccc", severity: "high" }] }
+            : scanning!(a);
         const { failed, list } = await service("security");
         expect(failed).toBeUndefined();
-        expect(list.map((s) => s.value)).toEqual(Array(50).fill(60));
+        expect(list.slice(0, 4).map((s) => s.value)).toEqual([60, 60, 60, 1]);
+        expect(list).toHaveLength(200);
         expect(list.every((s) => (s.affected as object[] | undefined)?.length !== 0)).toBe(true);
         expect(scans()).toHaveLength(50);
         await service("items");
