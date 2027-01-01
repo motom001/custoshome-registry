@@ -184,6 +184,16 @@ const ENERGY = {
   device_consumption: [{ stat_consumption: "sensor.washer_energy" }],
 };
 
+/** The same settings as Home Assistant 2027.1 gives them: three lists, and the older ones derived from them. */
+const ENERGY_2027 = {
+  ...ENERGY,
+  sources: [{ resource: "electricity", type: "meter", stat_energy_from: "sensor.grid_in" }],
+  devices: [{ resource: "electricity", stat_consumption: "sensor.washer_energy" }],
+  device_consumption_gas: [],
+  fixed_costs: [],
+};
+let energyNow: object = ENERGY;
+
 /** The form of a made-up setup flow: a password that is already set, as in the options of MQTT. */
 const FORM = {
   type: "form",
@@ -384,9 +394,9 @@ function answer(m: Record<string, unknown>): unknown {
         },
       ]);
     case "energy/get_prefs":
-      return ok(ENERGY);
+      return ok(energyNow);
     case "energy/save_prefs":
-      return ok({ ...ENERGY, ...m });
+      return ok({ ...energyNow, ...m });
     case "get_config":
       return ok({
         location_name: "Made-up home",
@@ -1070,6 +1080,37 @@ describe("home_assistant beyond level 1", () => {
     expect(
       commands.map((c) => c.type).filter((t) => /update|create|save/u.test(String(t))),
     ).toEqual([]);
+  });
+
+  it("reads and changes the energy settings of Home Assistant 2027.1", async () => {
+    const wrong = { action: "energy_update", prefs: { sources: [] } };
+    expect(await preview("home.change", wrong)).toContain(
+      "prefs knows only energy_sources, device_consumption and device_consumption_water",
+    );
+    energyNow = ENERGY_2027;
+    try {
+      const read = await run("config.read", { area: "energy" });
+      expect(read).toContain("sources:");
+      expect(read).toContain("sensor.washer_energy");
+      expect(read).not.toContain("energy_sources");
+      expect(read).not.toContain("device_consumption");
+      expect(
+        await preview("home.change", { action: "energy_update", prefs: { devices: [] } }),
+      ).toBe(
+        'Would change the energy settings:\ndevices before:\n[{"resource":"electricity","stat_consumption":"sensor.washer_energy"}]\ndevices after:\n[]\n',
+      );
+      expect(
+        await preview("home.change", {
+          action: "energy_update",
+          prefs: { device_consumption: [] },
+        }),
+      ).toContain("prefs knows only sources, devices and fixed_costs");
+      expect(commands.some((c) => c.type === "energy/save_prefs")).toBe(false);
+      await run("home.change", { action: "energy_update", prefs: { devices: [] } });
+      expect(commands.find((c) => c.type === "energy/save_prefs")).toMatchObject({ devices: [] });
+    } finally {
+      energyNow = ENERGY;
+    }
   });
 
   it("makes the changes once confirmed", async () => {

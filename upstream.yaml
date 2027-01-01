@@ -150,8 +150,8 @@ packages:
         known: "2026.12"
       - name: Developer blog (API changes are announced here)
         kind: feed
-        url: https://developers.home-assistant.io/blog/rss.xml
-        known: "X-Ingress-Path is deprecated in favor of X-Forwarded-Prefix"
+        url: https://contributors.home-assistant.io/blog/rss.xml
+        known: "Show action, trigger, and condition fields based on other fields"
 
   homey:
     docs: https://api.developer.homey.app

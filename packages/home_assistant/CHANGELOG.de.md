@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.9.1
+
+- Die Energie-Einstellungen passen zu Home Assistant 2027.1, das jede Quelle, jedes Gerät und jede feste Gebühr in drei Listen führt (`sources`, `devices`, `fixed_costs`). `config.read` mit `energy` zeigt jede Einstellung einmal statt in beiden Formen, und `energy_update` ändert die neuen Listen, auch die festen Gebühren. Ältere Versionen von Home Assistant behalten ihre Listen.
+
 ## 0.9.0
 
 - `service.sensors` zählt Geräte so wie Home Assistant: `registry_devices` sind die Geräte, die nicht deaktiviert sind, `unreachable_devices` die, bei denen jede aktive Entität nicht verfügbar ist. `devices` und `unreachable` zählen wie bisher Entitäten und heißen jetzt auch so. Eine Grenze, die du dafür eingestellt hast, bleibt; für Geräte stell eine an den neuen Werten ein.

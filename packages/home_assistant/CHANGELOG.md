@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- The energy settings work with Home Assistant 2027.1, which puts every source, device and fixed cost into three lists (`sources`, `devices`, `fixed_costs`). `config.read` with `energy` shows each setting once instead of in both forms, and `energy_update` changes the new lists, fixed costs among them. Older versions of Home Assistant keep their lists.
+
 ## 0.9.0
 
 - `service.sensors` counts devices as Home Assistant does: `registry_devices` are the devices that are not disabled, `unreachable_devices` those of which every active entity is unavailable. `devices` and `unreachable` count entities, as before, and are now called so. A limit you set for them stays; for devices, set one on the new values.
