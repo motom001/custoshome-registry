@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- A container name that does not fit is answered with up to five that were probably meant, so nobody has to list all containers first: by name, compose service, stack or image, and with a typo. It holds for `containers.inspect`, `containers.logs`, `containers.stats` and the steps of an update, which never pick a container by themselves.
+
 ## 0.9.0
 
 - Update a container in narrow steps: `images.pull`, `containers.replace`, `containers.restore`, `containers.forget`, and `updates.list` for the state. Only to another version of the same image, with every other setting unchanged and the old container kept. Each step is locked until you allow it in its own row under Rights. It needs the CustosHome image of the same day or newer, with the Docker socket mounted.

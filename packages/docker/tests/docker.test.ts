@@ -241,6 +241,9 @@ const deleted: string[] = [];
 /** What CustosHome answers to a step of an update; without it, the proxy knows no such steps. */
 let updating: { status: number; body: unknown } | null = null;
 
+/** Other containers for the search by similar names: name, compose service, stack, image, state. */
+let named: Array<[string, string, string, string, string]> | null = null;
+
 let server: Server;
 let proxy: string;
 const asked: string[] = [];
@@ -274,6 +277,15 @@ beforeAll(async () => {
       res.statusCode = 403;
       return json({ message: "refused by the proxy" });
     }
+    if (named && url.pathname === "/containers/json")
+      return json(
+        named.map(([name, service, project, Image, State]) => ({
+          Names: [`/${name}`],
+          Image,
+          State,
+          Labels: { "com.docker.compose.service": service, "com.docker.compose.project": project },
+        })),
+      );
     if (states && url.pathname === "/containers/json") return json(STATES);
     if (states && url.pathname === "/images/json") return json(STATE_IMAGES);
     if (url.pathname === "/containers/aa11/json")
@@ -537,9 +549,69 @@ describe("docker package", () => {
     expect(text).toContain("Port 8080/tcp: published on 0.0.0.0:18080");
     expect(text).toContain("Port 9090/udp: not published");
     expect(text).not.toContain("made-up-secret-123");
-    expect(await run("docker.containers.inspect", { container: "nothing" })).toBe(
-      "No container with that name.",
-    );
+  });
+
+  it("answers a name that does not fit with the containers probably meant", async () => {
+    const ask = async (container: string) =>
+      (await tools.get("docker.containers.inspect")!.run({ container })) as {
+        text: string;
+        failed?: boolean;
+        data: { similar: Array<{ name: string }> };
+      };
+    named = [
+      ["dns.example.org", "dns", "net", "ghcr.io/example/resolver:2", "running"],
+      ["garden.example.org", "garden", "garden", "ghcr.io/example/garden:next", "running"],
+      ["garden-db", "db", "garden", "postgres:17", "exited"],
+      ["garden.example.org-custoshome-old", "garden", "garden", "example/garden:1", "exited"],
+      ["home-assistant", "ha", "home", "example/hub:1", "running"],
+    ];
+    try {
+      const answer = await ask("garden");
+      expect(answer).toMatchObject({
+        failed: true,
+        text: "No container with that name. Did you mean: garden.example.org (running), garden-db (exited)?",
+        data: {
+          error: { status: 404, message: "No container with that name." },
+          similar: [
+            { name: "garden.example.org", state: "running" },
+            { name: "garden-db", state: "exited" },
+          ],
+          similar_total: 2,
+        },
+      });
+      for (const [wanted, meant] of [
+        ["dns", ["dns.example.org"]], // the compose service
+        ["Resolver", ["dns.example.org"]], // the image
+        ["postgres", ["garden-db"]],
+        ["homeassistant", ["home-assistant"]], // separators do not count
+        ["home_asistent", ["home-assistant"]], // typos
+        ["my-assistant", ["home-assistant"]], // only a shared word
+        ["x", []],
+      ] as const)
+        expect(
+          (await ask(wanted)).data.similar.map((x) => x.name),
+          wanted,
+        ).toEqual(meant);
+      expect((await ask("printer")).text).toBe(
+        "No container with that name. None is similar either: containers.list with all true names every container.",
+      );
+      for (const tool of ["logs", "stats"])
+        expect(await run(`docker.containers.${tool}`, { container: "dns" })).toBe(
+          "No container with that name. Did you mean: dns.example.org (running)?",
+        );
+      named = Array.from({ length: 7 }, (_, i) => [
+        `web-${i}`,
+        "web",
+        `p${i}`,
+        "example/web:1",
+        "running",
+      ]);
+      const many = await ask("web");
+      expect(many.data.similar).toHaveLength(5);
+      expect(many.text).toContain("web-4 (running) and 2 more?");
+    } finally {
+      named = null;
+    }
   });
 
   it("reads the framed log and asks only for the given number of lines", async () => {
@@ -863,6 +935,23 @@ describe("updating a container", () => {
     expect((await replace.run(input)).text).toContain("update CustosHome first");
     updating = null;
     expect((await replace.run(input)).failed).toBe(true);
+  });
+
+  it("names similar containers, but takes no step for them", async () => {
+    updating = { status: 404, body: { message: "No container wether." } };
+    const r = await tools.get("docker.containers.forget")!.run({ container: "wether" });
+    expect(r).toMatchObject({
+      failed: true,
+      text: "No container wether. Nothing was changed. Did you mean: weather (exited)?",
+    });
+    expect(asked).toEqual([
+      "POST /custoshome/containers/wether/forget",
+      "GET /containers/json?all=1",
+    ]);
+    // The container is there, only its old one is not: nothing to suggest.
+    updating = { status: 404, body: { message: "No old container of weather is kept." } };
+    const kept = await tools.get("docker.containers.forget")!.run({ container: "weather" });
+    expect(kept.text).toBe("No old container of weather is kept. Nothing was changed.");
   });
 
   it("sends nothing for a name or tag that is none", async () => {

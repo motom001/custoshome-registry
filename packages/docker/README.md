@@ -56,6 +56,8 @@ Each step runs in the background, `updates.list` says when it is done. Whether t
 
 ## Good to know
 
+A container is found by its exact name or id. A name that does not fit is answered with up to five similar ones, for example `garden.example.org` when somebody asks for `garden`; the package never picks one by itself.
+
 CustosHome reaches Docker only through its API, not the host's files, so `projects.compose` rebuilds the file from what Docker knows of each container; the original file stays on the host, and the answer names its path.
 
 Logs can contain whatever the containers write. Who may read them decides the rights matrix of CustosHome.
