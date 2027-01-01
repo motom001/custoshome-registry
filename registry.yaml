@@ -50,6 +50,7 @@ website:
     docker: container
     domuspagina: layout-dashboard
     domusvox: box
+    emqx: antenna
     esphome: cpu
     fritzbox: router
     ftp: folder-sync

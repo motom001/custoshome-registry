@@ -1,0 +1,8 @@
+# How CustosHome recognises this package on its page "Found" (ADR 0002 of CustosHome).
+# key: <type>:<value>; values: patterns for settings, filled from the finding ({host}, {port}).
+- key: "docker.image:emqx/emqx-enterprise"
+  name: EMQX container
+  values: { address: "http://{host}:18083" }
+- key: "docker.image:emqx/emqx"
+  name: EMQX container
+  values: { address: "http://{host}:18083" }

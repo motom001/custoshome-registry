@@ -80,6 +80,15 @@ packages:
     watch: []
 
   # The container of ESPHome starts ESPHome Device Builder; its WebSocket and MCP endpoint are what the package uses.
+  emqx:
+    docs: https://docs.emqx.com/en/emqx/latest/admin/api.html
+    watch:
+      - name: Release
+        kind: release
+        repo: emqx/emqx
+        compare: minor
+        known: "6.3"
+
   esphome:
     docs: https://github.com/esphome/device-builder/blob/main/docs/API.md
     watch:
