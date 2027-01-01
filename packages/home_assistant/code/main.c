@@ -1683,6 +1683,31 @@ static int32_t config_simple(const char *cmd, const char *heading) {
   return finish(&t);
 }
 
+/* The lists of the energy settings. Home Assistant 2027.1 puts every source, device and fixed cost into three lists and
+ * gives the older ones besides until 2028.1, derived from them; before, there are only the older ones. */
+static const char *const ENERGY_LISTS[] = {"sources", "devices", "fixed_costs", NULL};
+static const char *const ENERGY_LISTS_OLD[] = {"energy_sources", "device_consumption", "device_consumption_water", NULL};
+
+static const char *const *energy_lists(const JValue *prefs) {
+  return json_get(prefs, "sources") ? ENERGY_LISTS : ENERGY_LISTS_OLD;
+}
+
+static int32_t config_energy(void) {
+  JValue *r = ws1("{\"type\":\"energy/get_prefs\"}");
+  if (!r) return say_problem();
+  /* The derived lists say the same a second time. */
+  if (energy_lists(r) == ENERGY_LISTS)
+    for (JValue **p = &r->child; *p;) {
+      const char *key = (*p)->key;
+      if (is(key, "energy_sources") || (key && !strncmp(key, "device_consumption", 18))) *p = (*p)->next;
+      else p = &(*p)->next;
+    }
+  Text t = {.max = LONG_MAX_TEXT};
+  add(&t, "Energy settings:\n");
+  render(&t, r, 0, 8);
+  return finish(&t);
+}
+
 static int32_t config_read(const JValue *input) {
   const char *area = json_str(input, "area", "");
   if (is(area, "entities")) return config_entities(input);
@@ -1692,7 +1717,7 @@ static int32_t config_read(const JValue *input) {
   if (is(area, "repairs")) return config_repairs();
   if (is(area, "system_log")) return config_log(input);
   if (is(area, "addons")) return config_addons();
-  if (is(area, "energy")) return config_simple("{\"type\":\"energy/get_prefs\"}", "Energy settings:");
+  if (is(area, "energy")) return config_energy();
   if (is(area, "core")) return config_simple("{\"type\":\"get_config\"}", "Core configuration:");
   return say("area must be one of entities, devices, areas, integrations, repairs, system_log, addons, energy, core.");
 }
@@ -2607,13 +2632,20 @@ static int32_t change_create(const JValue *input, const char *what) {
 static int32_t change_energy(const JValue *input) {
   const JValue *prefs = json_get(input, "prefs");
   if (!prefs || prefs->type != J_OBJECT || !prefs->child)
-    return say("prefs holds the parts that change: energy_sources, device_consumption or device_consumption_water, each "
-               "as a whole list (config.read energy shows them now).");
-  for (const JValue *p = prefs->child; p; p = p->next)
-    if (!is(p->key, "energy_sources") && !is(p->key, "device_consumption") && !is(p->key, "device_consumption_water"))
-      return say("prefs knows only energy_sources, device_consumption and device_consumption_water.");
+    return say("prefs holds the lists that change, each as a whole (config.read energy shows them now).");
   JValue *now = ws1("{\"type\":\"energy/get_prefs\"}");
   if (!now) return say_problem();
+  const char *const *lists = energy_lists(now);
+  for (const JValue *p = prefs->child; p; p = p->next) {
+    int known = 0;
+    for (int i = 0; lists[i]; i++) known |= is(p->key, lists[i]);
+    if (!known) {
+      Text m = {0};
+      add(&m, "In this version of Home Assistant prefs knows only %s, %s and %s (config.read energy shows them now).",
+          lists[0], lists[1], lists[2]);
+      return say(m.s);
+    }
+  }
   Text t = {.max = LONG_MAX_TEXT};
   add(&t, "%s the energy settings:\n", preview_mode ? "Would change" : "Changed");
   for (const JValue *p = prefs->child; p; p = p->next) {
