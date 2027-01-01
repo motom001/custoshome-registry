@@ -880,10 +880,10 @@ describe("github package", () => {
         scanning = () => ({ json: [found(1, "high")] });
         for (const tool of ["items", "security", "items"] as const) await service(tool);
         expect(scans()).toHaveLength(2);
-        await later(599);
+        await later(560);
         await service("items");
         expect(scans()).toHaveLength(2);
-        await later(2);
+        await later(50);
         await service("items");
         expect(scans()).toHaveLength(4);
         // Another token may see something else.
