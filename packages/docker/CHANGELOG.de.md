@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.12.0
+
+- `service.items` gibt die Etiketten weiter, mit denen eine App sagt, wer sie ist (`labels`): `de.basis-app.schema`, `de.basis-app.id`, `org.opencontainers.image.title` und `org.opencontainers.image.source`, unverändert und nur, wenn sie gesetzt sind. Nie ein anderes Etikett, denn Etiketten können Geheimnisse enthalten. Würde die Antwort zu groß, kommt sie ohne Etiketten.
+
 ## 0.11.0
 
 - `service.sensors` nennt die Container hinter seinen Zahlen (`affected`): welche nicht laufen und welche ein Problem melden, jeweils mit dem, was Docker dazu sagt. Die Kennungen sind die aus `service.items`.

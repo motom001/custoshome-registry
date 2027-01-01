@@ -6,7 +6,7 @@ description: Reads containers, their logs and resources, compose stacks, volumes
 de:
   name: Docker
   description: Liest Container, ihre Logs und Ressourcen, Compose-Stacks, Volumes, Netzwerke, Images und den Zustand von Docker über die Leseliste von CustosHome. Löscht Images, die kein Container nutzt, und stellt Container auf eine andere Version ihres Images um, sobald du es unter Berechtigungen erlaubst.
-version: 0.11.0
+version: 0.12.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -293,8 +293,8 @@ code:
       title: State of Docker and its containers
       de:
         title: Zustand von Docker und seinen Containern
-        description: "Sagt für Docker und jeden Container, ob er läuft und warum nicht, welche Version läuft und mit welchem Image (Name, Tag, Digest). Für Programme wie DomusVigil, die einen Haushalt überwachen. Sieht nicht nach neueren Versionen."
-      description: Says for Docker and every container whether it runs and why not, which version runs and with which image (name, tag, digest), in the shared language of service.items.list. Does not look for newer versions.
+        description: "Sagt für Docker und jeden Container, ob er läuft und warum nicht, welche Version läuft und mit welchem Image (Name, Tag, Digest), und gibt die Etiketten weiter, mit denen eine App sagt, wer sie ist (Kennung, Name, Quelle), sonst keine. Für Programme wie DomusVigil, die einen Haushalt überwachen. Sieht nicht nach neueren Versionen."
+      description: Says for Docker and every container whether it runs and why not, which version runs and with which image (name, tag, digest), in the shared language of service.items.list. Passes on the labels by which an app says who it is (id, title, source), and no others. Does not look for newer versions.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: service.sensors

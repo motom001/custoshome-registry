@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- `service.items` passes on the labels by which an app says who it is (`labels`): `de.basis-app.schema`, `de.basis-app.id`, `org.opencontainers.image.title` and `org.opencontainers.image.source`, unchanged and only those that are set. Never any other label, because labels can hold secrets. When the answer would be too large, it comes without labels.
+
 ## 0.11.0
 
 - `service.sensors` names the containers behind its numbers (`affected`): which do not run and which report a problem, each with what Docker says about it. The ids are those of `service.items`.

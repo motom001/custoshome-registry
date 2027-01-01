@@ -1700,12 +1700,26 @@ static int of_update(const JValue *c) {
 
 static int unhealthy(const JValue *c) { return strstr(json_str(c, "Status", ""), "(unhealthy)") != NULL; }
 
-static int32_t service_items(void) {
-  int32_t status;
-  JValue *list = get_json("/containers/json?all=1", &status);
-  if (!list || list->type != J_ARRAY) return engine_unreadable("items", status);
-  JValue *images = get_json("/images/json", &status);
-  JValue *info = get_json("/info", &status);
+/* The labels by which an app says who it is (basis-app docs/guides/container-labels.md). Never add one that is not
+ * meant for everybody: labels can hold secrets. */
+static const char *const APP_LABELS[] = {"de.basis-app.schema", "de.basis-app.id", "org.opencontainers.image.title",
+                                         "org.opencontainers.image.source"};
+
+/* Opens the item written last again and adds those of APP_LABELS the container has, unchanged. */
+static void put_labels(const JValue *c) {
+  int any = 0;
+  for (size_t i = 0; i < sizeof APP_LABELS / sizeof *APP_LABELS; i++) {
+    const char *value = label(c, APP_LABELS[i]);
+    if (!value) continue;
+    if (!any && !service_out.cut && service_out.len) service_out.s[--service_out.len] = 0;
+    service_raw("%s\"%s\":", any ? "," : ",\"labels\":{", APP_LABELS[i]);
+    service_str(value);
+    any = 1;
+  }
+  if (any) service_raw("}}");
+}
+
+static void put_items(const JValue *list, const JValue *images, const JValue *info, int with_labels) {
   service_begin("items");
   ServiceItem engine = service_item(ENGINE, "Docker", "app");
   engine.version = json_str(info, "ServerVersion", NULL);
@@ -1744,7 +1758,19 @@ static int32_t service_items(void) {
     const char *base = label(c, "org.opencontainers.image.ref.name");
     if (!it.version && !(base && !strcmp(base, "ubuntu"))) it.version = label(c, "org.opencontainers.image.version");
     service_put(&it);
+    if (with_labels) put_labels(c);
   }
+}
+
+static int32_t service_items(void) {
+  int32_t status;
+  JValue *list = get_json("/containers/json?all=1", &status);
+  if (!list || list->type != J_ARRAY) return engine_unreadable("items", status);
+  JValue *images = get_json("/images/json", &status);
+  JValue *info = get_json("/info", &status);
+  put_items(list, images, info, 1);
+  /* The state of every container counts more than its labels, which are as long as a stranger made them. */
+  if (service_out.cut) put_items(list, images, info, 0);
   return service_send(0);
 }
 

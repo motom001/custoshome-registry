@@ -176,6 +176,14 @@ const labels = (service: string, more: object = {}) => ({
   "com.docker.compose.service": service,
   ...more,
 });
+// Who an app says it is, made up; a quote has to arrive as it is.
+const APP_LABELS = {
+  "de.basis-app.schema": "1",
+  "de.basis-app.id": "demo_pantry",
+  "org.opencontainers.image.title": 'Demo "pantry"',
+  "org.opencontainers.image.source": "https://github.com/example/demo-pantry",
+};
+let longTitle = "";
 const STATES = [
   // Kept by an update: no service of its own that is down.
   {
@@ -193,7 +201,11 @@ const STATES = [
     ImageID: id("a"),
     State: "running",
     Status: "Up 5 days (healthy)",
-    Labels: labels("app", { "org.opencontainers.image.version": "3.4.1" }),
+    Labels: labels("app", {
+      ...APP_LABELS,
+      "org.opencontainers.image.version": "3.4.1",
+      "com.example.token": "made-up-secret",
+    }),
   },
   {
     Names: ["/weather"],
@@ -219,6 +231,9 @@ const STATES = [
     Labels: {
       "org.opencontainers.image.ref.name": "ubuntu",
       "org.opencontainers.image.version": "24.04",
+      get "org.opencontainers.image.title"() {
+        return longTitle || "Web";
+      },
     },
   },
   {
@@ -433,6 +448,7 @@ describe("docker package", () => {
         version: "3.4.1",
         lookup: { from: "image", image: "ghcr.io/example/garden", tag: "next" },
         image: { name: "ghcr.io/example/garden", tag: "next", digest: "sha256:0a" },
+        labels: APP_LABELS,
       });
       // Built here: no digest, so nowhere to look.
       expect(items[2]).toEqual({
@@ -457,6 +473,7 @@ describe("docker package", () => {
         reasons: [{ id: "restarting" }],
         version: null,
         lookup: { image: "docker.io/example/web", tag: "latest" },
+        labels: { "org.opencontainers.image.title": "Web" },
       });
       expect(items).toHaveLength(5);
       expect(JSON.stringify(answer)).not.toContain("made-up-secret");
@@ -483,6 +500,21 @@ describe("docker package", () => {
       ]);
     } finally {
       states = false;
+    }
+  });
+
+  it("leaves the labels out before it loses the state of a container", async () => {
+    states = true;
+    longTitle = "x".repeat(70_000);
+    try {
+      const answer = await tools.get("docker.service.items")!.run({});
+      expect(serviceProblems("items", answer.data, "docker")).toEqual([]);
+      const items = (answer.data as { items: object[] }).items;
+      expect(items).toHaveLength(5);
+      for (const item of items) expect(item).not.toHaveProperty("labels");
+    } finally {
+      states = false;
+      longTitle = "";
     }
   });
 

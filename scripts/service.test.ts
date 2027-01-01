@@ -88,6 +88,16 @@ describe("service 1", () => {
     );
   });
 
+  it("takes the labels by which an app says who it is, and no others", () => {
+    const labelled = (labels: unknown) =>
+      serviceProblems("items", { items: [{ ...item, labels }] });
+    const id = { "de.basis-app.schema": "1", "de.basis-app.id": "demo_pantry" };
+    expect(labelled(id)).toEqual([]);
+    expect(labelled({ "org.opencontainers.image.title": "Demo pantry" })).toEqual([]);
+    for (const wrong of [{}, { ...id, "com.example.token": "x" }, { "de.basis-app.schema": 1 }])
+      expect(labelled(wrong), JSON.stringify(wrong)).not.toEqual([]);
+  });
+
   it("names what does not fit: ok with a reason, a problem without one, an id twice", () => {
     const wrong = (more: object) => serviceProblems("items", { items: [{ ...item, ...more }] });
     expect(wrong({ reasons: [{ id: "stopped" }] })).not.toEqual([]);

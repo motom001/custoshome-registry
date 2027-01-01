@@ -14,27 +14,27 @@ Each Docker host is a connection of its own (the package has several instances):
 
 ## Tools
 
-| Tool                        | What it answers                                                                                              |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `docker.containers.list`    | running containers (all with `all: true`) with state, uptime and image                                       |
-| `docker.containers.inspect` | state, health, start, exit code, restarts of one container; no environment variables or labels               |
-| `docker.containers.logs`    | the last lines of a container's log (default 100, at most 500)                                               |
-| `docker.containers.stats`   | memory of all running containers; for one container also CPU, network traffic, processes                     |
-| `docker.projects.list`      | compose stacks with the path of their compose file, their containers and which stack is not complete         |
-| `docker.projects.compose`   | the compose file of one stack, rebuilt from its containers; names of environment variables only              |
-| `docker.volumes.list`       | volumes, their driver and the containers that use them                                                       |
-| `docker.networks.list`      | networks with driver, subnet and their running containers                                                    |
-| `docker.images.list`        | images with tag, id, size, date and the containers that use them; only the unused ones with `unused: true`   |
-| `docker.images.remove`      | removes images no container uses, after a preview; locked until you allow it                                 |
-| `docker.images.pull`        | pulls another version of the image a container uses; locked until you allow it                               |
-| `docker.containers.replace` | moves a container to it and keeps the old one; locked until you allow it                                     |
-| `docker.containers.restore` | brings the old container back; locked until you allow it                                                     |
-| `docker.containers.forget`  | removes the kept old container; locked until you allow it                                                    |
-| `docker.updates.list`       | which of these steps run, are done or failed, and which old containers are kept                              |
-| `docker.system.info`        | Docker version, containers running/paused/stopped, images, CPUs, memory                                      |
-| `docker.discovery.findings` | running containers with image, ports, network addresses and domain-like names, for CustosHome's page "Found" |
-| `docker.service.items`      | state, reason, running version and image of Docker and every container                                       |
-| `docker.service.sensors`    | how many containers run, do not run or report a problem, and which ones                                      |
+| Tool                        | What it answers                                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `docker.containers.list`    | running containers (all with `all: true`) with state, uptime and image                                                           |
+| `docker.containers.inspect` | state, health, start, exit code, restarts of one container; no environment variables or labels                                   |
+| `docker.containers.logs`    | the last lines of a container's log (default 100, at most 500)                                                                   |
+| `docker.containers.stats`   | memory of all running containers; for one container also CPU, network traffic, processes                                         |
+| `docker.projects.list`      | compose stacks with the path of their compose file, their containers and which stack is not complete                             |
+| `docker.projects.compose`   | the compose file of one stack, rebuilt from its containers; names of environment variables only                                  |
+| `docker.volumes.list`       | volumes, their driver and the containers that use them                                                                           |
+| `docker.networks.list`      | networks with driver, subnet and their running containers                                                                        |
+| `docker.images.list`        | images with tag, id, size, date and the containers that use them; only the unused ones with `unused: true`                       |
+| `docker.images.remove`      | removes images no container uses, after a preview; locked until you allow it                                                     |
+| `docker.images.pull`        | pulls another version of the image a container uses; locked until you allow it                                                   |
+| `docker.containers.replace` | moves a container to it and keeps the old one; locked until you allow it                                                         |
+| `docker.containers.restore` | brings the old container back; locked until you allow it                                                                         |
+| `docker.containers.forget`  | removes the kept old container; locked until you allow it                                                                        |
+| `docker.updates.list`       | which of these steps run, are done or failed, and which old containers are kept                                                  |
+| `docker.system.info`        | Docker version, containers running/paused/stopped, images, CPUs, memory                                                          |
+| `docker.discovery.findings` | running containers with image, ports, network addresses and domain-like names, for CustosHome's page "Found"                     |
+| `docker.service.items`      | state, reason, running version and image of Docker and every container, and who an app says it is (four fixed labels, no others) |
+| `docker.service.sensors`    | how many containers run, do not run or report a problem, and which ones                                                          |
 
 Every tool but `containers.logs` also answers as structured JSON (`data`, the MCP `structuredContent`): the same facts as the text, with sizes in bytes, for programs that work on with them.
 
