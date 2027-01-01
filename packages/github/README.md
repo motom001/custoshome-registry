@@ -12,7 +12,7 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
 ## Setting up
 
 1. On GitHub open **Settings → Developer settings → Personal access tokens → Fine-grained tokens → [Generate new token](https://github.com/settings/personal-access-tokens/new)**.
-2. Choose the owner of the repositories, an end date, and **Only select repositories** with the ones you want.
+2. Choose the owner of the repositories, an end date, and either **All repositories** or **Only select repositories**. With all of them you choose only in CustosHome which ones count, and a new repository needs no change of the token. With selected ones the token itself reaches less, should anybody get hold of it.
 3. Under **Repository permissions** set:
 
    | Right                          | Access         | For                                                                                                                                                                  |
@@ -32,12 +32,14 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
 
 4. In CustosHome open the package and set:
 
-| Setting                               | What                                                                          |
-| ------------------------------------- | ----------------------------------------------------------------------------- |
-| Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused) |
-| Allowed repositories                  | one per line, such as `example-owner/example-app`, or its address; at most 50 |
-| Warn before the token ends (days)     | 14 unless set                                                                 |
-| Allow dismissing and reopening alerts | off unless you switch it on                                                   |
+| Setting                               | What                                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused)                                                |
+| Allowed repositories                  | tick them under **Choose from a list**, or type one per line, such as `example-owner/example-app` or its address; at most 50 |
+| Warn before the token ends (days)     | 14 unless set                                                                                                                |
+| Allow dismissing and reopening alerts | off unless you switch it on                                                                                                  |
+
+**The list** shows private repositories only when the token is set up for them. Public ones can stand there even when it is not; the connection test says so.
 
 Save, then press **Test connection** below the settings (the button appears after the first save). It shows what the token can read in each repository and when it ends.
 

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.9.0
+
+- **Aus einer Liste auswählen** unter „Erlaubte Repositorys“: Das Paket fragt GitHub, welche Repositorys es für den Token gibt, und zeigt sie zum Anhaken, private und archivierte gekennzeichnet. Von Hand eintragen geht weiterhin. Dafür braucht es ein CustosHome, das die Liste anbietet; ein älteres zeigt das Textfeld wie bisher.
+- Dafür erreicht das Paket auch `https://api.github.com/user/repos`; CustosHome fragt beim Aktualisieren deshalb nach deiner Zustimmung.
+
 ## 0.8.0
 
 - `service.items` und `service.security` melden auch Secret-Scanning-Warnungen und gemeldete Schwachstellen, die noch niemand geprüft hat, und `service.security` zählt die Befunde zur Codequalität. Secret Scanning und Codequalität brauchen die neuen, freiwilligen Token-Rechte Secret scanning alerts: read und Code quality: read; ohne sie ändert sich nichts.

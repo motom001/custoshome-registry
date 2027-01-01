@@ -1877,3 +1877,87 @@ describe("github package", () => {
     expect(JSON.stringify(logger)).not.toContain(TOKEN);
   });
 });
+
+describe("the repositories to choose from in the settings", () => {
+  const lookup = async (values: Record<string, unknown>) => {
+    settings = values;
+    const r = await runner.call("github", {
+      kind: "action",
+      json: JSON.stringify({ action: "lookup", setting: "repos" }),
+    });
+    expect(r.ok, r.error ?? "").toBe(true);
+    return JSON.parse(r.result) as {
+      entries?: { value: string; note?: string; also?: string; de?: { note: string } }[];
+      max?: number;
+      more?: boolean;
+      failed?: true;
+      text?: string;
+      de?: { text?: string; hint?: string };
+    };
+  };
+
+  it("lists all pages for the token alone, before any repository is entered", async () => {
+    special = (a) =>
+      a.path.startsWith("/user/repos")
+        ? a.path.includes("page=2")
+          ? { json: [{ full_name: "example-owner/old", private: true, archived: true }] }
+          : {
+              json: [
+                { full_name: APP },
+                { full_name: LIB, private: true },
+                { full_name: "bad name" },
+              ],
+              headers: {
+                link: `<https://api.github.com/user/repos?per_page=100&page=2>; rel="next"`,
+              },
+            }
+        : undefined;
+    const r = await lookup({ token: TOKEN });
+    expect(r.entries).toEqual([
+      { value: APP, also: `https://github.com/${APP}` },
+      {
+        value: LIB,
+        also: `https://github.com/${LIB}`,
+        note: "private",
+        de: { note: "privat" },
+      },
+      {
+        value: "example-owner/old",
+        also: "https://github.com/example-owner/old",
+        note: "private, archived",
+        de: { note: "privat, archiviert" },
+      },
+    ]);
+    expect(r).toMatchObject({ max: 50, more: false });
+    expect(r.de?.hint).toContain("Verbindung testen");
+    expect(asked.every((a) => a.method === "GET")).toBe(true);
+  });
+
+  it("stays whole JSON with very many repositories and says that there are more", async () => {
+    let n = 0;
+    special = (a) =>
+      a.path.startsWith("/user/repos")
+        ? {
+            json: Array.from({ length: 100 }, () => ({
+              full_name: `example-owner/${"long-name-".repeat(6)}${n++}`,
+              private: true,
+            })),
+            headers: { link: `<https://api.github.com/user/repos?page=${n}>; rel="next"` },
+          }
+        : undefined;
+    const r = await lookup({ token: TOKEN });
+    expect(r.more).toBe(true);
+    expect(r.entries!.length).toBeGreaterThan(200);
+  });
+
+  it("says in both languages why there is no list, and never sends a classic token", async () => {
+    expect((await lookup({})).de?.text).toBe("Trag zuerst den Token ein.");
+    expect((await lookup({ token: "ghp_madeUp" })).text).toContain("not a fine-grained token");
+    expect(asked).toEqual([]);
+    special = () => ({ status: 401, json: { message: "Bad credentials" } });
+    const r = await lookup({ token: TOKEN });
+    expect(r).toMatchObject({ failed: true });
+    expect(r.text).toContain("does not accept the token");
+    expect(JSON.stringify(r)).not.toContain(TOKEN);
+  });
+});

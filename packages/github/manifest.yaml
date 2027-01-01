@@ -6,7 +6,7 @@ description: Reads code scanning and Dependabot alerts, discussions, security ad
 de:
   name: GitHub
   description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Security Advisories und Einstellungen deiner GitHub-Repositorys. Kommentiert und bearbeitet erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo du es erlaubst. Fragt nie nach gefundenen Geheimnissen, löscht nie.
-version: 0.8.0
+version: 0.9.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -23,6 +23,7 @@ code:
   network:
     - https://api.github.com/repos
     - https://api.github.com/graphql
+    - https://api.github.com/user/repos
   settings:
     - key: token
       name: Fine-grained token
@@ -37,6 +38,7 @@ code:
       name: Allowed repositories
       type: multiline
       required: true
+      lookup: true
       maxLength: 6000
       help: "One per line, for example: example-owner/example-app. The address works too: https://github.com/example-owner/example-app. At most 50. The assistant reaches only these, whatever the token could reach."
       de:

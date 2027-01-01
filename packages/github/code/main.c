@@ -2322,6 +2322,83 @@ static int32_t access_check(void) {
   return ok ? finish(&t) : failed(&t);
 }
 
+/* ---- The repositories to choose from in the settings (action "lookup" of the ABI) ---- */
+
+#define LOOKUP_PAGES 10
+/* Room in the result of 64,000 characters for the last entry and the hints; enough for several hundred repositories. */
+#define LOOKUP_ROOM 62000
+
+static int32_t lookup_failed(const char *text, const char *de) {
+  Text t = {0};
+  puts_(&t, "{\"failed\":true,\"text\":");
+  jstr(&t, text);
+  puts_(&t, ",\"de\":{\"text\":");
+  jstr(&t, de);
+  puts_(&t, "}}");
+  mask_token(&t);
+  basis_result(t.s, (int32_t)t.len);
+  return 0;
+}
+
+/* The form asks before it is saved, so the list of the settings plays no part: only the token counts. */
+static int32_t lookup_repos(void) {
+  Text t = {0};
+  char query[600] = "per_page=100&sort=full_name";
+  int more = 0;
+  puts_(&t, "{\"entries\":[");
+  for (int page = 0, n = 0; *query; page++) {
+    if (page == LOOKUP_PAGES) {
+      more = 1;
+      break;
+    }
+    Text path = {0};
+    add(&path, "/user/repos?%s", query);
+    Answer a = http("GET", path.s, NULL);
+    if (a.status != 200 || !a.json || a.json->type != J_ARRAY) {
+      if (a.status == 401)
+        return lookup_failed("GitHub does not accept the token (401). It may have ended or been revoked.",
+                             "GitHub nimmt den Token nicht an (401). Er ist vielleicht abgelaufen oder widerrufen.");
+      if (a.limited)
+        return lookup_failed("The rate limit of GitHub is used up; try again later.",
+                             "Das Stundenlimit von GitHub ist aufgebraucht; versuch es später noch einmal.");
+      if (a.status < 0) return lookup_failed("GitHub was not reached.", "GitHub war nicht erreichbar.");
+      Text why = {0}, de = {0};
+      add(&why, "GitHub answered %d.", (int)a.status);
+      add(&de, "GitHub hat mit %d geantwortet.", (int)a.status);
+      return lookup_failed(why.s, de.s);
+    }
+    for (JValue *r = a.json->child; r; r = r->next) {
+      const char *name = json_str(r, "full_name", "");
+      if (!valid_repo(name)) continue;
+      if (t.len > LOOKUP_ROOM) {
+        more = 1;
+        break;
+      }
+      int hidden = json_true(r, "private"), archived = json_true(r, "archived");
+      puts_(&t, n++ ? ",{\"value\":" : "{\"value\":");
+      jstr(&t, name);
+      add(&t, ",\"also\":\"https://github.com/%s\"", name);
+      if (hidden || archived)
+        add(&t, ",\"note\":\"%s\",\"de\":{\"note\":\"%s\"}",
+            hidden && archived ? "private, archived" : hidden ? "private" : "archived",
+            hidden && archived ? "privat, archiviert" : hidden ? "privat" : "archiviert");
+      puts_(&t, "}");
+    }
+    if (more) break;
+    snprintf(query, sizeof query, "%s", a.next);
+  }
+  add(&t, "],\"max\":%d,\"more\":%s,\"hint\":", REPOS_MAX, more ? "true" : "false");
+  jstr(&t, "Private repositories stand here only when the token is set up for them. Public ones can stand here even when it "
+           "is not: after saving, \"Test connection\" shows what the token may read in each.");
+  puts_(&t, ",\"de\":{\"hint\":");
+  jstr(&t, "Private Repositorys stehen hier nur, wenn der Token für sie freigegeben ist. Öffentliche können auch ohne "
+           "Freigabe hier stehen: „Verbindung testen“ zeigt nach dem Speichern, was der Token in jedem lesen darf.");
+  puts_(&t, "}}");
+  mask_token(&t);
+  basis_result(t.s, (int32_t)t.len);
+  return 0;
+}
+
 /* ---- ABI ---- */
 
 /* ---- How the repositories are doing (service 1, ADR 0004 of CustosHome) ---- */
@@ -2929,7 +3006,9 @@ EXPORT("event") int32_t event(char *input, int32_t len) {
 EXPORT("action") int32_t action(char *input, int32_t len) {
   JValue *call = json_parse(input, (size_t)len);
   if (!call) return fail("The call is not JSON.");
-  if (strcmp(json_str(call, "action", ""), "tool") != 0) return fail("Unknown action.");
+  const char *what = json_str(call, "action", "");
+  int lookup = !strcmp(what, "lookup");
+  if (!lookup && strcmp(what, "tool") != 0) return fail("Unknown action.");
   const JValue *settings = json_get(call, "settings"), *in = json_get(call, "input");
   tool_name = json_str(call, "tool", "");
   preview_mode = json_true(call, "preview");
@@ -2944,6 +3023,15 @@ EXPORT("action") int32_t action(char *input, int32_t len) {
   size_t n = strspn(token, " \t\r\n");
   token += n;
   for (n = strlen(token); n && strchr(" \t\r\n", token[n - 1]); n--) ((char *)token)[n - 1] = 0;
+  if (lookup) {
+    if (strcmp(json_str(call, "setting", ""), "repos") != 0) return fail("Unknown setting.");
+    if (!*token) return lookup_failed("Enter the token first.", "Trag zuerst den Token ein.");
+    if (strncmp(token, "github_pat_", 11))
+      return lookup_failed("This is not a fine-grained token (they start with github_pat_). Classic tokens are refused.",
+                           "Das ist kein fein eingestellter Token (die beginnen mit github_pat_). Klassische Tokens lehnt "
+                           "das Paket ab.");
+    return lookup_repos();
+  }
   if (!*token) return refuse("The token is missing in the settings of the package.");
   if (strncmp(token, "github_pat_", 11))
     return refuse("The token in the settings is not a fine-grained one (they start with github_pat_). A classic token reaches every repository, so this package does not take it.");

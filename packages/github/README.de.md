@@ -12,7 +12,7 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 ## Einrichten
 
 1. Öffne auf GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → [Generate new token](https://github.com/settings/personal-access-tokens/new)**.
-2. Wähle den Besitzer der Repositorys, ein Ablaufdatum und **Only select repositories** mit den gewünschten Repositorys.
+2. Wähle den Besitzer der Repositorys, ein Ablaufdatum und entweder **All repositories** oder **Only select repositories**. Mit allen wählst du nur noch in CustosHome aus, welche zählen, und ein neues Repository braucht keine Änderung am Token. Mit ausgewählten erreicht der Token selbst weniger, falls ihn jemand in die Hand bekommt.
 3. Stell unter **Repository permissions** ein:
 
    | Recht                          | Zugriff        | Wofür                                                                                                                                                                     |
@@ -32,12 +32,14 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 
 4. Öffne in CustosHome das Paket und trag ein:
 
-| Einstellung                                    | Was                                                                                     |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt) |
-| Erlaubte Repositorys                           | eines je Zeile, etwa `example-owner/example-app`, oder seine Adresse; höchstens 50      |
-| Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                         |
-| Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                             |
+| Einstellung                                    | Was                                                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt)                                                      |
+| Erlaubte Repositorys                           | unter **Aus einer Liste auswählen** anhaken oder eines je Zeile eintragen, etwa `example-owner/example-app` oder seine Adresse; höchstens 50 |
+| Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                                                                              |
+| Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                                                                                  |
+
+**Die Liste** zeigt private Repositorys nur, wenn der Token für sie freigegeben ist. Öffentliche können dort auch ohne Freigabe stehen; der Verbindungstest sagt es dann.
 
 Speichere und klick dann unter den Einstellungen auf **Verbindung testen** (der Knopf erscheint nach dem ersten Speichern). Das zeigt, was der Token in jedem Repository lesen kann und wann er abläuft.
 
