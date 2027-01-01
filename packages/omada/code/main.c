@@ -2219,10 +2219,12 @@ static int32_t service_items(const JValue *input) {
         snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/devices/%s/latest-firmware-info", omada_id, site_id(s),
                  mac);
         JValue *fw = json_get(get(path), "result");
-        const char *now = json_str(fw, "curFwVer", it.version), *last = json_str(fw, "lastFwVer", NULL);
-        if (now && last && *last) {
+        const char *now = json_str(fw, "curFwVer", ""), *last = json_str(fw, "lastFwVer", "");
+        if (!*now && *last && it.version) now = it.version;
+        /* Without a newer firmware the controller leaves lastFwVer out; an answer without any version says nothing. */
+        if (*now) {
           it.reported = 1;
-          it.update = strcmp(now, last) != 0;
+          it.update = *last && strcmp(now, last) != 0;
           if (it.update) it.newest = last;
         }
       }

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.1
+
+- `service.items` sagt auch bei einem Netzwerkgerät mit der neuesten Firmware, dass kein Update wartet (`reported` mit `update: false`). Der Controller nennt für ein solches Gerät, oft einen Access Point, keine neueste Version, und das Feld fehlte.
+
 ## 0.6.0
 
 - `service.items`, `service.sensors` und `service.wifi` nennen die Adresse, unter der du den Controller im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann. Es ist die Adresse der Verbindung; eine, die nur Container erreichen, fehlt.
