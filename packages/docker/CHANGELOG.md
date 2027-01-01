@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- Any container but CustosHome itself can be updated, the reverse proxy too. Locked tools open in their own row under Rights or in one above it, for the whole package. It needs the CustosHome image of the same day or newer.
+
 ## 0.13.0
 
 - `service.sensors` says how many images no container uses (`docker:images_unused`), counted like `images.list` with `unused: true`, and names the 20 largest with size and date. `docker:images_unused_size` is their size together in GB; removing them frees less, because images share layers. Neither has a normal range: unused images are no fault.
