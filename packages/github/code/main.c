@@ -2315,12 +2315,18 @@ static int32_t access_check(void) {
 
 /* So many repositories in one question: with more GitHub may take too long. */
 #define SERVICE_REPOS 10
-#define NEW_DAYS 7
+#define WEEK 7
+/* So many further pages of 100 in one call, for all repositories together; what needs more stays unknown. */
+#define MORE_PAGES 30
+#define ISSUE_PAGE "{nodes{createdAt state} pageInfo{hasNextPage endCursor}}"
+#define PULL_PAGE "{nodes{createdAt} pageInfo{hasNextPage endCursor}}"
+#define NEWEST_ISSUES "issues(first:100,orderBy:{field:CREATED_AT,direction:DESC}"
+#define OLDEST_PULLS "pullRequests(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:ASC}"
 
 typedef struct {
   int found, archived, alerts_off;
   const char *trouble; /* the reason nothing is known, or NULL */
-  int alerts, critical, high, pulls, issues, fresh; /* -1: the token may not read it */
+  int alerts, critical, high, pulls, old_pulls, issues, fresh, today; /* -1: the token may not read it */
 } RepoState;
 static RepoState repo_states[REPOS_MAX];
 
@@ -2329,14 +2335,70 @@ static int total_of(const JValue *repository, const char *key) {
   return v && v->type == J_OBJECT ? (int)json_num(v, "totalCount", -1) : -1;
 }
 
-/* Asks GraphQL for all repositories, ten at a time. A part the token may not read is null and stays unknown; the names
- * went through valid_repo, so they hold nothing that could end their quotes. */
-static void load_repo_states(void) {
-  time_t since = time(NULL) - NEW_DAYS * 86400;
+/* Times of GitHub are all in UTC and of one length, so their text sorts like the time. */
+static char week_ago[32], day_ago[32];
+
+static void days_ago(char *to, size_t size, int days) {
+  time_t at = time(NULL) - days * 86400;
   struct tm tm;
-  char from[32];
-  gmtime_r(&since, &tm);
-  strftime(from, sizeof from, "%Y-%m-%dT%H:%M:%SZ", &tm);
+  gmtime_r(&at, &tm);
+  strftime(to, size, "%Y-%m-%dT%H:%M:%SZ", &tm);
+}
+
+/* Counts one page of the newest issues or of the oldest open pull requests. Returns whether the next page can hold
+ * more of them: there is one, and the last entry of this page still counted. */
+static int count_page(RepoState *r, const JValue *list, int pulls) {
+  int counted = 0;
+  for (JValue *n = items_of(list, "nodes"); n; n = n->next) {
+    const char *at = json_str(n, "createdAt", "");
+    counted = *at && (pulls ? strcmp(at, week_ago) < 0 : strcmp(at, week_ago) >= 0);
+    if (pulls) r->old_pulls += counted;
+    else {
+      r->fresh += counted;
+      r->today += strcmp(at, day_ago) >= 0 && !strcmp(json_str(n, "state", ""), "OPEN");
+    }
+  }
+  return counted && json_true(json_get(list, "pageInfo"), "hasNextPage");
+}
+
+/* Counts from the first page on, over as many pages as it takes. A count that cannot be finished is unknown, never too
+ * small. */
+static void count_all(RepoState *r, const char *repo, const JValue *list, int pulls, int *pages_left) {
+  if (!list || list->type != J_OBJECT) return;
+  if (pulls) r->old_pulls = 0;
+  else r->fresh = r->today = 0;
+  while (count_page(r, list, pulls)) {
+    const char *slash = strchr(repo, '/'), *after = path_str(list, "pageInfo", "endCursor", "");
+    list = NULL;
+    if (*after && *pages_left > 0) {
+      --*pages_left;
+      Text q = {0}, body = {0};
+      add(&q, "query($after:String!){repository(owner:\"%.*s\",name:\"%s\",followRenames:false){list:%s,after:$after)%s}}",
+          (int)(slash - repo), repo, slash + 1, pulls ? OLDEST_PULLS : NEWEST_ISSUES, pulls ? PULL_PAGE : ISSUE_PAGE);
+      puts_(&body, "{\"query\":");
+      jstr(&body, str(&q));
+      puts_(&body, ",\"variables\":{\"after\":");
+      jstr(&body, after);
+      puts_(&body, "}}");
+      Answer a = http("POST", "/graphql", body.s);
+      if (a.status == 200) list = json_get(json_get(json_get(a.json, "data"), "repository"), "list");
+      if (!list || list->type != J_OBJECT) *pages_left = 0;
+    }
+    if (!list || list->type != J_OBJECT) {
+      if (pulls) r->old_pulls = -1;
+      else r->fresh = r->today = -1;
+      return;
+    }
+  }
+}
+
+/* Asks GraphQL for all repositories, ten at a time; with `all_pages` also for what is left to count. A part the token
+ * may not read is null and stays unknown; the names went through valid_repo, so they hold nothing that could end their
+ * quotes. */
+static void load_repo_states(int all_pages) {
+  int pages_left = all_pages ? MORE_PAGES : 0;
+  days_ago(week_ago, sizeof week_ago, WEEK);
+  days_ago(day_ago, sizeof day_ago, 1);
   const char *stop = NULL;
   for (int start = 0; start < repo_count; start += SERVICE_REPOS) {
     int end = start + SERVICE_REPOS < repo_count ? start + SERVICE_REPOS : repo_count;
@@ -2347,7 +2409,7 @@ static void load_repo_states(void) {
       add(&q,
           "r%d:repository(owner:\"%.*s\",name:\"%s\",followRenames:false){isArchived hasVulnerabilityAlertsEnabled "
           "pullRequests(states:OPEN){totalCount} issues(states:OPEN){totalCount} "
-          "fresh:issues(first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{createdAt}} "
+          "fresh:" NEWEST_ISSUES ")" ISSUE_PAGE " old:" OLDEST_PULLS ")" PULL_PAGE " "
           "vulnerabilityAlerts(first:100,states:OPEN){totalCount nodes{securityVulnerability{severity}}}} ",
           i, (int)(slash - repos[i]), repos[i], slash + 1);
     }
@@ -2368,7 +2430,8 @@ static void load_repo_states(void) {
     }
     for (int i = start; i < end; i++) {
       RepoState *r = &repo_states[i];
-      *r = (RepoState){.trouble = stop, .alerts = -1, .pulls = -1, .issues = -1, .fresh = -1};
+      *r = (RepoState){.trouble = stop, .alerts = -1, .pulls = -1, .old_pulls = -1, .issues = -1, .fresh = -1,
+                       .today = -1};
       char key[16];
       snprintf(key, sizeof key, "r%d", i);
       const JValue *v = stop ? NULL : json_get(data, key);
@@ -2382,13 +2445,8 @@ static void load_repo_states(void) {
       r->alerts_off = on && on->type == J_FALSE;
       r->pulls = total_of(v, "pullRequests");
       r->issues = total_of(v, "issues");
-      const JValue *fresh = json_get(v, "fresh");
-      if (fresh && fresh->type == J_OBJECT) {
-        r->fresh = 0;
-        /* Times of GitHub are all in UTC and of one length, so their text sorts like the time. */
-        for (JValue *n = items_of(fresh, "nodes"); n; n = n->next)
-          r->fresh += strcmp(json_str(n, "createdAt", ""), from) >= 0;
-      }
+      count_all(r, repos[i], json_get(v, "fresh"), 0, &pages_left);
+      count_all(r, repos[i], json_get(v, "old"), 1, &pages_left);
       if (!r->alerts_off) r->alerts = total_of(v, "vulnerabilityAlerts");
       for (JValue *n = items_of(json_get(v, "vulnerabilityAlerts"), "nodes"); n; n = n->next) {
         const char *severity = path_str(n, "securityVulnerability", "severity", "");
@@ -2407,7 +2465,7 @@ static int nothing_read(void) {
 }
 
 static int32_t service_items(void) {
-  load_repo_states();
+  load_repo_states(0);
   service_begin("items");
   for (int i = 0; i < repo_count; i++) {
     const RepoState *r = &repo_states[i];
@@ -2426,8 +2484,9 @@ static int32_t service_items(void) {
   return service_send(nothing_read());
 }
 
-static int32_t service_sensors(void) {
-  load_repo_states();
+/* One answer holds six numbers each of about forty repositories; with more, `named` 0 leaves the repository out of the
+ * names, the item says it too. */
+static void put_sensors(int named) {
   service_begin("sensors");
   for (int i = 0; i < repo_count; i++) {
     const RepoState *r = &repo_states[i];
@@ -2440,16 +2499,25 @@ static int32_t service_sensors(void) {
     } VALUES[] = {
         {"alerts", "open Dependabot alerts", "offene Dependabot-Warnungen", "{\"max\":0}", r->alerts},
         {"pulls", "open pull requests", "offene Pull Requests", NULL, r->pulls},
+        {"old_pulls", "open pull requests older than 7 days", "offene Pull Requests, älter als 7 Tage", "{\"max\":0}",
+         r->old_pulls},
         {"issues", "open issues", "offene Issues", NULL, r->issues},
         {"new_issues", "new issues in 7 days", "neue Issues in 7 Tagen", NULL, r->fresh},
+        {"new_issues_24h", "open issues younger than 24 hours", "offene Issues, jünger als 24 Stunden", NULL, r->today},
     };
     for (size_t k = 0; k < sizeof VALUES / sizeof *VALUES; k++) {
       snprintf(id, sizeof id, "%s/%s", item, VALUES[k].key);
-      snprintf(name, sizeof name, "%s: %s", repos[i], VALUES[k].name);
-      snprintf(de, sizeof de, "%s: %s", repos[i], VALUES[k].de);
+      snprintf(name, sizeof name, "%s%s%s", named ? repos[i] : "", named ? ": " : "", VALUES[k].name);
+      snprintf(de, sizeof de, "%s%s%s", named ? repos[i] : "", named ? ": " : "", VALUES[k].de);
       service_number(id, item, name, de, VALUES[k].value >= 0, VALUES[k].value, NULL, VALUES[k].normal);
     }
   }
+}
+
+static int32_t service_sensors(void) {
+  load_repo_states(1);
+  put_sensors(1);
+  if (service_out.cut) put_sensors(0);
   return service_send(nothing_read());
 }
 
