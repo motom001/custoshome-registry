@@ -42,6 +42,7 @@ IMPORT("answer_read") int32_t basis_answer_read(char *to, int32_t max);
 IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
+#include "service_affected.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -2319,7 +2320,7 @@ static int32_t access_check(void) {
 /* So many further pages of 100 in one call, for all repositories together; what needs more stays unknown. */
 #define MORE_PAGES 30
 #define ISSUE_PAGE "{nodes{createdAt state} pageInfo{hasNextPage endCursor}}"
-#define PULL_PAGE "{nodes{createdAt} pageInfo{hasNextPage endCursor}}"
+#define PULL_PAGE "{nodes{createdAt number title} pageInfo{hasNextPage endCursor}}"
 #define NEWEST_ISSUES "issues(first:100,orderBy:{field:CREATED_AT,direction:DESC}"
 #define OLDEST_PULLS "pullRequests(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:ASC}"
 
@@ -2327,6 +2328,8 @@ typedef struct {
   int found, archived, alerts_off;
   const char *trouble; /* the reason nothing is known, or NULL */
   int alerts, critical, high, pulls, old_pulls, issues, fresh, today; /* -1: the token may not read it */
+  const JValue *alert_list;                        /* the first page of open alerts */
+  const JValue *old_list[SERVICE_AFFECTED_MAX];    /* the oldest open pull requests that count as old */
 } RepoState;
 static RepoState repo_states[REPOS_MAX];
 
@@ -2352,7 +2355,10 @@ static int count_page(RepoState *r, const JValue *list, int pulls) {
   for (JValue *n = items_of(list, "nodes"); n; n = n->next) {
     const char *at = json_str(n, "createdAt", "");
     counted = *at && (pulls ? strcmp(at, week_ago) < 0 : strcmp(at, week_ago) >= 0);
-    if (pulls) r->old_pulls += counted;
+    if (pulls) {
+      if (counted && r->old_pulls < SERVICE_AFFECTED_MAX) r->old_list[r->old_pulls] = n;
+      r->old_pulls += counted;
+    }
     else {
       r->fresh += counted;
       r->today += strcmp(at, day_ago) >= 0 && !strcmp(json_str(n, "state", ""), "OPEN");
@@ -2410,7 +2416,7 @@ static void load_repo_states(int all_pages) {
           "r%d:repository(owner:\"%.*s\",name:\"%s\",followRenames:false){isArchived hasVulnerabilityAlertsEnabled "
           "pullRequests(states:OPEN){totalCount} issues(states:OPEN){totalCount} "
           "fresh:" NEWEST_ISSUES ")" ISSUE_PAGE " old:" OLDEST_PULLS ")" PULL_PAGE " "
-          "vulnerabilityAlerts(first:100,states:OPEN){totalCount nodes{securityVulnerability{severity}}}} ",
+          "vulnerabilityAlerts(first:100,states:OPEN){totalCount nodes{number securityVulnerability{severity package{name}}}}} ",
           i, (int)(slash - repos[i]), repos[i], slash + 1);
     }
     puts_(&q, "}");
@@ -2448,7 +2454,8 @@ static void load_repo_states(int all_pages) {
       count_all(r, repos[i], json_get(v, "fresh"), 0, &pages_left);
       count_all(r, repos[i], json_get(v, "old"), 1, &pages_left);
       if (!r->alerts_off) r->alerts = total_of(v, "vulnerabilityAlerts");
-      for (JValue *n = items_of(json_get(v, "vulnerabilityAlerts"), "nodes"); n; n = n->next) {
+      r->alert_list = json_get(v, "vulnerabilityAlerts");
+      for (JValue *n = items_of(r->alert_list, "nodes"); n; n = n->next) {
         const char *severity = path_str(n, "securityVulnerability", "severity", "");
         r->critical += !strcmp(severity, "CRITICAL");
         r->high += !strcmp(severity, "HIGH");
@@ -2484,9 +2491,53 @@ static int32_t service_items(void) {
   return service_send(nothing_read());
 }
 
-/* One answer holds six numbers each of about forty repositories; with more, `named` 0 leaves the repository out of the
- * names, the item says it too. */
-static void put_sensors(int named) {
+/* An entry of a repository by its number, with its page on GitHub. */
+static void affect_numbered(const char *repo, const JValue *n, const char *page, const char *name, const char *detail) {
+  char id[20], link[400];
+  snprintf(id, sizeof id, "%.0f", json_num(n, "number", 0));
+  snprintf(link, sizeof link, "https://github.com/%s/%s/%s", repo, page, id);
+  service_affect(id, name, detail, NULL, link);
+}
+
+static void affected_alerts(const RepoState *r, const char *repo) {
+  service_affected_begin();
+  for (JValue *n = items_of(r->alert_list, "nodes"); n; n = n->next) {
+    const JValue *what = json_get(n, "securityVulnerability");
+    char severity[20];
+    snprintf(severity, sizeof severity, "%s", json_str(what, "severity", ""));
+    for (char *p = severity; *p; p++)
+      if (*p >= 'A' && *p <= 'Z') *p += 32;
+    affect_numbered(repo, n, "security/dependabot", path_str(what, "package", "name", ""), severity);
+  }
+  service_affected_end();
+}
+
+/* Whole days since a time of GitHub. */
+static int days_since(const char *iso) {
+  int y = 0, m = 1, d = 1, h = 0, min = 0;
+  sscanf(iso, "%d-%d-%dT%d:%d", &y, &m, &d, &h, &min);
+  /* Days since 1970-01-01, with the year starting in March. */
+  y -= m <= 2;
+  long day = 365L * y + y / 4 - y / 100 + y / 400 + (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1 - 719468;
+  return (int)((time(NULL) - (day * 86400LL + h * 3600 + min * 60)) / 86400);
+}
+
+static void affected_pulls(const RepoState *r, const char *repo) {
+  service_affected_begin();
+  for (int i = 0; i < r->old_pulls && i < SERVICE_AFFECTED_MAX; i++) {
+    const JValue *n = r->old_list[i];
+    char age[20];
+    snprintf(age, sizeof age, "%d d", days_since(json_str(n, "createdAt", "")));
+    affect_numbered(repo, n, "pull", json_str(n, "title", ""), age);
+  }
+  service_affected_end();
+}
+
+/* One answer holds six numbers each of about forty repositories; with more, `repo_in_names` 0 leaves the repository out
+ * of the names, the item says it too. */
+static int repo_in_names = 1;
+
+static void put_sensors(void) {
   service_begin("sensors");
   for (int i = 0; i < repo_count; i++) {
     const RepoState *r = &repo_states[i];
@@ -2507,17 +2558,24 @@ static void put_sensors(int named) {
     };
     for (size_t k = 0; k < sizeof VALUES / sizeof *VALUES; k++) {
       snprintf(id, sizeof id, "%s/%s", item, VALUES[k].key);
-      snprintf(name, sizeof name, "%s%s%s", named ? repos[i] : "", named ? ": " : "", VALUES[k].name);
-      snprintf(de, sizeof de, "%s%s%s", named ? repos[i] : "", named ? ": " : "", VALUES[k].de);
+      snprintf(name, sizeof name, "%s%s%s", repo_in_names ? repos[i] : "", repo_in_names ? ": " : "",
+               VALUES[k].name);
+      snprintf(de, sizeof de, "%s%s%s", repo_in_names ? repos[i] : "", repo_in_names ? ": " : "", VALUES[k].de);
       service_number(id, item, name, de, VALUES[k].value >= 0, VALUES[k].value, NULL, VALUES[k].normal);
+      if (VALUES[k].value < 0) continue;
+      if (!strcmp(VALUES[k].key, "alerts")) affected_alerts(r, repos[i]);
+      if (!strcmp(VALUES[k].key, "old_pulls")) affected_pulls(r, repos[i]);
     }
   }
 }
 
 static int32_t service_sensors(void) {
   load_repo_states(1);
-  put_sensors(1);
-  if (service_out.cut) put_sensors(0);
+  service_fit(put_sensors);
+  if (service_out.cut) {
+    repo_in_names = 0;
+    service_fit(put_sensors);
+  }
   return service_send(nothing_read());
 }
 

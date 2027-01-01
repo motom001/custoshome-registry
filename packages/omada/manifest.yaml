@@ -6,7 +6,7 @@ description: Reads and, where you allow it, changes the network of a TP-Link Oma
 de:
   name: Omada
   description: Liest und ändert, wo du es erlaubst, das Netzwerk eines TP-Link-Omada-Controllers im Heimnetz über seine Open API, nie über die Cloud (Internetleitung, Netzwerkgeräte, Clients, WLANs, VLANs, Switch-Ports, Firewall, Firmware und jeder weitere Endpunkt der Open API).
-version: 0.6.1
+version: 0.7.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -400,8 +400,8 @@ code:
       title: "Numbers of the network"
       de:
         title: "Zahlen des Netzwerks"
-        description: "Zählt die Clients (Kabel, WLAN, Gäste) und die verbundenen Geräte und nennt Latenz und Paketverlust jeder Internetleitung. Ohne Namen der WLANs."
-      description: "Counts the clients (wired, Wi-Fi, guests) and the connected devices, and gives latency and packet loss of every internet line. Without names of Wi-Fi networks. In the shared language of service.sensors.list."
+        description: "Zählt die Clients (Kabel, WLAN, Gäste) und die verbundenen Geräte, nennt die fehlenden sowie Latenz und Paketverlust jeder Internetleitung. Ohne Namen der WLANs."
+      description: "Counts the clients (wired, Wi-Fi, guests) and the connected devices, names the missing ones, and gives latency and packet loss of every internet line. Without names of Wi-Fi networks. In the shared language of service.sensors.list."
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: service.wifi

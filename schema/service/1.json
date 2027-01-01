@@ -199,7 +199,52 @@
               }
             }
           ]
+        },
+        "affected": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "The entries this sensor is about, such as the devices that do not answer. Left out when the package does not know them; empty when none is affected. `value` stays the whole number, so it shows when entries are missing here.",
+          "items": {
+            "$ref": "#/$defs/affected"
+          }
         }
+      }
+    },
+    "affected": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "description": "One entry behind a sensor. No secrets and no measured values.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the sensor, the same from answer to answer."
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Short, for people: the room, the error text or the version."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^/(?!/)[^\\s\\\\]*$",
+          "description": "The page of the entry in the system, from `address` on."
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^https://[^\\s/@\\\\]+(/[^\\s\\\\]*)?$",
+          "description": "Instead of `path`: the whole address when the page is elsewhere, such as on GitHub."
+        }
+      },
+      "not": {
+        "required": ["path", "link"]
       }
     },
     "address": {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+- `service.sensors` names the containers behind its numbers (`affected`): which do not run and which report a problem, each with what Docker says about it. The ids are those of `service.items`.
+
 ## 0.10.0
 
 - A container name that does not fit is answered with up to five that were probably meant, so nobody has to list all containers first: by name, compose service, stack or image, and with a typo. It holds for `containers.inspect`, `containers.logs`, `containers.stats` and the steps of an update, which never pick a container by themselves.

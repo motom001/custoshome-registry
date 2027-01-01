@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.0
+
+- `service.sensors` nennt die Gateways, Switches und Access Points, die bei den verbundenen Geräten fehlen (`affected`), jeweils mit dem Standort. Die Kennungen sind die aus `service.items`.
+
 ## 0.6.1
 
 - `service.items` sagt auch bei einem Netzwerkgerät mit der neuesten Firmware, dass kein Update wartet (`reported` mit `update: false`). Der Controller nennt für ein solches Gerät, oft einen Access Point, keine neueste Version, und das Feld fehlte.

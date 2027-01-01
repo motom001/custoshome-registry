@@ -35,6 +35,7 @@ IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
 #include "service_address.h"
+#include "service_affected.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 IMPORT("store_read") int32_t basis_store_read(const char *key, int32_t key_len);
@@ -2159,13 +2160,31 @@ static void named(char *to, size_t size, const char *name, const JValue *site) {
   else snprintf(to, size, "%s", name);
 }
 
+/* Reads a path once per call, as one answer or as all rows of a list: the sensors may be written in several rounds
+ * (service_fit). */
+static JValue *once(const char *path, JValue *(*read)(const char *)) {
+  static struct Kept {
+    const char *path;
+    JValue *answer;
+    struct Kept *next;
+  } *kept;
+  for (struct Kept *k = kept; k; k = k->next)
+    if (!strcmp(k->path, path)) return k->answer;
+  JValue *answer = read(path);
+  struct Kept *k = malloc(sizeof *k);
+  if (!k) return answer;
+  *k = (struct Kept){strdup(path), answer, kept};
+  if (k->path) kept = k;
+  return answer;
+}
+
 /* The WAN ports of a gateway, or NULL. */
 static JValue *wan_ports(const JValue *site, const JValue *gateway) {
   const char *mac = json_str(gateway, "mac", "");
   if (strcmp(json_str(gateway, "type", ""), "gateway") || !safe_part(mac)) return NULL;
   char path[300];
   snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/gateways/%s/wan-status", omada_id, site_id(site), mac);
-  JValue *ports = json_get(get(path), "result");
+  JValue *ports = json_get(once(path, get), "result");
   return ports && ports->type == J_ARRAY ? ports->child : NULL;
 }
 
@@ -2247,24 +2266,42 @@ static int32_t service_items(const JValue *input) {
   return service_send(0);
 }
 
-static int32_t service_sensors(const JValue *input) {
-  (void)input;
-  if (!load_sites()) return service_unreadable("sensors");
+/* The devices of one type that are not connected. With all of them connected there is none, whatever their list says
+ * a moment later. The Open API does not tell the page of a device. */
+static void affected_network_devices(const JValue *devices, const char *type, int missing, const JValue *site) {
+  service_affected_begin();
+  for (JValue *d = missing ? devices->child : NULL; d; d = d->next) {
+    int status = (int)json_num(d, "status", -1);
+    const char *mac = json_str(d, "mac", "");
+    if (strcmp(json_str(d, "type", ""), type) || status == 1 || status == 2 || !safe_part(mac)) continue;
+    char id[120];
+    snprintf(id, sizeof id, "omada:%s", mac);
+    service_affect(id, json_str(d, "name", mac), json_str(site, "name", NULL), NULL, NULL);
+  }
+  service_affected_end();
+}
+
+static void put_sensors(void) {
   service_begin_at("sensors", service_browser(address));
   EACH_SITE(s, NULL) {
     char path[300], id[200], name[200], de[200];
     snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/dashboard/overview-diagram", omada_id, site_id(s));
-    JValue *o = json_get(get(path), "result");
+    JValue *o = json_get(once(path, get), "result");
+    snprintf(path, sizeof path, "/openapi/v1/%s/sites/%s/devices", omada_id, site_id(s));
+    JValue *devices = once(path, get_all);
     static const struct {
-      const char *key, *field, *name, *de, *all;
+      const char *key, *field, *name, *de, *all, *type;
     } COUNTS[] = {
-        {"clients", "totalClientNum", "Connected clients", "Verbundene Clients", NULL},
-        {"clients_wired", "wiredClientNum", "Wired clients", "Clients am Kabel", NULL},
-        {"clients_wifi", "wirelessClientNum", "Wi-Fi clients", "Clients im WLAN", NULL},
-        {"guests", "guestNum", "Guests", "Gäste", NULL},
-        {"gateways", "connectedGatewayNum", "Connected gateways", "Verbundene Gateways", "totalGatewayNum"},
-        {"switches", "connectedSwitchNum", "Connected switches", "Verbundene Switches", "totalSwitchNum"},
-        {"access_points", "connectedApNum", "Connected access points", "Verbundene Access Points", "totalApNum"},
+        {"clients", "totalClientNum", "Connected clients", "Verbundene Clients", NULL, NULL},
+        {"clients_wired", "wiredClientNum", "Wired clients", "Clients am Kabel", NULL, NULL},
+        {"clients_wifi", "wirelessClientNum", "Wi-Fi clients", "Clients im WLAN", NULL, NULL},
+        {"guests", "guestNum", "Guests", "Gäste", NULL, NULL},
+        {"gateways", "connectedGatewayNum", "Connected gateways", "Verbundene Gateways", "totalGatewayNum",
+         "gateway"},
+        {"switches", "connectedSwitchNum", "Connected switches", "Verbundene Switches", "totalSwitchNum",
+         "switch"},
+        {"access_points", "connectedApNum", "Connected access points", "Verbundene Access Points", "totalApNum",
+         "ap"},
     };
     for (size_t i = 0; i < sizeof COUNTS / sizeof *COUNTS; i++) {
       char normal[40];
@@ -2275,8 +2312,10 @@ static int32_t service_sensors(const JValue *input) {
       if (limit) snprintf(normal, sizeof normal, "{\"min\":%.0f}", json_num(o, COUNTS[i].all, 0));
       service_number(id, CONTROLLER, name, de, json_get(o, COUNTS[i].field) != NULL, json_num(o, COUNTS[i].field, 0),
                      NULL, limit ? normal : NULL);
+      if (limit && devices && json_get(o, COUNTS[i].field))
+        affected_network_devices(devices, COUNTS[i].type,
+                                 json_num(o, COUNTS[i].field, 0) < json_num(o, COUNTS[i].all, 0), s);
     }
-    JValue *devices = site_devices(s);
     for (JValue *d = devices ? devices->child : NULL; d; d = d->next)
       for (JValue *p = wan_ports(s, d); p; p = p->next) {
         if (!is_line(p)) continue;
@@ -2301,6 +2340,12 @@ static int32_t service_sensors(const JValue *input) {
         service_number(id, line, name, de, json_get(p, "loss") != NULL, json_num(p, "loss", 0), "%", NULL);
       }
   }
+}
+
+static int32_t service_sensors(const JValue *input) {
+  (void)input;
+  if (!load_sites()) return service_unreadable("sensors");
+  service_fit(put_sensors);
   return service_send(0);
 }
 

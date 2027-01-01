@@ -32,6 +32,7 @@ IMPORT("result") int32_t basis_result(const char *text, int32_t len);
 
 #include "service.h"
 #include "service_address.h"
+#include "service_affected.h"
 
 IMPORT("log") int32_t basis_log(int32_t level, const char *text, int32_t len);
 
@@ -2910,8 +2911,17 @@ static int32_t service_unreadable(const char *question, int32_t status) {
 /* What only the WebSocket API tells; -1: this user may not read it, or it did not answer. */
 typedef struct {
   int repairs, urgent, failed;
-  char domains[160]; /* the integrations that failed, by domain: their titles can be names or addresses */
+  char domains[160]; /* the integrations that failed, by domain */
+  JValue *issues, *entries;
 } Troubles;
+
+static int open_issue(const JValue *i) { return !json_str(i, "dismissed_version", NULL) && !json_true(i, "ignored"); }
+
+static int entry_failed(const JValue *e) {
+  const char *state = json_str(e, "state", "");
+  return !json_str(e, "disabled_by", NULL) && (is(state, "setup_error") || is(state, "setup_retry") ||
+                                               is(state, "migration_error") || is(state, "failed_unload"));
+}
 
 static Troubles troubles(void) {
   Troubles x = {.repairs = -1, .urgent = -1, .failed = -1};
@@ -2919,21 +2929,20 @@ static Troubles troubles(void) {
   if (!ws_run(cmds, 2)) return x;
   JValue *issues = ws_ok(0) ? json_get(ws_res(0), "issues") : NULL;
   if (issues && issues->type == J_ARRAY) {
+    x.issues = issues;
     x.repairs = x.urgent = 0;
     for (JValue *i = issues->child; i; i = i->next) {
-      if (json_str(i, "dismissed_version", NULL) || json_true(i, "ignored")) continue;
+      if (!open_issue(i)) continue;
       x.repairs++;
       x.urgent += is(json_str(i, "severity", ""), "critical") || is(json_str(i, "severity", ""), "error");
     }
   }
   JValue *entries = ws_ok(1) ? ws_res(1) : NULL;
   if (entries && entries->type == J_ARRAY) {
+    x.entries = entries;
     x.failed = 0;
     for (JValue *e = entries->child; e; e = e->next) {
-      const char *state = json_str(e, "state", "");
-      if (json_str(e, "disabled_by", NULL) || !(is(state, "setup_error") || is(state, "setup_retry") ||
-                                                is(state, "migration_error") || is(state, "failed_unload")))
-        continue;
+      if (!entry_failed(e)) continue;
       size_t n = strlen(x.domains);
       const char *domain = json_str(e, "domain", "?");
       if (!strstr(x.domains, domain) && n + strlen(domain) + 3 < sizeof x.domains)
@@ -2980,29 +2989,231 @@ static int32_t service_items(void) {
   return service_send(0);
 }
 
-static int32_t service_sensors(void) {
-  int32_t status;
-  if (!load(&status)) return service_unreadable("sensors", status);
-  int devices = 0, off = 0, updates = 0;
+/* ---- The entries behind the numbers ---- */
+
+/* A device of the device registry that is not disabled, as its entities make it look. */
+typedef struct {
+  const JValue *device;
+  const char *id;
+  int active, unavailable; /* its entities that are not disabled and have a state */
+} Device;
+
+/* All there is to say, read before the answer is written: writing may take several rounds (service_fit). */
+static struct {
+  const char *browser;
+  Troubles troubles;
+  JValue *titles; /* the titles of repairs, in the language of Home Assistant */
+  Device *devices;
+  int device_count; /* -1: the registries could not be read */
+} seen;
+
+static int by_entity_id(const void *a, const void *b) {
+  return strcmp(json_str(*(JValue *const *)a, "entity_id", ""), json_str(*(JValue *const *)b, "entity_id", ""));
+}
+
+static int by_device_id(const void *a, const void *b) {
+  return strcmp(((const Device *)a)->id, ((const Device *)b)->id);
+}
+
+/* The devices as Home Assistant counts them, each with how many of its entities are unavailable. */
+static void load_devices(void) {
+  seen.device_count = -1;
+  const char *cmds[] = {"{\"type\":\"config/device_registry/list\"}", "{\"type\":\"config/entity_registry/list\"}",
+                        "{\"type\":\"config/area_registry/list\"}"};
+  if (!ws_run(cmds, 3)) return;
+  JValue *devices = ws_ok(0) ? ws_res(0) : NULL, *entities = ws_ok(1) ? ws_res(1) : NULL;
+  if (!devices || devices->type != J_ARRAY || !entities || entities->type != J_ARRAY) return;
+  area_reg = ws_ok(2) ? ws_res(2) : NULL;
+
+  size_t n = 0, m = 0;
+  for (JValue *d = devices->child; d; d = d->next) n++;
+  for (JValue *e = states->child; e; e = e->next) m++;
+  seen.devices = calloc(n + 1, sizeof *seen.devices);
+  JValue **sorted = calloc(m + 1, sizeof *sorted);
+  if (!seen.devices || !sorted) return;
+  int count = 0;
+  for (JValue *d = devices->child; d; d = d->next) {
+    const char *id = json_str(d, "id", NULL);
+    if (id && !json_str(d, "disabled_by", NULL)) seen.devices[count++] = (Device){.device = d, .id = id};
+  }
+  qsort(seen.devices, (size_t)count, sizeof *seen.devices, by_device_id);
+  m = 0;
+  for (JValue *e = states->child; e; e = e->next) sorted[m++] = e;
+  qsort(sorted, m, sizeof *sorted, by_entity_id);
+
+  for (JValue *e = entities->child; e; e = e->next) {
+    Device wanted = {.id = json_str(e, "device_id", NULL)};
+    if (!wanted.id || json_str(e, "disabled_by", NULL)) continue;
+    Device *d = bsearch(&wanted, seen.devices, (size_t)count, sizeof *seen.devices, by_device_id);
+    const JValue *key = e;
+    JValue **state = d ? bsearch(&key, sorted, m, sizeof *sorted, by_entity_id) : NULL;
+    if (!state) continue;
+    d->active++;
+    d->unavailable += !reachable(*state);
+  }
+  seen.device_count = count;
+}
+
+/* Every entity counts: one that answers, even with "unknown", shows that the device is there. */
+static int device_gone(const Device *d) { return d->active > 0 && d->unavailable == d->active; }
+
+/* Asks for the titles of the open repairs; without them their key has to do. */
+static void load_titles(const char *language) {
+  Text cmd = {.max = 8000};
+  add(&cmd, "{\"type\":\"frontend/get_translations\",\"category\":\"issues\",\"language\":");
+  jstr(&cmd, language);
+  add(&cmd, ",\"integration\":[");
+  int n = 0;
+  for (JValue *i = seen.troubles.issues->child; i; i = i->next) {
+    if (!open_issue(i)) continue;
+    add(&cmd, n++ ? "," : "");
+    jstr(&cmd, json_str(i, "issue_domain", json_str(i, "domain", "")));
+  }
+  add(&cmd, "]}");
+  if (n && !cmd.cut) seen.titles = json_get(ws1(cmd.s), "resources");
+}
+
+/* The title of a repair as Home Assistant shows it, its {placeholders} filled in. */
+static void repair_name(Text *t, const JValue *i) {
+  const char *domain = json_str(i, "issue_domain", json_str(i, "domain", "?"));
+  const char *which = json_str(i, "translation_key", json_str(i, "issue_id", "?"));
+  char key[400];
+  snprintf(key, sizeof key, "component.%s.issues.%s.title", domain, which);
+  const char *title = json_str(seen.titles, key, NULL);
+  if (!title) {
+    add(t, "%s: %s", domain, which);
+    return;
+  }
+  for (const char *p = title; *p;) {
+    size_t n = strcspn(p, "{");
+    put(t, p, n);
+    p += n;
+    if (!*p) break;
+    const char *end = strchr(p, '}');
+    char name[80] = "";
+    if (end && (size_t)(end - p) < sizeof name) snprintf(name, sizeof name, "%.*s", (int)(end - p - 1), p + 1);
+    const JValue *value = *name ? json_get(json_get(i, "translation_placeholders"), name) : NULL;
+    if (value) {
+      scalar_text(t, value);
+      p = end + 1;
+    } else put(t, p++, 1);
+  }
+}
+
+/* An error text without what may be secret in the addresses it names: a sign-in before the @, the query after the ?. */
+static void without_secrets(Text *t, const char *s) {
+  while (*s) {
+    size_t n = strcspn(s, " \t\r\n");
+    const char *scheme = strstr(s, "://");
+    if (scheme && scheme < s + n) {
+      const char *host = scheme + 3, *end = s + n;
+      const char *query = memchr(host, '?', (size_t)(end - host));
+      if (query) end = query;
+      for (const char *p = host; p < end; p++)
+        if (*p == '@') host = p + 1;
+      put(t, s, (size_t)(scheme + 3 - s));
+      put(t, host, (size_t)(end - host));
+    } else put(t, s, n);
+    s += n;
+    n = strspn(s, " \t\r\n");
+    if (n && s[n]) put(t, " ", 1);
+    s += n;
+  }
+}
+
+static void affected_updates(void) {
+  service_affected_begin();
+  for (JValue *e = states->child; e; e = e->next)
+    if (domain_is(json_str(e, "entity_id", ""), "update") && is(json_str(e, "state", ""), "on"))
+      service_affect(json_str(e, "entity_id", ""), name_of(e),
+                     json_str(json_get(e, "attributes"), "latest_version", NULL), "/config/updates", NULL);
+  service_affected_end();
+}
+
+static void affected_repairs(void) {
+  service_affected_begin();
+  for (JValue *i = seen.troubles.issues->child; i; i = i->next) {
+    if (!open_issue(i)) continue;
+    Text id = {0}, name = {0};
+    add(&id, "%s/%s", json_str(i, "domain", "?"), json_str(i, "issue_id", "?"));
+    repair_name(&name, i);
+    service_affect(id.s, name.s, json_str(i, "severity", NULL), "/config/repairs", NULL);
+  }
+  service_affected_end();
+}
+
+static void affected_integrations(void) {
+  service_affected_begin();
+  for (JValue *e = seen.troubles.entries->child; e; e = e->next) {
+    if (!entry_failed(e)) continue;
+    /* The title of an integration that signs in somewhere is often the mail address of the account. */
+    const char *domain = json_str(e, "domain", "?"), *title = json_str(e, "title", "");
+    Text path = {0}, why = {0};
+    add(&path, "/config/integrations/integration/");
+    qenc(&path, domain);
+    without_secrets(&why, json_str(e, "reason", ""));
+    service_affect(json_str(e, "entry_id", domain), *title && !strchr(title, '@') ? title : domain, why.s, path.s, NULL);
+  }
+  service_affected_end();
+}
+
+static void affected_devices(void) {
+  service_affected_begin();
+  for (int i = 0; i < seen.device_count; i++) {
+    const Device *d = &seen.devices[i];
+    if (!device_gone(d)) continue;
+    const char *name = json_str(d->device, "name_by_user", NULL);
+    if (!name || !*name) name = json_str(d->device, "name", json_str(d->device, "model", NULL));
+    Text path = {0};
+    add(&path, "/config/devices/device/");
+    qenc(&path, d->id);
+    service_affect(d->id, name, area_name_of(json_str(d->device, "area_id", NULL)), path.s, NULL);
+  }
+  service_affected_end();
+}
+
+static void put_sensors(void) {
+  const Troubles *x = &seen.troubles;
+  int entities = 0, off = 0, updates = 0, gone = 0;
   for (JValue *e = states->child; e; e = e->next) {
     if (is_device(e)) {
-      devices++;
+      entities++;
       off += !reachable(e);
     }
     updates += domain_is(json_str(e, "entity_id", ""), "update") && is(json_str(e, "state", ""), "on");
   }
-  JValue *config = call("GET", "/api/config", NULL, &status);
-  Troubles x = troubles();
-  service_begin_at("sensors", config ? surface(config) : NULL);
+  for (int i = 0; i < seen.device_count; i++) gone += device_gone(&seen.devices[i]);
+  int known = seen.device_count >= 0;
+  service_begin_at("sensors", seen.browser);
   service_number("home_assistant:updates", CORE, "Updates waiting", "Wartende Updates", 1, updates, NULL,
                  "{\"max\":0}");
-  service_number("home_assistant:repairs", CORE, "Open repairs", "Offene Reparaturen", x.repairs >= 0, x.repairs, NULL,
-                 "{\"max\":0}");
+  affected_updates();
+  service_number("home_assistant:repairs", CORE, "Open repairs", "Offene Reparaturen", x->repairs >= 0, x->repairs,
+                 NULL, "{\"max\":0}");
+  if (x->issues) affected_repairs();
   service_number("home_assistant:failed_integrations", CORE, "Integrations that do not load",
-                 "Integrationen, die nicht laden", x.failed >= 0, x.failed, NULL, "{\"max\":0}");
-  service_number("home_assistant:devices", CORE, "Devices", "Geräte", 1, devices, NULL, NULL);
-  service_number("home_assistant:unreachable", CORE, "Devices not reachable", "Nicht erreichbare Geräte", 1, off, NULL,
-                 NULL);
+                 "Integrationen, die nicht laden", x->failed >= 0, x->failed, NULL, "{\"max\":0}");
+  if (x->entries) affected_integrations();
+  service_number("home_assistant:registry_devices", CORE, "Devices", "Geräte", known, seen.device_count, NULL, NULL);
+  service_number("home_assistant:unreachable_devices", CORE, "Devices not reachable", "Nicht erreichbare Geräte", known,
+                 gone, NULL, NULL);
+  if (known) affected_devices();
+  service_number("home_assistant:devices", CORE, "Entities", "Entitäten", 1, entities, NULL, NULL);
+  service_number("home_assistant:unreachable", CORE, "Entities not reachable", "Nicht erreichbare Entitäten", 1, off,
+                 NULL, NULL);
+}
+
+static int32_t service_sensors(void) {
+  int32_t status;
+  if (!load(&status)) return service_unreadable("sensors", status);
+  JValue *config = call("GET", "/api/config", NULL, &status);
+  seen.browser = config ? surface(config) : NULL;
+  seen.device_count = -1;
+  seen.troubles = troubles();
+  /* Without an answer to the first question the WebSocket API is not there; asking again would only take time. */
+  if (seen.troubles.issues || seen.troubles.entries) load_devices();
+  if (seen.troubles.repairs > 0) load_titles(json_str(config, "language", "en"));
+  service_fit(put_sensors);
   return service_send(0);
 }
 

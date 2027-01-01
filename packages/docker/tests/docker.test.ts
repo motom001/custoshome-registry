@@ -463,8 +463,24 @@ describe("docker package", () => {
 
       const sensors = await tools.get("docker.service.sensors")!.run({});
       expect(serviceProblems("sensors", sensors.data)).toEqual([]);
-      const values = (sensors.data as { sensors: Array<{ value: number }> }).sensors;
+      const values = (sensors.data as { sensors: Array<{ value: number; affected?: object[] }> })
+        .sensors;
       expect(values.map((x) => x.value)).toEqual([2, 2, 1]);
+      // The same ids as in service.items.
+      expect(values.map((x) => x.affected)).toEqual([
+        undefined,
+        [
+          { id: "docker:db", name: "db", detail: "Exited (1) 2 hours ago" },
+          { id: items[4]!.id, name: items[4]!.name, detail: expect.stringContaining("Restarting") },
+        ],
+        [
+          {
+            id: "docker:garden/weather/2",
+            name: "weather",
+            detail: expect.stringContaining("(unhealthy)"),
+          },
+        ],
+      ]);
     } finally {
       states = false;
     }

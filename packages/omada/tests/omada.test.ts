@@ -467,6 +467,13 @@ describe("omada package", () => {
     const values = (sensors.data as { sensors: Array<Record<string, unknown>> }).sensors;
     expect(values.map((s) => s.value)).toEqual([102, 1, 101, 0, 1, 1, 1, true, 12, 0]);
     expect(values[6]!.normal).toEqual({ min: 2 });
+    expect(values.slice(3, 8).map((s) => s.affected)).toEqual([
+      undefined,
+      [],
+      [],
+      [{ id: "omada:AA-00-00-00-00-03", name: "AP attic", detail: "Home" }],
+      undefined,
+    ]);
 
     const wifi = await tools.get("omada.service.wifi")!.run({});
     expect(serviceProblems("sensors", wifi.data)).toEqual([]);

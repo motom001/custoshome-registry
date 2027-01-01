@@ -267,7 +267,7 @@ function answer(m: Record<string, unknown>): unknown {
         active_dataset_tlvs: radioKey(3),
       });
     case "config/entity_registry/list":
-      return ok(ENTITIES);
+      return ok([...ENTITIES, ...more.entities]);
     case "config/entity_registry/get": {
       const e = ENTITIES.find((x) => x.entity_id === m.entity_id);
       return e ? ok({ ...e, aliases: [], icon: null }) : err("Entity not found");
@@ -275,7 +275,7 @@ function answer(m: Record<string, unknown>): unknown {
     case "config/entity_registry/update":
       return ok({ entity_entry: { ...ENTITIES[0], ...m } });
     case "config/device_registry/list":
-      return ok(DEVICES);
+      return ok([...DEVICES, ...more.devices]);
     case "config/device_registry/update":
       return ok({ ...DEVICES[0], ...m });
     case "config/area_registry/list":
@@ -297,7 +297,17 @@ function answer(m: Record<string, unknown>): unknown {
           reason: "Cannot reach the stick",
           disabled_by: null,
         },
+        ...more.integrations,
       ]);
+    case "frontend/get_translations":
+      return m.language === "de" && m.category === "issues"
+        ? ok({
+            resources: {
+              "component.demo.issues.low_disk.title": "Zu wenig Platz auf {disk} {odd",
+              "component.demo.issues.low_disk.description": "Nicht gefragt",
+            },
+          })
+        : err("Unknown");
     case "config/floor_registry/create":
       return m.name === "Refused" ? err("Name is in use") : ok({ floor_id: "new", name: m.name });
     case "config/area_registry/update":
@@ -471,9 +481,9 @@ beforeAll(async () => {
       const path = url.pathname;
       if (req.method !== "GET" && path !== "/api/template")
         posted.push({ method: req.method ?? "", path, body: body ? JSON.parse(body) : null });
-      if (req.method === "GET" && path === "/api/states") return json(STATES);
+      if (req.method === "GET" && path === "/api/states") return json([...STATES, ...more.states]);
       if (req.method === "GET" && path === "/api/config")
-        return json({ version: "2026.12.1", state: "RUNNING" });
+        return json({ version: "2026.12.1", state: "RUNNING", language: "de" });
       if (req.method === "GET" && path === "/api/states/update.home_assistant_core_update")
         return json({
           entity_id: "update.home_assistant_core_update",
@@ -649,6 +659,9 @@ beforeEach(() => {
 const text = (r: unknown) => (typeof r === "string" ? r : (r as { text: string }).text);
 /** Repairs a test adds to the one that is always there. */
 let moreRepairs: object[] = [];
+/** What a test adds to the made-up home. */
+const NOTHING = { devices: [], entities: [], states: [], integrations: [] };
+let more: Record<keyof typeof NOTHING, object[]> = NOTHING;
 
 const run = async (name: string, input: Record<string, unknown> = {}) => {
   const r = text(await tools.get(`home_assistant.${name}`)!.run(input));
@@ -689,6 +702,155 @@ describe("home_assistant beyond level 1", () => {
       const values = (sensors.data as { sensors: Array<{ id: string; value: number }> }).sensors;
       expect(values.slice(1, 3).map((s) => s.value)).toEqual([2, 1]);
     } finally {
+      moreRepairs = [];
+    }
+  });
+
+  it("counts devices as Home Assistant does and names the entries behind each number", async () => {
+    const device = (id: string, more: object = {}) => ({
+      id,
+      name: `Device ${id}`,
+      name_by_user: null,
+      area_id: null,
+      disabled_by: null,
+      ...more,
+    });
+    const entity = (device_id: string, n: number, state: string | null, disabled = false) => ({
+      registry: {
+        entity_id: `switch.${device_id}_${n}`,
+        device_id,
+        disabled_by: disabled ? "user" : null,
+      },
+      state: { entity_id: `switch.${device_id}_${n}`, state, attributes: {} },
+    });
+    const entities = [
+      // A vacuum cleaner at work: one switch is missing, the others are not.
+      entity("vacuum", 1, "unavailable"),
+      entity("vacuum", 2, "on"),
+      // Gone: what is disabled does not speak for it.
+      entity("motion", 1, "unavailable"),
+      entity("motion", 2, "unavailable"),
+      entity("motion", 3, null, true),
+      // "unknown" is an answer.
+      entity("button", 1, "unavailable"),
+      entity("button", 2, "unknown"),
+      entity("off", 1, "unavailable"),
+      entity("bare", 1, null, true),
+    ];
+    more = {
+      devices: [
+        device("vacuum"),
+        device("motion", { name_by_user: "Motion hallway", area_id: "garden" }),
+        device("button"),
+        device("off", { disabled_by: "user" }),
+        device("bare"),
+      ],
+      entities: entities.map((e) => e.registry),
+      states: entities.filter((e) => e.state.state !== null).map((e) => e.state),
+      integrations: [
+        {
+          entry_id: "e3",
+          domain: "mail",
+          title: "someone@example.org",
+          state: "setup_error",
+          reason: "No answer from https://me:made-up@example.org/api?key=made-up at all",
+          disabled_by: null,
+        },
+        { entry_id: "e4", domain: "off", title: "Off", state: "setup_error", disabled_by: "user" },
+      ],
+    };
+    moreRepairs = [
+      {
+        domain: "demo",
+        issue_id: "disk_1",
+        severity: "error",
+        translation_key: "low_disk",
+        translation_placeholders: { disk: "/data" },
+      },
+    ];
+    try {
+      const { data } = await tools.get("home_assistant.service.sensors")!.run({});
+      expect(serviceProblems("sensors", data)).toEqual([]);
+      const sensor = (id: string) =>
+        (
+          data as {
+            sensors: Array<{ id: string; name: string; value: number; affected?: object[] }>;
+          }
+        ).sensors.find((s) => s.id === `home_assistant:${id}`)!;
+      expect(sensor("registry_devices").value).toBe(DEVICES.length + 4);
+      expect(sensor("unreachable_devices")).toMatchObject({
+        name: "Devices not reachable",
+        value: 1,
+        affected: [
+          {
+            id: "motion",
+            name: "Motion hallway",
+            detail: "Garden",
+            path: "/config/devices/device/motion",
+          },
+        ],
+      });
+      expect(sensor("unreachable")).toMatchObject({ name: "Entities not reachable", value: 5 });
+      expect(sensor("unreachable").affected).toBeUndefined();
+      expect(sensor("updates").affected).toEqual([
+        {
+          id: "update.home_assistant_core_update",
+          name: "Core update",
+          detail: "2026.12.2",
+          path: "/config/updates",
+        },
+      ]);
+      // A mail address is no name to pass on, and an address loses its sign-in and its query.
+      expect(sensor("failed_integrations")).toMatchObject({
+        value: 2,
+        affected: [
+          {
+            id: "e2",
+            name: "Zigbee",
+            detail: "Cannot reach the stick",
+            path: "/config/integrations/integration/zha",
+          },
+          {
+            id: "e3",
+            name: "mail",
+            detail: "No answer from https://example.org/api at all",
+            path: "/config/integrations/integration/mail",
+          },
+        ],
+      });
+      expect(sensor("repairs").affected).toEqual([
+        {
+          id: "homeassistant/deprecated_yaml",
+          name: "homeassistant: deprecated_yaml",
+          detail: "warning",
+          path: "/config/repairs",
+        },
+        {
+          id: "demo/disk_1",
+          name: "Zu wenig Platz auf /data {odd",
+          detail: "error",
+          path: "/config/repairs",
+        },
+      ]);
+
+      // Hundreds of long names: the list gets shorter, the number stays.
+      const many = Array.from({ length: 300 }, (_, i) => entity(`lamp${i}`, 1, "unavailable"));
+      more = {
+        ...more,
+        devices: many.map((e, i) => device(`lamp${i}`, { name: `Lämpchen ${"ü".repeat(200)}` })),
+        entities: many.map((e) => e.registry),
+        states: many.map((e) => e.state),
+      };
+      const long = (await tools.get("home_assistant.service.sensors")!.run({})) as {
+        failed?: true;
+        data: { sensors: Array<{ id: string; value: number; affected?: object[] }> };
+      };
+      expect(long.failed).toBeUndefined();
+      expect(serviceProblems("sensors", long.data)).toEqual([]);
+      const gone = long.data.sensors.find((s) => s.id.endsWith(":unreachable_devices"))!;
+      expect([gone.value, gone.affected!.length]).toEqual([300, 100]);
+    } finally {
+      more = NOTHING;
       moreRepairs = [];
     }
   });
