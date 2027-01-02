@@ -1,0 +1,13 @@
+# The MCP server of DomusVigil (POST /mcp, key from its Workbench as bearer token), read by CustosHome.
+address: url
+path: /mcp
+signIn: { kind: token, setting: token }
+# DomusVigil names its tools without groups (list_services, list_updates …): all of them land in the group "home",
+# e.g. domusvigil.home.list_services.
+other: home
+# DomusVigil marks its tools with readOnlyHint, which CustosHome trusts. The list below vouches for the same tools by
+# name. Any other tool that is not marked counts as a write: hidden from a new connection, with a confirmation per call.
+read:
+  - "^list_(open_faults|services|updates|history)$"
+# DomusVigil keeps its answers below 20000 characters. They are JSON, so nothing may be cut off here.
+limit: 20000

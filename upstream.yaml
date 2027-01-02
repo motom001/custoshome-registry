@@ -74,6 +74,11 @@ packages:
     note: own app; its tools come live from the MCP server of DomusPagina, nothing fixed to watch
     watch: []
 
+  domusvigil:
+    docs: https://github.com/motom001/domusvigil
+    note: own app; its tools come live from the MCP server of DomusVigil, nothing fixed to watch
+    watch: []
+
   domusvox:
     docs: https://github.com/motom001/custoshome-registry/tree/main/packages/domusvox
     note: own app; its tools come live from the MCP server of DomusVox, nothing fixed to watch
