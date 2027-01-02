@@ -207,6 +207,11 @@ packages:
         compare: minor
         known: "12.4"
 
+  mqtt:
+    docs: https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html
+    note: MQTT 5 and 3.1.1 are fixed standards of OASIS; the package speaks them itself
+    watch: []
+
   netcup_ccp:
     docs: https://github.com/motom001/netcup-ccp
     watch:

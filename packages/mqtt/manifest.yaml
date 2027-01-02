@@ -1,0 +1,185 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: mqtt
+name: MQTT
+description: Reads and sends messages of any MQTT broker in the home network, such as Mosquitto or EMQX, and only on the topics you allow for each connection. Without an entry it reads and sends nothing.
+de:
+  name: MQTT
+  description: Liest und sendet Nachrichten über jeden MQTT-Broker im Heimnetz, zum Beispiel Mosquitto oder EMQX, und nur auf den Topics, die du je Verbindung erlaubst. Ohne Eintrag liest und sendet es nichts.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+contents:
+  discovery: contents/discovery.yaml
+code:
+  module: code/mqtt.wasm
+  instances: many
+  addresses: [address]
+  settings:
+    - key: address
+      name: Address of the broker
+      type: address
+      required: true
+      example: http://192.168.1.4:1883
+      help: "Host and port of the MQTT broker: http://192.168.1.4:1883 without encryption, https://192.168.1.4:8883 with TLS. Here http and https only say whether the connection is encrypted."
+      de:
+        name: Adresse des Brokers
+        help: "Host und Port des MQTT-Brokers: http://192.168.1.4:1883 ohne Verschlüsselung, https://192.168.1.4:8883 mit TLS. http und https sagen hier nur, ob die Verbindung verschlüsselt ist."
+    - key: username
+      name: User name
+      type: text
+      maxLength: 200
+      help: A user of the broker made for this connection. Best let the broker itself allow it only the topics below, too.
+      de:
+        name: Benutzername
+        help: Ein Benutzer des Brokers nur für diese Verbindung. Am besten erlaubt ihm auch der Broker selbst nur die Topics unten.
+    - key: password
+      name: Password
+      type: secret
+      maxLength: 500
+      help: CustosHome keeps it sealed; the assistant never sees it.
+      de:
+        name: Passwort
+        help: CustosHome hält es versiegelt, der Assistent sieht es nie.
+    - key: read_topics
+      name: Topics that may be read
+      type: multiline
+      maxLength: 6000
+      example: home/#
+      help: "One per line, with the wildcards + and # of MQTT, for example home/#. Empty: nothing can be read."
+      de:
+        name: Topics, die gelesen werden dürfen
+        help: "Eines je Zeile, mit den Platzhaltern + und # von MQTT, zum Beispiel zuhause/#. Leer: Es lässt sich nichts lesen."
+    - key: write_topics
+      name: Topics that may be written
+      type: multiline
+      maxLength: 6000
+      example: reports/#
+      help: "One per line, for example reports/#. Every other topic is refused, whoever asks. Empty: nothing can be sent. A message to a device can switch something at once."
+      de:
+        name: Topics, auf die geschrieben werden darf
+        help: "Eines je Zeile, zum Beispiel berichte/#. Jedes andere Topic wird abgelehnt, egal wer fragt. Leer: Es lässt sich nichts senden. Eine Nachricht an ein Gerät kann sofort etwas schalten."
+    - key: client_id
+      name: Client id
+      type: text
+      maxLength: 100
+      help: "Under this name the broker lists the connection; custoshome and the short name of the connection unless given. Every call adds a random end, so that calls at the same time do not push each other out."
+      de:
+        name: Client-ID
+        help: "Unter diesem Namen führt der Broker die Verbindung; ohne Angabe custoshome und der Kurzname der Verbindung. Jeder Aufruf hängt ein zufälliges Ende an, damit sich gleichzeitige Aufrufe nicht gegenseitig hinauswerfen."
+  tools:
+    - name: connection.status
+      title: Show the connection
+      de:
+        title: Verbindung anzeigen
+        description: "Verbindet sich mit dem MQTT-Broker und zeigt, ob das klappt, mit welcher Version von MQTT, ob verschlüsselt und welche Topics diese Verbindung lesen und beschreiben darf."
+      description: Connects to the MQTT broker and shows whether that works, with which version of MQTT, whether it is encrypted, and which topics this connection may read and write.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: messages.read
+      title: Read messages
+      de:
+        title: Nachrichten lesen
+        description: "Liest die gespeicherte („retained“) Nachricht eines Topics oder hört mit seconds bis zu 60 Sekunden mit. Platzhalter + und # erlaubt. Nur Topics, die in den Einstellungen zum Lesen freigegeben sind. Passwörter und Schlüssel im Inhalt sind verdeckt."
+      description: Reads the retained message of a topic, or with seconds listens for up to 60 seconds. Wildcards + and # allowed. Only topics the settings allow for reading. Passwords and keys in the content are hidden.
+      kind: read
+      input:
+        type: object
+        properties:
+          topic:
+            {
+              type: string,
+              minLength: 1,
+              maxLength: 1000,
+              description: "A topic, or a filter such as home/+/temperature or home/#.",
+            }
+          seconds:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 60,
+              description: "Listen for so long, also to what is not retained; only retained messages unless given.",
+            }
+          limit:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 200,
+              description: "How many messages, 50 unless given; listening ends once they came.",
+            }
+        required: [topic]
+        additionalProperties: false
+    - name: topics.list
+      title: List topics
+      de:
+        title: Topics auflisten
+        description: "Listet die Topics unter einem Präfix, ohne Präfix alle, die diese Verbindung lesen darf. Der Broker kennt nur Topics mit gespeicherter Nachricht; mit seconds kommen die dazu, auf denen in dieser Zeit etwas gesendet wird."
+      description: Lists the topics below a prefix, without one all this connection may read. A broker only knows topics with a retained message; with seconds those are added on which something is sent in that time.
+      kind: read
+      input:
+        type: object
+        properties:
+          prefix:
+            {
+              type: string,
+              maxLength: 1000,
+              description: "Start of the topics, such as home/kitchen.",
+            }
+          seconds:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 60,
+              description: "Listen for so long, too; only retained ones unless given.",
+            }
+          limit: { type: integer, minimum: 1, maximum: 1000, description: 200 unless given. }
+        additionalProperties: false
+    - name: messages.publish
+      title: Send messages
+      de:
+        title: Nachrichten senden
+        description: "Sendet eine oder bis zu 100 MQTT-Nachrichten, zusammen höchstens 1 MB, und sagt für jede, ob der Broker sie angenommen hat. Mit retain bleibt eine Nachricht im Broker gespeichert; leer und mit retain löscht sie die gespeicherte. Nur Topics, die in den Einstellungen zum Schreiben freigegeben sind, ohne Platzhalter; ist eines nicht freigegeben, wird keine gesendet. Eine Nachricht an ein Gerät kann sofort etwas schalten."
+      description: "Sends one or up to 100 MQTT messages, 1 MB at most together, and says for each whether the broker took it. With retain a message stays in the broker; empty and with retain it deletes the retained one. Only topics the settings allow for writing, without wildcards; if one is not allowed, none is sent. A message to a device can switch something at once."
+      kind: write
+      rights: [C, U, D, X]
+      input:
+        type: object
+        properties:
+          messages:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items:
+              type: object
+              properties:
+                topic:
+                  {
+                    type: string,
+                    minLength: 1,
+                    maxLength: 1000,
+                    description: "One exact topic, such as reports/state.",
+                  }
+                payload:
+                  {
+                    type: string,
+                    maxLength: 200000,
+                    description: "The content, plain text or JSON as text; may be empty.",
+                  }
+                qos:
+                  {
+                    type: integer,
+                    minimum: 0,
+                    maximum: 2,
+                    description: "1 unless given; with 0 the broker confirms nothing.",
+                  }
+                retain: { type: boolean, description: "Keep it in the broker; no unless given." }
+              required: [topic, payload]
+              additionalProperties: false
+        required: [messages]
+        additionalProperties: false
