@@ -10,6 +10,7 @@ import {
   parseManifestText,
   readCode,
 } from "@basis-app/packages";
+import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 /**
@@ -207,12 +208,15 @@ const preview = async (name: string) => {
 const posts = () => asked.filter((a) => !a.startsWith("GET "));
 
 describe("adguard_home_sync package", () => {
-  it("offers three tools that read and two that change something, with a preview", () => {
+  it("offers tools that read and two that change something, with a preview", () => {
     const kinds = Object.fromEntries([...tools].map(([name, t]) => [name, t.kind]));
     expect(kinds).toEqual({
       "status.get": "read",
       "stats.get": "read",
       "logs.list": "read",
+      "top.list": "read",
+      "service.items": "read",
+      "service.sensors": "read",
       "sync.run": "write",
       "logs.clear": "write",
     });
@@ -310,6 +314,7 @@ describe("adguard_home_sync package", () => {
     const { text, data } = await call("stats.get");
     expect(text).toBe(
       "7 syncs since AdGuard Home Sync started.\n" +
+        "All 2 together: unknown, because the numbers of one are missing\n" +
         `- ${A}: protection on, 1000 queries, 250 blocked (25.0%), 12.3 ms on average\n` +
         `- ${B}: no answer from AdGuard Home at the last look, last sync FAILED (9.1 s)\n`,
     );
@@ -414,6 +419,226 @@ describe("adguard_home_sync package", () => {
         text: expect.stringContaining("does not come from AdGuard Home Sync"),
       });
     expect(posts()).toEqual([]);
+  });
+
+  /** Both servers answer; the labels stand in the order of the real export, sorted by name. */
+  const BOTH = `adguard_average_upstream_response_time{hostname="${A}",upstream="192.0.2.53:53"} 0.02
+adguard_average_upstream_response_time{hostname="${A}",upstream="https://dns.example.org/dns-query"} 0.05
+adguard_avg_processing_time{hostname="${A}"} 0.01
+adguard_avg_processing_time{hostname="${B}"} 0.05
+adguard_home_sync_sync_count_total 125
+adguard_home_sync_sync_duration_seconds{hostname="${B}"} 9.5
+adguard_home_sync_sync_successful{hostname="${B}"} 1
+adguard_num_blocked_filtering{hostname="${A}"} 800000
+adguard_num_blocked_filtering{hostname="${B}"} 100000
+adguard_num_dns_queries{hostname="${A}"} 3e+06
+adguard_num_dns_queries{hostname="${B}"} 1e+06
+adguard_num_replaced_parental{hostname="${A}"} 0
+adguard_num_replaced_parental{hostname="${B}"} 0
+adguard_num_replaced_safebrowsing{hostname="${A}"} 3
+adguard_num_replaced_safebrowsing{hostname="${B}"} 1
+adguard_num_replaced_safesearch{hostname="${A}"} 20
+adguard_num_replaced_safesearch{hostname="${B}"} 5
+adguard_protection_enabled{hostname="${A}"} 1
+adguard_protection_enabled{hostname="${B}"} 1
+adguard_query_types{hostname="${A}",type="A"} 60
+adguard_query_types{hostname="${A}",type="AAAA"} 30
+adguard_query_types{hostname="${A}",type="NAPTR"} 4
+adguard_query_types{hostname="${A}",type="SRV"} 6
+adguard_running{hostname="${A}"} 1
+adguard_running{hostname="${B}"} 1
+adguard_top_blocked_domains{domain="ads.example.com",hostname="${A}"} 50
+adguard_top_blocked_domains{domain="ads.example.com",hostname="${B}"} 30
+adguard_top_blocked_domains{domain="odd\\"}name.example.com",hostname="${B}"} 70
+adguard_top_clients{client="192.0.2.99",hostname="${A}"} 12
+adguard_top_upstreams{hostname="${A}",upstream="192.0.2.53:53"} 75
+adguard_top_upstreams{hostname="${A}",upstream="https://dns.example.org/dns-query"} 25
+`;
+  type Sensor = { id: string; value: unknown; name: string; name_de: string; affected?: object[] };
+  const sensors = async () => {
+    const { data, failed } = await call("service.sensors");
+    expect(serviceProblems("sensors", data)).toEqual([]);
+    const list = (data as { sensors: Sensor[] }).sensors;
+    const values = Object.fromEntries(
+      list.map((s) => [s.id.replace("adguard_home_sync:", ""), s.value]),
+    );
+    return { list, values, failed };
+  };
+  const items = async () => {
+    const { data, failed } = await call("service.items");
+    expect(serviceProblems("items", data, "adguard_home_sync")).toEqual([]);
+    return { list: (data as { items: { id: string; reasons: unknown[] }[] }).items, failed };
+  };
+
+  it("gives every number of the metrics as a sensor, for each server and for all together", async () => {
+    metrics = BOTH;
+    const { list, values, failed } = await sensors();
+    expect(failed).toBeFalsy();
+    expect(values).toMatchObject({
+      "app/sync_running": false,
+      "app/servers_silent": 0,
+      "app/servers_unprotected": 0,
+      "app/syncs_failed": 0,
+      "app/syncs": 125,
+      "app/queries": 4_000_000,
+      "app/blocked_queries": 900_000,
+      "app/blocked": 22.5,
+      // 3 of 4 queries at 10 ms, 1 of 4 at 50 ms
+      "app/answer_time": 20,
+      "app/safe_browsing": 4,
+      "app/parental": 0,
+      "app/safe_search": 25,
+      [`server:${A}/queries`]: 3_000_000,
+      [`server:${A}/answer_time`]: 10,
+      [`server:${A}/reachable`]: true,
+      [`server:${A}/type_a`]: 60,
+      [`server:${A}/type_cname`]: 0,
+      [`server:${A}/type_other`]: 10,
+      [`server:${A}/upstream_time:192.0.2.53:53`]: 20,
+      [`server:${A}/upstream_share:192.0.2.53:53`]: 75,
+      [`server:${B}/blocked`]: 10,
+      [`server:${B}/protection`]: true,
+      [`server:${B}/last_sync_ok`]: true,
+      [`server:${B}/last_sync_duration`]: 9.5,
+      [`server:${B}/last_sync`]: "2026-12-13T20:10:10Z",
+      [`server:${B}/type_a`]: null,
+    });
+    expect(values).not.toHaveProperty([`server:${A}/last_sync_ok`]);
+    expect(list.find((s) => s.id === "adguard_home_sync:app/queries")).toMatchObject({
+      name: expect.stringMatching(/^All servers: /),
+      name_de: expect.stringMatching(/^Alle Server: /),
+    });
+    expect((await items()).list).toMatchObject([
+      { id: "adguard_home_sync:app", status: "ok" },
+      { id: `adguard_home_sync:server:${A}`, status: "ok" },
+      { id: `adguard_home_sync:server:${B}`, status: "ok" },
+    ]);
+    // Domains and clients change all the time and are private: never a sensor.
+    expect(JSON.stringify(list)).not.toMatch(/ads\.example|192\.0\.2\.99/);
+  });
+
+  it("takes no zeros of a silent server for numbers, and names what is wrong", async () => {
+    state.replicas = [down(B), { ...up(C), protection_enabled: false }];
+    metrics =
+      BOTH.replace(`running{hostname="${B}"} 1`, `running{hostname="${B}"} 0`) +
+      `adguard_running{hostname="${C}"} 1\nadguard_num_dns_queries{hostname="${C}"} 10\n`;
+    log = [start("20:00:01", C), failure("20:00:02", C), done("20:00:10", C, false)];
+    const { list, values } = await sensors();
+    expect(values).toMatchObject({
+      "app/servers_silent": 1,
+      "app/servers_unprotected": 1,
+      "app/syncs_failed": 1,
+      "app/queries": null,
+      "app/blocked": null,
+      "app/answer_time": null,
+      [`server:${B}/reachable`]: false,
+      [`server:${B}/protection`]: null,
+      [`server:${B}/queries`]: null,
+      [`server:${C}/protection`]: false,
+      [`server:${C}/last_sync_ok`]: false,
+    });
+    expect(list.find((s) => s.id.endsWith("servers_silent"))!.affected).toEqual([
+      { id: B, name: B },
+    ]);
+    expect((await items()).list.slice(1)).toMatchObject([
+      { status: "ok" },
+      { status: "down", reasons: [{ id: "server_unreachable" }] },
+      {
+        status: "degraded",
+        reasons: [
+          { id: "protection_off" },
+          { id: "sync_failed", detail: "Error syncing DNS rewrite entries" },
+        ],
+      },
+    ]);
+    state.replicas = [{ ...up(B), status: "warning", protection_enabled: null }];
+    expect((await items()).list[2]!.reasons[0]).toEqual({ id: "not_set_up" });
+  });
+
+  it("offers state and syncs without the metrics, from status and log", async () => {
+    metrics = null;
+    log = [
+      `2026-01-01T00:30:05.000+0100\tINFO\tsync\tsync/sync.go:1\tSync done\t{"from":"${A}","to":"${B}","duration":"2.5s"}\n`,
+    ];
+    const { values } = await sensors();
+    expect(values).toEqual({
+      "app/sync_running": false,
+      "app/servers_silent": 0,
+      "app/servers_unprotected": 0,
+      "app/syncs_failed": 0,
+      [`server:${A}/reachable`]: true,
+      [`server:${A}/protection`]: true,
+      [`server:${B}/reachable`]: true,
+      [`server:${B}/protection`]: true,
+      [`server:${B}/last_sync_ok`]: true,
+      [`server:${B}/last_sync_duration`]: 2.5,
+      [`server:${B}/last_sync`]: "2025-12-31T23:30:05Z",
+    });
+  });
+
+  it("keeps the main numbers when many servers do not fit into one answer", async () => {
+    const hosts = Array.from({ length: 12 }, (_, i) => `192.0.2.${100 + i}:80`);
+    state.replicas = hosts.map(up);
+    metrics = [A, ...hosts]
+      .flatMap((h) => [
+        `adguard_running{hostname="${h}"} 1`,
+        `adguard_num_dns_queries{hostname="${h}"} 10`,
+        ...Array.from(
+          { length: 30 },
+          (_, i) => `adguard_top_upstreams{hostname="${h}",upstream="192.0.2.53:${5000 + i}"} ${i}`,
+        ),
+      ])
+      .join("\n");
+    const { values, failed } = await sensors();
+    expect(failed).toBeFalsy();
+    expect(values["app/queries"]).toBe(130);
+    expect(values[`server:${hosts[11]}/queries`]).toBe(10);
+  });
+
+  it("says in service 1 why nothing can be read", async () => {
+    const reason = async () => {
+      const { list, failed } = await items();
+      expect(failed).toBe(true);
+      expect((await call("service.sensors")).failed).toBe(true);
+      return list[0]!.reasons[0];
+    };
+    password = "wrong";
+    expect(await reason()).toEqual({ id: "access_denied" });
+    password = PASSWORD;
+    mode = "health-only";
+    expect(await reason()).toEqual({ id: "answer_unusable", detail: "HTTP 404" });
+    mode = "other-page";
+    expect(await reason()).toEqual({ id: "answer_unusable" });
+  });
+
+  it("adds up the statistics and the rankings of all servers", async () => {
+    metrics = BOTH;
+    const stats = await call("stats.get");
+    expect(stats.text).toContain(
+      "All 2 together: 4000000 queries, 900000 blocked (22.5%), 20.0 ms on average\n",
+    );
+    expect(stats.text).toContain("upstream 192.0.2.53:53: 75 answers, 20.0 ms\n");
+    expect(stats.data).toMatchObject({
+      total: { instances: 2, queries: 4_000_000, blocked: 900_000, average_ms: 20 },
+      instances: [{ query_types: { A: 60, other: 10 }, upstreams: [{ responses: 75 }, {}] }, {}],
+    });
+
+    const all = await call("top.list");
+    expect(all.text).toContain(
+      `Most blocked domains:\n- ads.example.com: 80 (${A} 50, ${B} 30)\n- odd"}name.example.com: 70`,
+    );
+    expect(all.data).toMatchObject({ lists: { queried: [], clients: [{ count: 12 }] } });
+    const one = await call("top.list", { list: "blocked", host: B, limit: 1 });
+    expect(one.data).toEqual({
+      lists: {
+        blocked: [
+          { name: 'odd"}name.example.com', count: 70, instances: [{ host: B, count: 70 }] },
+        ],
+      },
+    });
+    expect((await call("top.list", { host: C })).failed).toBe(true);
+    metrics = null;
+    expect((await call("top.list")).text).toContain("api.metrics.enabled");
   });
 
   it("never shows a password or a login", () => {

@@ -1,0 +1,108 @@
+# What this package says about the state of its service, and what helps (service 1: ADR 0004 of CustosHome,
+# schema/service/1.json of this registry). CustosHome asks every package at once through service.items.list.
+- { key: "service.items:1", name: "State of AdGuard Home Sync", tool: service.items }
+- { key: "service.sensors:1", name: "Numbers of AdGuard Home Sync", tool: service.sensors }
+- key: "service.help.not_reachable:1"
+  name: "AdGuard Home Sync does not answer"
+  means: "CustosHome does not reach AdGuard Home Sync in the home network."
+  steps:
+    - "Check that the device or container AdGuard Home Sync runs on is on."
+    - "Check that the address in the settings of the connection is right."
+    - "Restart AdGuard Home Sync."
+  de:
+    name: "AdGuard Home Sync antwortet nicht"
+    means: "CustosHome erreicht AdGuard Home Sync im Heimnetz nicht."
+    steps:
+      - "Prüfen, ob das Gerät oder der Container an ist, auf dem AdGuard Home Sync läuft."
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "AdGuard Home Sync neu starten."
+- key: "service.help.access_denied:1"
+  name: "Sign-in refused"
+  means: "AdGuard Home Sync refuses the user of the connection."
+  steps:
+    - "Check the user name and the password in the settings of the connection."
+    - "They are API_USERNAME and API_PASSWORD of AdGuard Home Sync, not those of AdGuard Home."
+  de:
+    name: "Anmeldung abgelehnt"
+    means: "AdGuard Home Sync lehnt den Benutzer der Verbindung ab."
+    steps:
+      - "Benutzername und Passwort in den Einstellungen der Verbindung prüfen."
+      - "Es sind API_USERNAME und API_PASSWORD von AdGuard Home Sync, nicht die von AdGuard Home."
+- key: "service.help.certificate_changed:1"
+  name: "Certificate not trusted"
+  means: "AdGuard Home Sync shows another certificate than the one CustosHome trusts, or none is trusted yet. CustosHome asks nothing until you decide."
+  steps:
+    - "Check whether you renewed the certificate or replaced the device."
+    - "If so, open the settings of the connection in CustosHome and trust the new certificate."
+    - "If not, find out what answers at this address before you trust it."
+  de:
+    name: "Zertifikat nicht vertraut"
+    means: "AdGuard Home Sync zeigt ein anderes Zertifikat als das, dem CustosHome vertraut, oder es ist noch keinem vertraut. CustosHome fragt nichts ab, bis du entscheidest."
+    steps:
+      - "Prüfen, ob du das Zertifikat erneuert oder das Gerät getauscht hast."
+      - "Falls ja, in CustosHome die Einstellungen der Verbindung öffnen und dem neuen Zertifikat vertrauen."
+      - "Falls nein, herausfinden, was unter dieser Adresse antwortet, bevor du ihm vertraust."
+- key: "service.help.answer_unusable:1"
+  name: "Answer not understood"
+  means: "AdGuard Home Sync answered with something the package does not understand, so the state is unknown."
+  steps:
+    - "Check that the address in the settings of the connection is the right one."
+    - "Check that API_USERNAME and API_PASSWORD are set in AdGuard Home Sync; without them newer versions answer nothing (HTTP 404)."
+    - "Check that AdGuard Home Sync and the package are up to date."
+  de:
+    name: "Antwort nicht verstanden"
+    means: "AdGuard Home Sync hat etwas geantwortet, was das Paket nicht versteht. Der Zustand ist deshalb unbekannt."
+    steps:
+      - "Prüfen, ob die Adresse in den Einstellungen der Verbindung stimmt."
+      - "Prüfen, ob in AdGuard Home Sync API_USERNAME und API_PASSWORD gesetzt sind; ohne sie antworten neuere Versionen nicht (HTTP 404)."
+      - "Prüfen, ob AdGuard Home Sync und das Paket aktuell sind."
+- key: "service.help.server_unreachable:1"
+  name: "An AdGuard Home does not answer"
+  means: "AdGuard Home Sync does not reach this AdGuard Home. Its settings are no longer kept the same."
+  steps:
+    - "Check that the device or container this AdGuard Home runs on is on."
+    - "Check the address, user name and password of this AdGuard Home in the setup of AdGuard Home Sync."
+  de:
+    name: "Ein AdGuard Home antwortet nicht"
+    means: "AdGuard Home Sync erreicht dieses AdGuard Home nicht. Seine Einstellungen werden nicht mehr abgeglichen."
+    steps:
+      - "Prüfen, ob das Gerät oder der Container an ist, auf dem dieses AdGuard Home läuft."
+      - "Adresse, Benutzername und Passwort dieses AdGuard Home in der Einrichtung von AdGuard Home Sync prüfen."
+- key: "service.help.not_set_up:1"
+  name: "An AdGuard Home is not set up yet"
+  means: "This AdGuard Home answers, but its first setup is not finished, so it answers no DNS queries."
+  steps:
+    - "Open this AdGuard Home in the browser and finish the setup."
+    - "Or let AdGuard Home Sync do it with autoSetup for this replica."
+  de:
+    name: "Ein AdGuard Home ist noch nicht eingerichtet"
+    means: "Dieses AdGuard Home antwortet, aber seine erste Einrichtung ist nicht abgeschlossen. Es beantwortet deshalb keine DNS-Anfragen."
+    steps:
+      - "Dieses AdGuard Home im Browser öffnen und die Einrichtung abschließen."
+      - "Oder AdGuard Home Sync das mit autoSetup für dieses Replikat erledigen lassen."
+- key: "service.help.protection_off:1"
+  name: "Protection is off"
+  means: "AdGuard Home answers DNS queries but blocks nothing, because the protection is off or paused."
+  steps:
+    - "If you paused it on purpose, wait until the pause is over."
+    - "Otherwise open AdGuard Home and switch the protection on."
+  de:
+    name: "Schutz ist aus"
+    means: "AdGuard Home beantwortet DNS-Anfragen, blockt aber nichts, weil der Schutz aus oder pausiert ist."
+    steps:
+      - "Hast du ihn mit Absicht pausiert, das Ende der Pause abwarten."
+      - "Sonst AdGuard Home öffnen und den Schutz einschalten."
+- key: "service.help.sync_failed:1"
+  name: "The last sync failed"
+  means: "AdGuard Home Sync could not copy all settings to this replica. It may block or answer differently than the origin."
+  steps:
+    - "Look into the log of AdGuard Home Sync for the error."
+    - "Check that origin and replica run the same version of AdGuard Home."
+    - "Start a sync again and see whether it works now."
+  de:
+    name: "Der letzte Abgleich schlug fehl"
+    means: "AdGuard Home Sync konnte nicht alle Einstellungen auf dieses Replikat kopieren. Es blockt oder antwortet vielleicht anders als die Quelle."
+    steps:
+      - "Im Log von AdGuard Home Sync nach dem Fehler sehen."
+      - "Prüfen, ob auf Quelle und Replikat dieselbe Version von AdGuard Home läuft."
+      - "Einen Abgleich noch einmal starten und sehen, ob er jetzt klappt."
