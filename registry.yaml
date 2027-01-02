@@ -62,6 +62,7 @@ website:
     hue: lightbulb
     influxdb: database
     jellyfin: film
+    mqtt: mail
     netcup: globe
     netcup_ccp: server
     network_discovery: wifi
