@@ -44,7 +44,7 @@ Sending asks first, unless you set it differently under **Rights**.
 ## Send from a program
 
 1. Under **My account** make an API key that may change things.
-2. Under **Rights**, in the column of this key, allow `mqtt.messages.publish` for its connection **without asking** and switch everything else off.
+2. Under **Rights**, in the column of this key, allow `mqtt.messages.publish` for its connection **without asking** and switch everything else off. Allow the same row without asking in the column **Role: person**, too: a key never may do more than its person, also when that is an admin. Your AI connections keep asking, as set in their own columns. If one of the two is missing, CustosHome answers with `202` and asks you.
 3. Send, here over the connection with the short name `reports`:
 
 ```sh

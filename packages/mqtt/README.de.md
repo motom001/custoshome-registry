@@ -44,7 +44,7 @@ Senden fragt zuerst nach, solange du es unter **Berechtigungen** nicht anders ei
 ## Aus einem Programm senden
 
 1. Unter **Mein Konto** einen API-Schlüssel anlegen, der ändern darf.
-2. Unter **Berechtigungen** in der Spalte dieses Schlüssels `mqtt.messages.publish` für seine Verbindung **ohne Nachfrage** erlauben und alles andere abschalten.
+2. Unter **Berechtigungen** in der Spalte dieses Schlüssels `mqtt.messages.publish` für seine Verbindung **ohne Nachfrage** erlauben und alles andere abschalten. Dieselbe Zeile auch in der Spalte **Rolle: Person** ohne Nachfrage erlauben: Ein Schlüssel darf nie mehr als seine Person, auch wenn sie Admin ist. Deine KI-Verbindungen fragen weiter nach, wie in ihren eigenen Spalten eingestellt. Fehlt eines von beiden, antwortet CustosHome mit `202` und fragt dich.
 3. Senden, hier über die Verbindung mit dem Kurznamen `berichte`:
 
 ```sh
