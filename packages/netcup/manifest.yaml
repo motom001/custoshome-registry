@@ -6,7 +6,7 @@ description: "Talks to netcup directly with the keys of your customer account. F
 de:
   name: netcup
   description: "Spricht mit den Schlüsseln deines Kundenkontos direkt mit netcup. Vorerst DNS: listet Domains und Einträge und stellt einen einzelnen auf eine neue Adresse um, zum Beispiel wenn dein Internetanschluss eine andere bekommt. Ändert nur die Einträge, die du nennst."
-version: 0.2.0
+version: 0.3.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -64,12 +64,16 @@ code:
       name: Records that may be changed
       type: multiline
       lookup: true
+      lookupAll:
+        value: "*"
+        name: All records, also future ones
+        de: { name: "Alle Einträge, auch künftige" }
       maxLength: 6000
       example: A home.example.org
-      help: "One per line, type and full name, for example A home.example.org. Only A, AAAA and CNAME. Every other record is refused, whoever asks. Empty: nothing can be changed."
+      help: "One per line, type and full name, for example A home.example.org. Only A, AAAA and CNAME. Every other record is refused, whoever asks. Empty: nothing can be changed. A single * stands for all records, also future ones."
       de:
         name: Einträge, die geändert werden dürfen
-        help: "Einer je Zeile, Typ und voller Name, zum Beispiel A home.example.org. Nur A, AAAA und CNAME. Jeder andere Eintrag wird abgelehnt, egal wer fragt. Leer: Es lässt sich nichts ändern."
+        help: "Einer je Zeile, Typ und voller Name, zum Beispiel A home.example.org. Nur A, AAAA und CNAME. Jeder andere Eintrag wird abgelehnt, egal wer fragt. Leer: Es lässt sich nichts ändern. Ein einzelnes * steht für alle Einträge, auch künftige."
   tools:
     - name: domains.list
       title: List domains

@@ -398,11 +398,23 @@ describe("changing a record on the older name servers", () => {
   });
 });
 
+it("lets a single * stand for all records, and only then", async () => {
+  settings = { ...settings, changeable: "*" };
+  await call("dns.set", HOME);
+  expect(changes).toHaveLength(1);
+  // Without the * this one is refused; one that netcup itself holds fixed stays closed.
+  const text = JSON.stringify(await call("dns.list", { domain: "example.org", type: "A" }));
+  expect(text).toMatch(/- A example\.org: [^\\]*may be changed/);
+  expect(text).not.toMatch(/- A fixed\.example\.org: [^\\]*may be changed/);
+});
+
 describe("what is refused", () => {
   it("any record that is not in the settings, before netcup is asked", async () => {
     expect(await refused({ name: "example.org", value: "203.0.113.7" })).toContain("do not allow");
     settings = { ...settings, changeable: "" };
     expect(await refused(HOME)).toContain("do not allow");
+    settings = { ...settings, changeable: "* home.example.org" };
+    expect(await refused(HOME)).toContain('not like "A home.example.org"');
     settings = { ...settings, changeable: "A home.example.org\nhome.example.org" };
     expect(await refused(HOME)).toContain('not like "A home.example.org": home.example.org');
     expect(paths).toEqual([]);
@@ -466,7 +478,8 @@ describe("the records to choose from in the settings", () => {
     expect(r.ok, r.error ?? "").toBe(true);
     answers.push(r.result);
     return JSON.parse(r.result) as {
-      entries?: { value: string; note: string }[];
+      columns?: unknown[];
+      entries?: { value: string; note: string; cells: string[] }[];
       hint?: string;
       failed?: true;
       de?: { text?: string; hint?: string };
@@ -475,8 +488,17 @@ describe("the records to choose from in the settings", () => {
 
   it("lists the addresses and names of both systems", async () => {
     const r = await lookup();
-    expect(r.entries).toContainEqual({ value: "A home.example.org", note: "192.0.2.20" });
-    expect(r.entries).toContainEqual({ value: "A example.net", note: "192.0.2.50" });
+    expect(r.entries).toContainEqual({
+      value: "A home.example.org",
+      note: "192.0.2.20",
+      cells: ["home.example.org", "A", "example.org", "192.0.2.20"],
+    });
+    expect(r.entries).toContainEqual({
+      value: "A example.net",
+      note: "192.0.2.50",
+      cells: ["example.net", "A", "example.net", "192.0.2.50"],
+    });
+    expect(r.columns).toHaveLength(4);
     const values = r.entries!.map((e) => e.value);
     expect(values).not.toContain("A fixed.example.org");
     expect(values.some((v) => /^(TXT|MX)/.test(v))).toBe(false);

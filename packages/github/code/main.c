@@ -2353,7 +2353,11 @@ static int32_t lookup_repos(void) {
   Text t = {0};
   char query[600] = REPOS_QUERY;
   int more = 0;
-  puts_(&t, "{\"entries\":[");
+  puts_(&t, "{\"columns\":[{\"name\":\"Repository\"},"
+            "{\"name\":\"Owner\",\"de\":{\"name\":\"Besitzer\"},\"filter\":true},"
+            "{\"name\":\"Visibility\",\"de\":{\"name\":\"Sichtbarkeit\",\"words\":"
+            "{\"private\":\"privat\",\"public\":\"öffentlich\",\"archived\":\"archiviert\"}},\"tags\":true}],"
+            "\"entries\":[");
   for (int page = 0, n = 0; *query; page++) {
     if (page == LOOKUP_PAGES) {
       more = 1;
@@ -2386,6 +2390,8 @@ static int32_t lookup_repos(void) {
       puts_(&t, n++ ? ",{\"value\":" : "{\"value\":");
       jstr(&t, name);
       add(&t, ",\"also\":\"https://github.com/%s\"", name);
+      add(&t, ",\"cells\":[\"\",\"%.*s\",\"%s%s\"]", (int)strcspn(name, "/"), name, hidden ? "private" : "public",
+          archived ? ",archived" : "");
       if (hidden || archived)
         add(&t, ",\"note\":\"%s\",\"de\":{\"note\":\"%s\"}",
             hidden && archived ? "private, archived" : hidden ? "private" : "archived",

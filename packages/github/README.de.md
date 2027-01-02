@@ -32,12 +32,12 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 
 4. Öffne in CustosHome das Paket und trag ein:
 
-| Einstellung                                    | Was                                                                                                                                               |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt)                                                           |
-| Erlaubte Repositorys                           | **Alle Repositorys des Tokens** oder **Nur ausgewählte**: unter **Aus einer Liste auswählen** anhaken oder eines je Zeile eintragen; höchstens 50 |
-| Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                                                                                   |
-| Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                                                                                       |
+| Einstellung                                    | Was                                                                                                                              |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt)                                          |
+| Erlaubte Repositorys                           | **Alle Repositorys des Tokens**, ein Schalter. Ausgeschaltet: in der Tabelle anhaken oder eines je Zeile eintragen; höchstens 50 |
+| Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                                                                  |
+| Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                                                                      |
 
 **Welche Repositorys der Token hat,** sagt GitHub nicht genau: Außer den freigegebenen nennt es immer alle deine öffentlichen. Auch die Liste zeigt sie deshalb. Bei „Alle Repositorys des Tokens“ lassen die Meldungen für andere Programme (`github.service.…`) ein öffentliches Repository weg, das seine Code-Scanning-Warnungen verweigert, während ein anderes antwortet; der Verbindungstest zeigt jedes. Archivierte kommen zuletzt, wenn es mehr als 50 sind. Bei mehr als 50 nicht archivierten wähl die gewünschten aus.
 

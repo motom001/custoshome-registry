@@ -415,7 +415,7 @@ static int32_t load_domains(entries *domains) { return pages("/domain", keep, do
 
 /* ---- Which records may be changed ---- */
 
-static const char *allowed; /* the setting: one "A home.example.org" per line */
+static const char *allowed; /* the setting: one "A home.example.org" per line, or "*" for every record */
 
 static const char *known_type(const char *word) {
   for (const char *const *t = TYPES; *t; t++)
@@ -435,6 +435,10 @@ static int may_change(const char *type, const char *name, char bad[300]) {
     s += strspn(s, "\r\n,;");
     char *rest = NULL, *kind = strtok_r(line, " \t", &rest), *of = strtok_r(NULL, " \t", &rest);
     if (!kind) continue;
+    if (!strcmp(kind, "*") && !of) {
+      found = 1;
+      continue;
+    }
     const char *t = known_type(kind);
     if (!t || !of || strtok_r(NULL, " \t", &rest) || !read_name(of, entry)) return -1;
     found |= !strcmp(t, type) && !strcmp(entry, name);
@@ -662,7 +666,10 @@ static int32_t lookup_records(void) {
   if (status) return lookup_trouble(status);
   kit_text t = kit_text_new(SIZE_MAX);
   int n = 0, more = 0, others = 0;
-  kit_add(&t, "{\"entries\":[");
+  kit_add(&t, "{\"columns\":[{\"name\":\"Name\"},"
+              "{\"name\":\"Type\",\"de\":{\"name\":\"Art\"},\"filter\":true,\"tags\":true},"
+              "{\"name\":\"Domain\",\"filter\":true},"
+              "{\"name\":\"Points to\",\"de\":{\"name\":\"Zeigt auf\"}}],\"entries\":[");
   for (size_t i = 0; i < domains.count && !more; i++) {
     domain d;
     if (!read_domain(domains.items[i], &d)) continue;
@@ -688,7 +695,11 @@ static int32_t lookup_records(void) {
       }
       kit_addf(&t, "%s{\"value\":\"%s %s\",\"note\":", n++ ? "," : "", type, name);
       kit_add_quoted(&t, record_value(r));
-      kit_add(&t, "}");
+      kit_addf(&t, ",\"cells\":[\"%s\",\"%s\",", name, type);
+      kit_add_quoted(&t, d.name);
+      kit_add(&t, ",");
+      kit_add_quoted(&t, record_value(r));
+      kit_add(&t, "]}");
     }
   }
   kit_addf(&t, "],\"more\":%s", more ? "true" : "false");
