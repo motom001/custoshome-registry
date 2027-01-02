@@ -17,6 +17,7 @@ import {
 } from "@basis-app/packages";
 import { serviceProblems } from "../../../scripts/service.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { previewText } from "../../../scripts/preview.ts";
 
 /**
  * The fritzbox package in the real runner of @basis-app/packages, against a made-up FRITZ!Box speaking TR-064: the
@@ -608,7 +609,7 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   return text;
 };
 const preview = async (input: Record<string, unknown>) => {
-  const text = await tools.get("fritzbox.box.change")!.preview!(input);
+  const text = await previewText(tools.get("fritzbox.box.change")!, input);
   answers.push(text);
   return text;
 };

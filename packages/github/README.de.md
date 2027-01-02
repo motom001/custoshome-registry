@@ -1,10 +1,10 @@
 # GitHub
 
-Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-Repositorys lesen, die du einträgst: Code-Scanning-Warnungen (CodeQL, Trivy …) mit Regel, Fundstelle und Verlauf, Dependabot-Warnungen mit betroffener und reparierter Version, Diskussionen mit allen Kommentaren und Antworten, und Repository Security Advisories. Er kann in einer Diskussion kommentieren, antworten, deine eigenen Kommentare und Security Advisories bearbeiten und, wo du es erlaubst, Sicherheitsfunktionen, Rulesets und GitHub Pages einstellen; jeden Text siehst du zuerst, gesendet wird er erst, wenn du ihn bestätigt hast.
+Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-Repositorys deines Tokens lesen, oder nur der ausgewählten: Code-Scanning-Warnungen (CodeQL, Trivy …) mit Regel, Fundstelle und Verlauf, Dependabot-Warnungen mit betroffener und reparierter Version, Diskussionen mit allen Kommentaren und Antworten, und Repository Security Advisories. Er kann in einer Diskussion kommentieren, antworten, deine eigenen Kommentare und Security Advisories bearbeiten und, wo du es erlaubst, Sicherheitsfunktionen, Rulesets und GitHub Pages einstellen; jeden Text siehst du zuerst, gesendet wird er erst, wenn du ihn bestätigt hast.
 
 ## Was es nie tut
 
-- **Ein anderes Repository erreichen.** Nur die aus den Einstellungen, egal, was der Token könnte. Alles andere wird abgelehnt, bevor GitHub gefragt wird.
+- **Ein anderes Repository erreichen.** Sind in den Einstellungen Repositorys ausgewählt, gelten nur diese, egal, was der Token könnte. Alles andere wird abgelehnt, bevor GitHub gefragt wird.
 - **Nach einem Geheimnis fragen.** In Secret-Scanning-Warnungen können Schlüssel im Klartext stehen. Das Paket bittet GitHub jedes Mal, sie wegzulassen, und gibt nur weiter, wie viele es sind. Ohne das Token-Recht für diese Warnungen erfährt es nichts von ihnen.
 - **Etwas löschen oder eine freie Abfrage ausführen.** Jede Anfrage an GitHub steht fest im Paket; es gibt kein Werkzeug für eigenes REST oder GraphQL.
 - **Den Token zeigen.** CustosHome hält ihn versiegelt, gibt ihn nur dem Code des Pakets und maskiert ihn im Abfrageprotokoll.
@@ -12,7 +12,7 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 ## Einrichten
 
 1. Öffne auf GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → [Generate new token](https://github.com/settings/personal-access-tokens/new)**.
-2. Wähle den Besitzer der Repositorys, ein Ablaufdatum und **Only select repositories** mit den gewünschten Repositorys.
+2. Wähle den Besitzer der Repositorys, ein Ablaufdatum und entweder **All repositories** oder **Only select repositories**. Mit allen zählt ein neues Repository von selbst. Mit ausgewählten erreicht der Token selbst weniger, falls ihn jemand in die Hand bekommt.
 3. Stell unter **Repository permissions** ein:
 
    | Recht                          | Zugriff        | Wofür                                                                                                                                                                     |
@@ -32,12 +32,14 @@ Lässt deinen Assistenten die Sicherheitswarnungen und Diskussionen der GitHub-R
 
 4. Öffne in CustosHome das Paket und trag ein:
 
-| Einstellung                                    | Was                                                                                     |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt) |
-| Erlaubte Repositorys                           | eines je Zeile, etwa `example-owner/example-app`, oder seine Adresse; höchstens 50      |
-| Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                         |
-| Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                             |
+| Einstellung                                    | Was                                                                                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fein eingestellter Token                       | der Token aus Schritt 3 (beginnt mit `github_pat_`; klassische Tokens werden abgelehnt)                                                           |
+| Erlaubte Repositorys                           | **Alle Repositorys des Tokens** oder **Nur ausgewählte**: unter **Aus einer Liste auswählen** anhaken oder eines je Zeile eintragen; höchstens 50 |
+| Vor Ablauf des Tokens warnen (Tage)            | 14, wenn nichts eingetragen ist                                                                                                                   |
+| Warnungen schließen und wieder öffnen erlauben | aus, bis du es einschaltest                                                                                                                       |
+
+**Welche Repositorys der Token hat,** sagt GitHub nicht genau: Außer den freigegebenen nennt es immer alle deine öffentlichen. Auch die Liste zeigt sie deshalb. Bei „Alle Repositorys des Tokens“ lassen die Meldungen für andere Programme (`github.service.…`) ein öffentliches Repository weg, das seine Code-Scanning-Warnungen verweigert, während ein anderes antwortet; der Verbindungstest zeigt jedes. Archivierte kommen zuletzt, wenn es mehr als 50 sind. Bei mehr als 50 nicht archivierten wähl die gewünschten aus.
 
 Speichere und klick dann unter den Einstellungen auf **Verbindung testen** (der Knopf erscheint nach dem ersten Speichern). Das zeigt, was der Token in jedem Repository lesen kann und wann er abläuft.
 

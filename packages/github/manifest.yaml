@@ -2,11 +2,11 @@
 schema: 1
 id: github
 name: GitHub
-description: Reads code scanning and Dependabot alerts, discussions, security advisories and settings of the GitHub repositories you list. After you confirmed it, comments, edits advisories and, where you allow it, sets security features, rulesets and Pages. Never asks for found secrets, never deletes.
+description: Reads code scanning and Dependabot alerts, discussions, advisories and settings of the repositories of your token, or those you choose. Comments and edits only after you confirmed it; sets security features, rulesets and Pages only where allowed. Never asks for found secrets, never deletes.
 de:
   name: GitHub
-  description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Security Advisories und Einstellungen deiner GitHub-Repositorys. Kommentiert und bearbeitet erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo du es erlaubst. Fragt nie nach gefundenen Geheimnissen, löscht nie.
-version: 0.8.0
+  description: Liest Code-Scanning- und Dependabot-Warnungen, Diskussionen, Advisories und Einstellungen der GitHub-Repositorys deines Tokens oder der ausgewählten. Schreibt erst nach deiner Bestätigung; Sicherheitsfunktionen, Rulesets und Pages nur, wo erlaubt. Fragt nie nach gefundenen Geheimnissen, löscht nie.
+version: 0.9.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -23,6 +23,7 @@ code:
   network:
     - https://api.github.com/repos
     - https://api.github.com/graphql
+    - https://api.github.com/user/repos
   settings:
     - key: token
       name: Fine-grained token
@@ -36,12 +37,14 @@ code:
     - key: repos
       name: Allowed repositories
       type: multiline
-      required: true
+      lookup:
+        all: All repositories of the token
+        de: { all: Alle Repositorys des Tokens }
       maxLength: 6000
-      help: "One per line, for example: example-owner/example-app. The address works too: https://github.com/example-owner/example-app. At most 50. The assistant reaches only these, whatever the token could reach."
+      help: "Empty: all repositories GitHub names for the token, new ones too. With entries the assistant reaches only these, whatever the token could reach: one per line, for example example-owner/example-app or https://github.com/example-owner/example-app. At most 50."
       de:
         name: Erlaubte Repositorys
-        help: "Eines je Zeile, zum Beispiel: example-owner/example-app. Die Adresse geht auch: https://github.com/example-owner/example-app. Höchstens 50. Der Assistent erreicht nur diese, egal, was der Token könnte."
+        help: "Leer: alle Repositorys, die GitHub für den Token nennt, auch neue. Mit Einträgen erreicht der Assistent nur diese, egal, was der Token könnte: eines je Zeile, zum Beispiel example-owner/example-app oder https://github.com/example-owner/example-app. Höchstens 50."
     - key: warn_days
       name: Warn before the token ends (days)
       type: number

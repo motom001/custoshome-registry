@@ -1112,11 +1112,9 @@ describe("github package", () => {
       expect(asked[0]!.path).toBe(`/repos/${APP}/dependabot/alerts/3`);
     });
 
-    it("stops on an entry that is no repository, an empty list, and a classic token", async () => {
+    it("stops on an entry that is no repository, and a classic token", async () => {
       settings = { ...settings, repos: `${APP}\nexample-owner/../other` };
       expect(await refused("code_scanning.list")).toContain("is not a repository");
-      settings = { ...settings, repos: " \n" };
-      expect(await refused("code_scanning.list")).toContain("No repository is entered");
       settings = { repos: APP, token: "ghp_madeUp" };
       expect(await refused("code_scanning.list")).toContain("not a fine-grained one");
       expect(asked).toEqual([]);
@@ -1875,5 +1873,181 @@ describe("github package", () => {
     expect(await refused("dependabot.get", { repo: APP, number: 3 })).not.toContain(TOKEN);
     expect(JSON.stringify(runner.states())).not.toContain(TOKEN);
     expect(JSON.stringify(logger)).not.toContain(TOKEN);
+  });
+});
+
+describe("the repositories to choose from in the settings", () => {
+  const lookup = async (values: Record<string, unknown>) => {
+    settings = values;
+    const r = await runner.call("github", {
+      kind: "action",
+      json: JSON.stringify({ action: "lookup", setting: "repos" }),
+    });
+    expect(r.ok, r.error ?? "").toBe(true);
+    return JSON.parse(r.result) as {
+      entries?: { value: string; note?: string; also?: string; de?: { note: string } }[];
+      max?: number;
+      more?: boolean;
+      failed?: true;
+      text?: string;
+      de?: { text?: string; hint?: string };
+    };
+  };
+
+  it("lists all pages for the token alone, before any repository is entered", async () => {
+    special = (a) =>
+      a.path.startsWith("/user/repos")
+        ? a.path.includes("page=2")
+          ? { json: [{ full_name: "example-owner/old", private: true, archived: true }] }
+          : {
+              json: [
+                { full_name: APP },
+                { full_name: LIB, private: true },
+                { full_name: "bad name" },
+              ],
+              headers: {
+                link: `<https://api.github.com/user/repos?per_page=100&page=2>; rel="next"`,
+              },
+            }
+        : undefined;
+    const r = await lookup({ token: TOKEN });
+    expect(r.entries).toEqual([
+      { value: APP, also: `https://github.com/${APP}` },
+      {
+        value: LIB,
+        also: `https://github.com/${LIB}`,
+        note: "private",
+        de: { note: "privat" },
+      },
+      {
+        value: "example-owner/old",
+        also: "https://github.com/example-owner/old",
+        note: "private, archived",
+        de: { note: "privat, archiviert" },
+      },
+    ]);
+    expect(r).toMatchObject({ max: 50, more: false });
+    expect(r.de?.hint).toContain("Verbindung testen");
+    expect(asked.every((a) => a.method === "GET")).toBe(true);
+  });
+
+  it("stays whole JSON with very many repositories and says that there are more", async () => {
+    let n = 0;
+    special = (a) =>
+      a.path.startsWith("/user/repos")
+        ? {
+            json: Array.from({ length: 100 }, () => ({
+              full_name: `example-owner/${"long-name-".repeat(6)}${n++}`,
+              private: true,
+            })),
+            headers: { link: `<https://api.github.com/user/repos?page=${n}>; rel="next"` },
+          }
+        : undefined;
+    const r = await lookup({ token: TOKEN });
+    expect(r.more).toBe(true);
+    expect(r.entries!.length).toBeGreaterThan(200);
+  });
+
+  it("says in both languages why there is no list, and never sends a classic token", async () => {
+    expect((await lookup({})).de?.text).toBe("Trag zuerst den Token ein.");
+    expect((await lookup({ token: "ghp_madeUp" })).text).toContain("not a fine-grained token");
+    expect(asked).toEqual([]);
+    special = () => ({ status: 401, json: { message: "Bad credentials" } });
+    const r = await lookup({ token: TOKEN });
+    expect(r).toMatchObject({ failed: true });
+    expect(r.text).toContain("does not accept the token");
+    expect(JSON.stringify(r)).not.toContain(TOKEN);
+  });
+});
+
+describe("all repositories of the token, when none is entered", () => {
+  const OPEN = "example-owner/open-page";
+  const GONE = "example-owner/old";
+  const named = [
+    { full_name: GONE, archived: true },
+    { full_name: APP, private: true },
+    { full_name: LIB },
+    { full_name: OPEN },
+  ];
+  const state = () => ({
+    isArchived: false,
+    hasVulnerabilityAlertsEnabled: true,
+    pullRequests: { totalCount: 1 },
+    issues: { totalCount: 2 },
+    fresh: { nodes: [], pageInfo: {} },
+    old: { nodes: [], pageInfo: {} },
+    vulnerabilityAlerts: { totalCount: 0, nodes: [] },
+  });
+  const states = (a: Asked): Reply | undefined =>
+    a.path === "/graphql" && a.body!.query.startsWith("query{r0")
+      ? {
+          json: {
+            data: Object.fromEntries(
+              [...a.body!.query.matchAll(/(r\d+):repository/gu)].map((m) => [m[1], state()]),
+            ),
+          },
+        }
+      : undefined;
+  let list: () => Reply;
+  beforeEach(() => {
+    settings = { token: TOKEN, repos: " \n" };
+    list = () => ({ json: named });
+    special = (a) => (a.path.startsWith("/user/repos") ? list() : states(a));
+    // The token is not set up for the public repository OPEN: GitHub names it, and refuses its alerts.
+    scanning = (a) =>
+      a.path.includes(OPEN)
+        ? { status: 403, json: { message: "Resource not accessible by personal access token" } }
+        : { json: [] };
+    others = (a) => special?.(a) ?? { status: 404, json: { message: "Not Found" } };
+  });
+  const items = async (tool = "service.items") =>
+    JSON.stringify(
+      await (
+        runner as unknown as {
+          callTool(id: string, tool: string, input: object, preview: boolean): Promise<string>;
+        }
+      ).callTool("github", tool, {}, false),
+    );
+
+  it("lets every one GitHub names be used, and a list of names still limits them", async () => {
+    others = undefined;
+    await run("dependabot.get", { repo: "example-lib", number: 3 });
+    expect(await refused("dependabot.get", { repo: FOREIGN, number: 3 })).toContain(
+      `Allowed: ${APP}, ${LIB}, ${OPEN}, ${GONE}.`,
+    );
+    settings = { token: TOKEN, repos: APP };
+    asked = [];
+    expect(await refused("dependabot.get", { repo: LIB, number: 3 })).toContain("not allowed");
+    expect(asked).toEqual([]);
+  });
+
+  it("leaves out of its reports the public ones the token is not set up for", async () => {
+    for (const tool of ["service.items", "service.sensors", "service.security"]) {
+      const text = await items(tool);
+      expect(text, tool).toContain(LIB);
+      expect(text, tool).not.toContain(OPEN);
+    }
+    // A right missing everywhere is no such sign: then each repository says so.
+    settings = { token: `${TOKEN}2`, repos: "" };
+    scanning = () => ({ status: 403, json: { message: "Resource not accessible" } });
+    expect(await items()).toContain(OPEN);
+  });
+
+  it("names the repositories of before while GitHub is not reached, and the reason without them", async () => {
+    await items();
+    special = () => ({ fail: true });
+    scanning = others = undefined;
+    const text = await items();
+    expect(text).toContain(LIB);
+    expect(text).toContain("not_reachable");
+    settings = { token: `${TOKEN}3`, repos: "" };
+    expect(await refused("code_scanning.list")).toContain("GitHub was not reached");
+  });
+
+  it("asks to choose when there are more than fifty", async () => {
+    list = () => ({
+      json: Array.from({ length: 51 }, (_, i) => ({ full_name: `example-owner/r-${i}` })),
+    });
+    expect(await refused("code_scanning.list")).toContain("more than 50 repositories");
   });
 });
