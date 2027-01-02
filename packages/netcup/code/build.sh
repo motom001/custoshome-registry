@@ -3,4 +3,4 @@
 set -euo pipefail
 "$WASI_SDK/bin/clang" --target=wasm32-wasip1 -O2 -mexec-model=reactor -std=gnu11 -Wall -Wextra -Werror \
   -Wl,--import-memory -Wl,--strip-all -I "$BASIS_KIT" \
-  -o code/netcup_dns.wasm code/*.c "$BASIS_KIT"/*.c
+  -o code/netcup.wasm code/*.c "$BASIS_KIT"/*.c

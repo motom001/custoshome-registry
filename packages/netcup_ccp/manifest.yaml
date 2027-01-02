@@ -1,12 +1,12 @@
 # Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
 schema: 1
 id: netcup_ccp
-name: netcup CCP
-description: Reads customer accounts, domains, DNS records and how far a change has got, mail settings, servers and watched websites from your own netcup-ccp panel in the home network, with its read token. Never talks to netcup directly. Changes nothing.
+name: netcup CCP (panel)
+description: Only for those who run the netcup-ccp panel. Reads customer accounts, domains, DNS records and how far a change has got, mail settings, servers and watched websites from your own netcup-ccp panel in the home network, with its read token. Never talks to netcup directly. Changes nothing.
 de:
-  name: netcup CCP
-  description: Liest Kundenkonten, Domains, DNS-Einträge und wie weit eine Änderung ist, Mail-Einstellungen, Server und überwachte Websites aus deinem eigenen netcup-ccp-Panel im Heimnetz, mit dessen Lese-Token. Spricht nie direkt mit netcup. Ändert nichts.
-version: 0.3.1
+  name: netcup CCP (Panel)
+  description: Nur für alle, die das Panel netcup-ccp betreiben. Liest Kundenkonten, Domains, DNS-Einträge und wie weit eine Änderung ist, Mail-Einstellungen, Server und überwachte Websites aus deinem eigenen netcup-ccp-Panel im Heimnetz, mit dessen Lese-Token. Spricht nie direkt mit netcup. Ändert nichts.
+version: 0.3.2
 author:
   name: Thomas Meissner
   github: motom001

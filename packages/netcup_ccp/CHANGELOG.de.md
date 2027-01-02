@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.2
+
+- Name und Beschreibung sagen, dass dieses Paket das Panel netcup-ccp braucht. Das Paket `netcup` spricht direkt mit netcup.
+
 ## 0.3.1
 
 - Eine Antwort, die sagt, warum ein Werkzeug seine Aufgabe nicht erledigen konnte (abgelehnte Anmeldung, System nicht erreichbar, unpassende Eingabe), ist als fehlgeschlagen markiert: Der Assistent sieht einen Fehler, und der Verbindungstest zeigt sie rot.

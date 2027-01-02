@@ -62,8 +62,8 @@ website:
     hue: lightbulb
     influxdb: database
     jellyfin: film
+    netcup: globe
     netcup_ccp: server
-    netcup_dns: globe
     network_discovery: wifi
     network_scan: scan-text
     nfs: folder-tree

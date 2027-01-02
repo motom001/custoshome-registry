@@ -211,7 +211,7 @@ packages:
         path: src/server
         known: "e18857f648f9"
 
-  netcup_dns:
+  netcup:
     docs: https://api.netcup.com/v1/openapi.json
     note: The legacy API (ccp.netcup.net) names no version; netcup says it will end, but no date. Drop it from the package then.
     watch:

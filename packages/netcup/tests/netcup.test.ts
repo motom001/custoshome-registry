@@ -12,7 +12,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewText } from "../../../scripts/preview.ts";
 
 /**
- * The netcup_dns package in the real runner of @basis-app/packages, against a made-up netcup with both of its APIs.
+ * The netcup package in the real runner of @basis-app/packages, against a made-up netcup with both of its APIs.
  * Made-up data only. Needs the module: run npm run build:code first (CI does).
  */
 const dir = fileURLToPath(new URL("..", import.meta.url));
@@ -143,7 +143,7 @@ beforeAll(async () => {
   expect(problems).toEqual([]);
   let module: Uint8Array;
   try {
-    module = readFileSync(`${dir}/code/netcup_dns.wasm`);
+    module = readFileSync(`${dir}/code/netcup.wasm`);
   } catch {
     throw new Error("Build the module first: npm run build:code in the registry root");
   }
@@ -172,7 +172,7 @@ beforeAll(async () => {
   });
   runner.useSettings(async () => settings);
   await runner.load([
-    { id: "netcup_dns", name: "netcup DNS", version: "0.1.0", module, code: code!, confirmed: [] },
+    { id: "netcup", name: "netcup", version: "0.2.0", module, code: code!, confirmed: [] },
   ]);
   tools = new Map(runner.tools().map((t) => [t.name, t]));
 });
@@ -211,7 +211,7 @@ beforeEach(() => {
 });
 
 const call = async (tool: string, input: Json = {}) => {
-  const r = await tools.get(`netcup_dns.${tool}`)!.run(input);
+  const r = await tools.get(`netcup.${tool}`)!.run(input);
   answers.push(JSON.stringify(r));
   return r;
 };
@@ -221,18 +221,18 @@ const done = async (tool: string, input: Json = {}) => {
   return r;
 };
 const refused = async (input: Json) => {
-  const r = await call("records.set", input);
+  const r = await call("dns.set", input);
   expect(r.failed, r.text).toBe(true);
   return r.text;
 };
 const HOME = { name: "home.example.org", value: "203.0.113.7" };
 
-describe("netcup_dns package", () => {
+describe("netcup package", () => {
   it("offers two tools that read and one that changes", () => {
     expect([...tools.values()].map((t) => [t.name, t.kind])).toEqual([
-      ["netcup_dns.domains.list", "read"],
-      ["netcup_dns.records.list", "read"],
-      ["netcup_dns.records.set", "write"],
+      ["netcup.domains.list", "read"],
+      ["netcup.dns.list", "read"],
+      ["netcup.dns.set", "write"],
     ]);
   });
 
@@ -253,7 +253,7 @@ describe("netcup_dns package", () => {
   });
 
   it("lists the live records of both systems and which may be changed", async () => {
-    const r = await done("records.list", { domain: "example.org", query: "home" });
+    const r = await done("dns.list", { domain: "example.org", query: "home" });
     expect(r.data).toEqual({
       domain: "example.org",
       records: [
@@ -268,17 +268,17 @@ describe("netcup_dns package", () => {
         may_change,
       })),
     });
-    const o = await done("records.list", { domain: "Example.net." });
+    const o = await done("dns.list", { domain: "Example.net." });
     expect(o.text).toContain("- A home.example.net: 192.0.2.60 (TTL 86400), may be changed");
     expect(o.text).toContain("- A example.net: 192.0.2.50 (TTL 86400)\n");
     expect(actions).toEqual(["login", "infoDnsZone", "infoDnsRecords", "logout"]);
-    expect((await call("records.list", { domain: "example.com" })).failed).toBe(true);
+    expect((await call("dns.list", { domain: "example.com" })).failed).toBe(true);
   });
 });
 
 describe("changing a record on CloudDNS", () => {
   it("sends one changeset with just this record and keeps its TTL", async () => {
-    const r = await done("records.set", HOME);
+    const r = await done("dns.set", HOME);
     expect(r.data).toEqual({
       changed: true,
       domain: "example.org",
@@ -301,23 +301,23 @@ describe("changing a record on CloudDNS", () => {
   });
 
   it("sends nothing when the value is there already, however it is written", async () => {
-    await done("records.set", HOME);
-    expect((await done("records.set", HOME)).data).toMatchObject({ changed: false });
+    await done("dns.set", HOME);
+    expect((await done("dns.set", HOME)).data).toMatchObject({ changed: false });
     const v6 = { name: HOME.name, type: "AAAA", value: "2001:0DB8:0:0::20" };
-    expect((await done("records.set", v6)).data).toMatchObject({ changed: false });
+    expect((await done("dns.set", v6)).data).toMatchObject({ changed: false });
     const www = { name: "www.example.org", type: "CNAME", value: "Example.org" };
-    expect((await done("records.set", www)).data).toMatchObject({ changed: false });
+    expect((await done("dns.set", www)).data).toMatchObject({ changed: false });
     expect(changes).toHaveLength(1);
   });
 
   it("sets IPv6, a name and a TTL", async () => {
-    await done("records.set", { name: HOME.name, type: "AAAA", value: "2001:db8::1:2" });
-    await done("records.set", {
+    await done("dns.set", { name: HOME.name, type: "AAAA", value: "2001:db8::1:2" });
+    await done("dns.set", {
       name: "www.example.org",
       type: "CNAME",
       value: "home.example.org",
     });
-    await done("records.set", { ...HOME, value: "192.0.2.20", ttl: 60 });
+    await done("dns.set", { ...HOME, value: "192.0.2.20", ttl: 60 });
     expect(changes.map((c) => (c.create as Json[])[0])).toEqual([
       { name: "home", type: "AAAA", rdata: "2001:db8::1:2", ttl: 300 },
       { name: "www", type: "CNAME", rdata: "home.example.org.", ttl: 300 },
@@ -326,7 +326,7 @@ describe("changing a record on CloudDNS", () => {
   });
 
   it("shows a preview and changes nothing with it", async () => {
-    const tool = tools.get("netcup_dns.records.set")!;
+    const tool = tools.get("netcup.dns.set")!;
     expect(await previewText(tool, HOME)).toContain(
       "Would change A home.example.org from 192.0.2.20 to 203.0.113.7 (TTL 300).",
     );
@@ -348,7 +348,7 @@ describe("changing a record on the older name servers", () => {
   const OLD = { name: "home.example.net", value: "203.0.113.7" };
 
   it("sends only this record with its id, and signs out", async () => {
-    const r = await done("records.set", OLD);
+    const r = await done("dns.set", OLD);
     expect(r.data).toMatchObject({
       changed: true,
       previous: "192.0.2.60",
@@ -376,13 +376,13 @@ describe("changing a record on the older name servers", () => {
       "updateDnsRecords",
       "logout",
     ]);
-    expect((await done("records.set", OLD)).data).toMatchObject({ changed: false });
+    expect((await done("dns.set", OLD)).data).toMatchObject({ changed: false });
     expect(changes).toHaveLength(1);
   });
 
   it("goes the other way by itself once netcup has moved the domain", async () => {
     domains = [{ id: 7, fqdn: "example.net", isDnsManaged: true }];
-    expect((await done("records.set", OLD)).data).toMatchObject({ changed: true, api: "rest" });
+    expect((await done("dns.set", OLD)).data).toMatchObject({ changed: true, api: "rest" });
     expect(actions).toEqual([]);
   });
 
@@ -459,7 +459,7 @@ describe("what is refused", () => {
 
 describe("the records to choose from in the settings", () => {
   const lookup = async () => {
-    const r = await runner.call("netcup_dns", {
+    const r = await runner.call("netcup", {
       kind: "action",
       json: JSON.stringify({ action: "lookup", setting: "changeable" }),
     });
