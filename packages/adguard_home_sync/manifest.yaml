@@ -6,7 +6,7 @@ description: Shows whether AdGuard Home Sync still copies the settings of one Ad
 de:
   name: AdGuard Home Sync
   description: Zeigt, ob AdGuard Home Sync die Einstellungen eines AdGuard Home noch auf die anderen kopiert – Zustand von Quelle und Replikaten, wie der letzte Abgleich lief, Log und Zahlen –, und startet einen Abgleich, wenn du ihn bestätigst. Im Heimnetz, nie über eine Cloud.
-version: 0.1.0
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
@@ -16,6 +16,7 @@ categories: [network]
 icon: layers
 dependencies: {}
 contents:
+  service: contents/service.yaml
   discovery: contents/discovery.yaml
 code:
   module: code/adguard_home_sync.wasm
@@ -61,8 +62,8 @@ code:
       title: Read the numbers
       de:
         title: Zahlen lesen
-        description: "Liefert je AdGuard Home die Zahl der DNS-Anfragen und der gesperrten, die mittlere Antwortzeit und ob der Schutz an ist, je Replikat Ergebnis und Dauer des letzten Abgleichs und die Zahl der Abgleiche seit dem Start. Nur, wenn in AdGuard Home Sync die Metriken an sind (API_METRICS_ENABLED)."
-      description: Returns for each AdGuard Home the number of DNS queries and of blocked ones, the average answer time and whether protection is on, for each replica result and duration of the last sync, and the number of syncs since the start. Only when the metrics of AdGuard Home Sync are on (API_METRICS_ENABLED).
+        description: "Liefert je AdGuard Home die Zahl der DNS-Anfragen und der gesperrten, die mittlere Antwortzeit und ob der Schutz an ist, alle zusammen als Summe, die Upstreams mit ihrer Antwortzeit, die Anfragetypen, je Replikat Ergebnis und Dauer des letzten Abgleichs und die Zahl der Abgleiche seit dem Start. Nur, wenn in AdGuard Home Sync die Metriken an sind (API_METRICS_ENABLED oder api.metrics.enabled)."
+      description: Returns for each AdGuard Home the number of DNS queries and of blocked ones, the average answer time and whether protection is on, the same for all of them together, the upstreams with their answer time, the query types, for each replica result and duration of the last sync, and the number of syncs since the start. Only when the metrics of AdGuard Home Sync are on (API_METRICS_ENABLED or api.metrics.enabled).
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
     - name: logs.list
@@ -85,6 +86,48 @@ code:
             description: "Part of the message or its fields, e.g. a host or a domain."
           limit: { type: integer, minimum: 1, maximum: 50, description: How many entries. }
         additionalProperties: false
+    - name: top.list
+      title: Read the rankings
+      de:
+        title: Ranglisten lesen
+        description: "Liefert die häufigsten Domains, die am häufigsten geblockten Domains, die Clients mit den meisten Anfragen und die meistgenutzten Upstreams, über alle AdGuard Home zusammengezählt und je AdGuard Home. Filter nach Liste (list) und AdGuard Home (host). Nur, wenn in AdGuard Home Sync die Metriken an sind."
+      description: Returns the most queried domains, the most blocked domains, the clients with the most queries and the most used upstreams, added up over all AdGuard Home and for each of them. Filter by list and by AdGuard Home (host). Only when the metrics of AdGuard Home Sync are on.
+      kind: read
+      input:
+        type: object
+        properties:
+          list:
+            type: string
+            enum: [queried, blocked, clients, upstreams]
+            description: "Only this ranking; all four unless given."
+          host:
+            type: string
+            maxLength: 300
+            description: "Only this AdGuard Home, as stats.get names it, e.g. 192.168.1.2:80."
+          limit:
+            {
+              type: integer,
+              minimum: 1,
+              maximum: 25,
+              description: "How many entries per ranking, 10 unless given.",
+            }
+        additionalProperties: false
+    - name: service.items
+      title: "State of AdGuard Home Sync"
+      de:
+        title: "Zustand von AdGuard Home Sync"
+        description: "Sagt für AdGuard Home Sync und jedes AdGuard Home dahinter, ob es antwortet und schützt und ob der letzte Abgleich klappte, und warum nicht. Für Programme wie DomusVigil, die einen Haushalt überwachen."
+      description: "Says for AdGuard Home Sync and each AdGuard Home behind it whether it answers and protects, whether the last sync worked, and why not. In the shared language of service.items.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: service.sensors
+      title: "Numbers of AdGuard Home Sync"
+      de:
+        title: "Zahlen von AdGuard Home Sync"
+        description: "Nennt als Messwerte die Abgleiche und die Statistik aller AdGuard Home, zusammen und je Server: Anfragen, geblockte, Antwortzeit, Upstreams und Anfragetypen."
+      description: "Gives as measured values the syncs and the statistics of all AdGuard Home, together and for each server: queries, blocked ones, answer time, upstreams and query types. In the shared language of service.sensors.list."
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
     - name: sync.run
       title: Start a sync
       de:

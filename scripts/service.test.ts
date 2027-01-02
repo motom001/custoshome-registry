@@ -118,6 +118,7 @@ describe("packages that declare service", () => {
   it("are these", () => {
     expect(declaring.sort()).toEqual([
       "adguard_home",
+      "adguard_home_sync",
       "docker",
       "fritzbox",
       "github",
@@ -167,7 +168,13 @@ describe("packages that declare service", () => {
     const naming = declaring.filter((p) =>
       readdirSync(join(root, p, "code")).includes("service_address.h"),
     );
-    expect(naming).toEqual(["adguard_home", "fritzbox", "home_assistant", "omada"]);
+    expect(naming).toEqual([
+      "adguard_home",
+      "adguard_home_sync",
+      "fritzbox",
+      "home_assistant",
+      "omada",
+    ]);
     const first = read(naming[0]!, "code", "service_address.h");
     for (const p of naming) expect(read(p, "code", "service_address.h") === first, p).toBe(true);
   });
@@ -176,7 +183,7 @@ describe("packages that declare service", () => {
     const naming = declaring.filter((p) =>
       readdirSync(join(root, p, "code")).includes("service_affected.h"),
     );
-    expect(naming).toEqual(["docker", "github", "home_assistant", "omada"]);
+    expect(naming).toEqual(["adguard_home_sync", "docker", "github", "home_assistant", "omada"]);
     const first = read(naming[0]!, "code", "service_affected.h");
     for (const p of naming) expect(read(p, "code", "service_affected.h") === first, p).toBe(true);
   });
