@@ -1,5 +1,5 @@
 /*
- * The netcup_dns package of CustosHome: reads the DNS records of a netcup customer account and sets the value of a
+ * The netcup package of CustosHome. Its group `dns` reads the DNS records of a netcup customer account and sets the value of a
  * single one. netcup is moving its customers' domains to CloudDNS, and each system has an API of its own, so the
  * package asks which one a domain is on and takes the right way by itself:
  *
@@ -723,8 +723,8 @@ static int read_key(const char *from) {
 
 static int32_t run(const char *tool, const kit_json *in, int preview) {
   if (!strcmp(tool, "domains.list")) return domains_list();
-  if (!strcmp(tool, "records.list")) return records_list(in);
-  if (!strcmp(tool, "records.set")) return records_set(in, preview);
+  if (!strcmp(tool, "dns.list")) return records_list(in);
+  if (!strcmp(tool, "dns.set")) return records_set(in, preview);
   return kit_fail(1, "Unknown tool.");
 }
 

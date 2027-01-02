@@ -1,8 +1,8 @@
-# netcup DNS
+# netcup
 
-Stellt einen einzelnen DNS-Eintrag bei [netcup](https://www.netcup.com) auf eine neue Adresse um, zum Beispiel wenn dein Internetanschluss eine andere bekommt, und listet deine Domains und Einträge dort. Ein Skript in Home Assistant kann das von selbst erledigen, wie DynDNS, und erreicht nur die Einträge, die du nennst.
+Verbindet dein Kundenkonto bei [netcup](https://www.netcup.com). Vorerst geht es um **DNS**: Das Paket listet deine Domains und Einträge und stellt einen einzelnen Eintrag auf eine neue Adresse um, zum Beispiel wenn dein Internetanschluss eine andere bekommt. Ein Skript in Home Assistant kann das von selbst erledigen, wie DynDNS, und erreicht nur die Einträge, die du nennst.
 
-Das Paket spricht direkt mit netcup, ein weiteres Programm ist nicht nötig. Wer ein Panel für netcup möchte oder nach Servern und Mail-Einstellungen fragt, nimmt [netcup CCP](../netcup_ccp).
+Das Paket spricht mit den Schlüsseln deines Kontos direkt mit netcup, ein weiteres Programm ist nicht nötig. [netcup CCP (Panel)](../netcup_ccp) ist für alle, die das Panel netcup-ccp betreiben: Es liest dort Domains, Server, Websites und Mail-Einstellungen und ändert nichts.
 
 ## Zwei Systeme bei netcup
 
@@ -34,17 +34,17 @@ CustosHome hält die Schlüssel versiegelt; weder der Assistent noch dein Skript
 
 ## Werkzeuge
 
-| Werkzeug                  | Art    | Was es beantwortet oder tut                                                                                                                                                  |
-| ------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `netcup_dns.domains.list` | Lesen  | die Domains und ob sie auf CloudDNS liegen                                                                                                                                   |
-| `netcup_dns.records.list` | Lesen  | die Einträge einer `domain` mit Typ, vollem Namen, Wert und TTL und welche sich ändern lassen; Filter nach `type` oder `query`                                               |
-| `netcup_dns.records.set`  | Ändern | gibt dem Eintrag `name` vom Typ `type` (ohne Angabe A) einen neuen Wert (`value`), auf CloudDNS auch eine neue `ttl`. Steht der Wert schon da, bekommt netcup keine Änderung |
+| Werkzeug              | Art    | Was es beantwortet oder tut                                                                                                                                                  |
+| --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `netcup.domains.list` | Lesen  | die Domains und ob sie auf CloudDNS liegen                                                                                                                                   |
+| `netcup.dns.list`     | Lesen  | die Einträge einer `domain` mit Typ, vollem Namen, Wert und TTL und welche sich ändern lassen; Filter nach `type` oder `query`                                               |
+| `netcup.dns.set`      | Ändern | gibt dem Eintrag `name` vom Typ `type` (ohne Angabe A) einen neuen Wert (`value`), auf CloudDNS auch eine neue `ttl`. Steht der Wert schon da, bekommt netcup keine Änderung |
 
-`records.set` ändert nichts und sagt warum, wenn der Eintrag nicht in den Einstellungen steht, nicht existiert, mehrfach existiert oder der Wert nicht passt, etwa das `0.0.0.0` eines Routers ohne Verbindung.
+`dns.set` ändert nichts und sagt warum, wenn der Eintrag nicht in den Einstellungen steht, nicht existiert, mehrfach existiert oder der Wert nicht passt, etwa das `0.0.0.0` eines Routers ohne Verbindung.
 
 ## Ein Skript in Home Assistant
 
-1. In CustosHome unter **Mein Konto** einen API-Schlüssel anlegen, der ändern darf. Unter **Berechtigungen** in der Spalte dieses Schlüssels das Lesen von `fritzbox.overview` und das Ändern mit `netcup_dns.records.set` **ohne Nachfrage** erlauben und alles andere abschalten.
+1. In CustosHome unter **Mein Konto** einen API-Schlüssel anlegen, der ändern darf. Unter **Berechtigungen** in der Spalte dieses Schlüssels das Lesen von `fritzbox.overview` und das Ändern mit `netcup.dns.set` **ohne Nachfrage** erlauben und alles andere abschalten.
 2. In `secrets.yaml` von Home Assistant: `custoshome_key: "Bearer bas_key_…"`.
 3. In `configuration.yaml`, mit deiner Adresse, deinem Eintrag und deinen Verbindungen:
 
@@ -55,7 +55,7 @@ rest_command:
     headers: { Authorization: !secret custoshome_key }
     timeout: 60
   custoshome_dns:
-    url: http://192.168.1.10:8080/rest/v1/netcup_dns/@netcup/records/set
+    url: http://192.168.1.10:8080/rest/v1/netcup/@netcup/dns/set
     method: post
     headers: { Authorization: !secret custoshome_key }
     content_type: application/json

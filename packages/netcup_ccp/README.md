@@ -1,8 +1,10 @@
-# netcup CCP
+# netcup CCP (panel)
 
 Lets your assistant read what your own [netcup-ccp](https://github.com/motom001/netcup-ccp) panel knows about your netcup customer accounts: which domains you have, which DNS records a zone holds, whether a DNS change has already arrived worldwide, whether the mail settings of a domain are sound, which servers run, and whether your websites and their certificates are fine. It changes nothing: every tool only reads.
 
 The package talks only to **your netcup-ccp container in the home network**, with its read token. It never talks to netcup itself: netcup's API keys and the SCP sign-in stay in the panel, and the panel keeps netcup's request limit.
+
+Without the panel, or to change a DNS record, take [netcup](../netcup): it talks to netcup directly.
 
 ## Setting up
 

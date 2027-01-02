@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Name and description say that this package needs the netcup-ccp panel. The package `netcup` talks to netcup directly.
+
 ## 0.3.1
 
 - An answer that says why a tool could not do its job (a refused sign-in, a system that cannot be reached, an input that does not fit) is marked as failed: the assistant sees an error, and the connection test shows it red.

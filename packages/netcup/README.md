@@ -1,8 +1,8 @@
-# netcup DNS
+# netcup
 
-Points a single DNS record at [netcup](https://www.netcup.com) to a new address, for example when your internet connection gets another one, and lists your domains and records there. A script in Home Assistant can do it by itself, like DynDNS, and reaches only the records you name.
+Connects your customer account at [netcup](https://www.netcup.com). For now it covers **DNS**: it lists your domains and records and points a single record to a new address, for example when your internet connection gets another one. A script in Home Assistant can do that by itself, like DynDNS, and reaches only the records you name.
 
-The package talks to netcup directly, no other program is needed. Whoever wants a panel for netcup, or asks for servers and mail settings, takes [netcup CCP](../netcup_ccp).
+The package talks to netcup directly with the keys of your account; no other program is needed. [netcup CCP (panel)](../netcup_ccp) is for those who run the netcup-ccp panel: it reads domains, servers, websites and mail settings from there and changes nothing.
 
 ## Two systems at netcup
 
@@ -34,17 +34,17 @@ CustosHome keeps the keys sealed; neither the assistant nor your script sees the
 
 ## Tools
 
-| Tool                      | Kind   | What it answers or does                                                                                                                                  |
-| ------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `netcup_dns.domains.list` | read   | the domains and whether each is on CloudDNS                                                                                                              |
-| `netcup_dns.records.list` | read   | the records of a `domain` with type, full name, value and TTL, and which may be changed; filter by `type` or `query`                                     |
-| `netcup_dns.records.set`  | change | gives the record `name` of the `type` (A unless given) a new `value`; on CloudDNS also a new `ttl`. If the value is there already, netcup gets no change |
+| Tool                  | Kind   | What it answers or does                                                                                                                                  |
+| --------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `netcup.domains.list` | read   | the domains and whether each is on CloudDNS                                                                                                              |
+| `netcup.dns.list`     | read   | the records of a `domain` with type, full name, value and TTL, and which may be changed; filter by `type` or `query`                                     |
+| `netcup.dns.set`      | change | gives the record `name` of the `type` (A unless given) a new `value`; on CloudDNS also a new `ttl`. If the value is there already, netcup gets no change |
 
-`records.set` changes nothing and says why when the record is not in the settings, does not exist, exists more than once, or when the value does not fit, such as the `0.0.0.0` of a router without a connection.
+`dns.set` changes nothing and says why when the record is not in the settings, does not exist, exists more than once, or when the value does not fit, such as the `0.0.0.0` of a router without a connection.
 
 ## A script in Home Assistant
 
-1. In CustosHome, under **My account**, make an API key that may change things. Under **Rights**, in the column of this key, allow reading `fritzbox.overview` and changing with `netcup_dns.records.set` **without asking**, and switch everything else off.
+1. In CustosHome, under **My account**, make an API key that may change things. Under **Rights**, in the column of this key, allow reading `fritzbox.overview` and changing with `netcup.dns.set` **without asking**, and switch everything else off.
 2. In `secrets.yaml` of Home Assistant: `custoshome_key: "Bearer bas_key_…"`.
 3. In `configuration.yaml`, with your own address, record and connections:
 
@@ -55,7 +55,7 @@ rest_command:
     headers: { Authorization: !secret custoshome_key }
     timeout: 60
   custoshome_dns:
-    url: http://192.168.1.10:8080/rest/v1/netcup_dns/@netcup/records/set
+    url: http://192.168.1.10:8080/rest/v1/netcup/@netcup/dns/set
     method: post
     headers: { Authorization: !secret custoshome_key }
     content_type: application/json

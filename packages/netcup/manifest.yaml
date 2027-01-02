@@ -1,23 +1,24 @@
 # Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
 schema: 1
-id: netcup_dns
-name: netcup DNS
-description: Lists the domains and DNS records of a netcup customer account and points a single record to a new address, for example when your internet connection gets another one. Changes only the records you name. For domains on CloudDNS and on the older name servers.
+id: netcup
+name: netcup
+description: "Talks to netcup directly with the keys of your customer account. For now DNS: lists domains and records and points a single one to a new address, for example when your internet connection gets another one. Changes only the records you name."
 de:
-  name: netcup DNS
-  description: Listet Domains und DNS-Einträge eines netcup-Kundenkontos und stellt einen einzelnen Eintrag auf eine neue Adresse um, zum Beispiel wenn dein Internetanschluss eine andere bekommt. Ändert nur die Einträge, die du nennst. Für Domains auf CloudDNS und auf den älteren Nameservern.
-version: 0.1.0
+  name: netcup
+  description: "Spricht mit den Schlüsseln deines Kundenkontos direkt mit netcup. Vorerst DNS: listet Domains und Einträge und stellt einen einzelnen auf eine neue Adresse um, zum Beispiel wenn dein Internetanschluss eine andere bekommt. Ändert nur die Einträge, die du nennst."
+version: 0.2.0
 author:
   name: Thomas Meissner
   github: motom001
 licence: Apache-2.0
 app: ">=0.0.0"
-categories: [network, infrastructure]
+categories: [infrastructure, network]
 icon: package
+replaces: [netcup_dns]
 dependencies: {}
 contents: {}
 code:
-  module: code/netcup_dns.wasm
+  module: code/netcup.wasm
   instances: many
   network:
     - https://api.netcup.com/v1
@@ -78,7 +79,7 @@ code:
       description: Lists the domains of the customer account and whether each is on CloudDNS or still on the older name servers.
       kind: read
       input: { type: object, properties: {}, additionalProperties: false }
-    - name: records.list
+    - name: dns.list
       title: List DNS records
       de:
         title: DNS-Einträge auflisten
@@ -104,7 +105,7 @@ code:
           query: { type: string, maxLength: 253, description: Part of the name or value. }
         required: [domain]
         additionalProperties: false
-    - name: records.set
+    - name: dns.set
       title: Change a DNS record
       de:
         title: DNS-Eintrag ändern
