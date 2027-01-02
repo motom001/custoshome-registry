@@ -4,7 +4,7 @@ L채sst deinen Assistenten [DomusVigil](https://github.com/motom001/domusvigil) �
 
 ## Einrichten
 
-Du brauchst ein DomusVigil mit MCP-Server (neuer als 0.2.0).
+**Du brauchst ein DomusVigil, das neuer ist als 0.2.0.** Version 0.2.0 und 채ltere haben keinen MCP-Server: Dort l채sst sich kein Schl체ssel anlegen, und **Verbindung testen** schl채gt fehl.
 
 1. Leg in der Werkbank von DomusVigil einen Schl체ssel an. Er wird nur einmal gezeigt und darf nur lesen. Es gibt einen Schl체ssel; ein neuer ersetzt den alten sofort.
 2. Installiere dieses Paket in CustosHome, trag die Adresse ein (zum Beispiel `http://192.168.1.40:3000`, ohne `/mcp`) und f체g den Schl체ssel ein. Er wird versiegelt gespeichert und nie wieder gezeigt.

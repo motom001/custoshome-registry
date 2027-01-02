@@ -6,10 +6,10 @@
 schema: 1
 id: domusvigil
 name: DomusVigil
-description: Passes the reading tools of DomusVigil's own MCP server through, so the assistant sees what is broken or noticeable in the home, how each service is doing, which updates are there and what was wrong before. Read-only.
+description: Passes the reading tools of DomusVigil's own MCP server through, so the assistant sees what is broken or noticeable in the home, how each service is doing, which updates are there and what was wrong before. Read-only. Needs a DomusVigil newer than 0.2.0.
 de:
   name: DomusVigil
-  description: Reicht die lesenden Werkzeuge des MCP-Servers von DomusVigil durch, damit der Assistent sieht, was im Zuhause kaputt oder auffällig ist, wie es jedem Dienst geht, welche Updates es gibt und was früher gestört war. Nur lesend.
+  description: Reicht die lesenden Werkzeuge des MCP-Servers von DomusVigil durch, damit der Assistent sieht, was im Zuhause kaputt oder auffällig ist, wie es jedem Dienst geht, welche Updates es gibt und was früher gestört war. Nur lesend. Braucht ein DomusVigil, das neuer ist als 0.2.0.
 version: 0.1.0
 author:
   name: Thomas Meissner
@@ -28,10 +28,10 @@ settings:
     type: address
     required: true
     example: http://192.168.1.40:3000
-    help: The address CustosHome reaches DomusVigil at, without /mcp. Inside Docker an IP address works better than a name ending in .local.
+    help: The address CustosHome reaches DomusVigil at, without /mcp. Inside Docker an IP address works better than a name ending in .local. DomusVigil must be newer than 0.2.0; older ones have no MCP server.
     de:
       name: Adresse von DomusVigil
-      help: Die Adresse, unter der CustosHome DomusVigil erreicht, ohne /mcp. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+      help: Die Adresse, unter der CustosHome DomusVigil erreicht, ohne /mcp. In Docker klappt eine IP-Adresse besser als ein Name auf .local. DomusVigil muss neuer sein als 0.2.0; ältere haben keinen MCP-Server.
   - key: token
     name: Key of DomusVigil
     type: secret

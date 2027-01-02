@@ -4,7 +4,7 @@ Lets your assistant ask [DomusVigil](https://github.com/motom001/domusvigil) thr
 
 ## Set up
 
-You need a DomusVigil with an MCP server (newer than 0.2.0).
+**You need a DomusVigil newer than 0.2.0.** Version 0.2.0 and older have no MCP server: you cannot create a key there, and **Test connection** fails.
 
 1. Create a key in the Workbench of DomusVigil. It is shown only once and only reads. There is one key; a new one replaces the old one at once.
 2. In CustosHome install this package, enter the address (for example `http://192.168.1.40:3000`, without `/mcp`) and paste the key. It is stored sealed and never shown again.
