@@ -111,6 +111,17 @@ static int32_t finish(Text *t) {
   return 0;
 }
 
+/* The same text with data beside it, a JSON object: {"text": text, "data": data}. */
+static int32_t finish_with(Text *t, Text *data) {
+  Text o = {0};
+  add(&o, "{\"text\":");
+  jstr(&o, t->s ? t->s : "");
+  add(&o, ",\"data\":%s}", data->s);
+  if (t->cut || o.cut || !o.s) return finish(t);
+  basis_result(o.s, (int32_t)o.len);
+  return 0;
+}
+
 /* Why the tool could not do its job: {"text": text, "failed": true} (ABI of @basis-app/packages). */
 static int32_t finish_failed(Text *t) {
   Text o = {0};
@@ -890,6 +901,8 @@ static void host_line(Text *t, const XNode *x) {
 static int32_t overview(const JValue *input) {
   (void)input;
   Text t = {0};
+  const char *ip = "", *ip6 = "";
+  int connected = -1; /* unknown */
   XNode *info = call0("DeviceInfo1", "GetInfo");
   const char *name = info ? val(info, "NewModelName") : model;
   add(&t, "%s", *name ? name : model);
@@ -913,6 +926,7 @@ static int32_t overview(const JValue *input) {
   if (conn) {
     XNode *c = call0(conn, "GetInfo");
     const char *state = val(c, "NewConnectionStatus");
+    if (c) connected = same_text(state, "Connected");
     add(&t, "Internet: %s", !c ? "unknown" : same_text(state, "Connected") ? "connected" : *state ? state : "?");
     const char *type = val(link, "NewWANAccessType");
     if (*type) add(&t, " over %s", starts_with(type, "X_AVM-DE_") ? type + 9 : type);
@@ -920,10 +934,10 @@ static int32_t overview(const JValue *input) {
       add(&t, " for ");
       duration_text(&t, num(c, "NewUptime"));
     }
-    const char *ip = val(c, "NewExternalIPAddress");
+    ip = val(c, "NewExternalIPAddress");
     if (*ip) add(&t, ", IP %s", ip);
     XNode *v6 = service_of("WANIPConnection1") ? call0("WANIPConnection1", "X_AVM-DE_GetExternalIPv6Address") : NULL;
-    const char *ip6 = val(v6, "NewExternalIPv6Address");
+    ip6 = val(v6, "NewExternalIPv6Address");
     if (*ip6) add(&t, ", IPv6 %s", ip6);
     double down = num(link, "NewLayer1DownstreamMaxBitRate"), up = num(link, "NewLayer1UpstreamMaxBitRate");
     if (down > 0) {
@@ -972,7 +986,17 @@ static int32_t overview(const JValue *input) {
   if (dect) add(&t, "DECT: %s handset%s\n", val(dect, "NewNumberOfEntries"),
                  atoi(val(dect, "NewNumberOfEntries")) == 1 ? "" : "s");
   add(&t, "More: fritzbox.devices.list, fritzbox.box.read (area)\n");
-  return finish(&t);
+  /* For programs that need the public addresses; without a connection the box may say 0.0.0.0. */
+  int known = connected == 1 && *ip && strcmp(ip, "0.0.0.0");
+  Text d = {0};
+  add(&d, "{\"internet\":{\"connected\":%s,\"ipv4\":", connected < 0 ? "null" : connected ? "true" : "false");
+  if (known) jstr(&d, ip);
+  else add(&d, "null");
+  add(&d, ",\"ipv6\":");
+  if (connected == 1 && *ip6 && strcmp(ip6, "::")) jstr(&d, ip6);
+  else add(&d, "null");
+  add(&d, "}}");
+  return finish_with(&t, &d);
 }
 
 /* ---- Tools: devices ---- */

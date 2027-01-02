@@ -1,0 +1,139 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+schema: 1
+id: netcup_dns
+name: netcup DNS
+description: Lists the domains and DNS records of a netcup customer account and points a single record to a new address, for example when your internet connection gets another one. Changes only the records you name. For domains on CloudDNS and on the older name servers.
+de:
+  name: netcup DNS
+  description: Listet Domains und DNS-Einträge eines netcup-Kundenkontos und stellt einen einzelnen Eintrag auf eine neue Adresse um, zum Beispiel wenn dein Internetanschluss eine andere bekommt. Ändert nur die Einträge, die du nennst. Für Domains auf CloudDNS und auf den älteren Nameservern.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [network, infrastructure]
+icon: package
+dependencies: {}
+contents: {}
+code:
+  module: code/netcup_dns.wasm
+  instances: many
+  network:
+    - https://api.netcup.com/v1
+    - https://ccp.netcup.net/run/webservice/servers/endpoint.php
+  settings:
+    - key: api_key
+      name: API key
+      type: secret
+      required: true
+      maxLength: 200
+      help: "From the CCP of netcup: Master data → API → API keys. Not a legacy API key. It lists your domains and changes those on CloudDNS. CustosHome keeps it sealed; the assistant never sees it."
+      de:
+        name: API-Schlüssel
+        help: "Aus dem CCP von netcup: Stammdaten → API → API-Keys. Kein Legacy-API-Key. Er listet deine Domains und ändert die auf CloudDNS. CustosHome hält ihn versiegelt, der Assistent sieht ihn nie."
+    - key: customer_number
+      name: Customer number
+      type: text
+      maxLength: 20
+      pattern: "^[0-9]*$"
+      message: Only digits.
+      help: Only for domains that are not on CloudDNS yet, together with the next two.
+      de:
+        name: Kundennummer
+        message: Nur Ziffern.
+        help: Nur für Domains, die noch nicht auf CloudDNS liegen, zusammen mit den nächsten beiden.
+    - key: legacy_api_key
+      name: Legacy API key
+      type: secret
+      maxLength: 200
+      help: "From the CCP: Master data → API → Legacy API keys. Not needed any more once all your domains are on CloudDNS."
+      de:
+        name: Legacy-API-Key
+        help: "Aus dem CCP: Stammdaten → API → Legacy-API-Keys. Nicht mehr nötig, sobald alle deine Domains auf CloudDNS liegen."
+    - key: api_password
+      name: Legacy API password
+      type: secret
+      maxLength: 200
+      help: The API password that belongs to the legacy API keys, not the password of the CCP.
+      de:
+        name: Legacy-API-Passwort
+        help: Das API-Passwort zu den Legacy-API-Keys, nicht das Passwort des CCP.
+    - key: changeable
+      name: Records that may be changed
+      type: multiline
+      lookup: true
+      maxLength: 6000
+      example: A home.example.org
+      help: "One per line, type and full name, for example A home.example.org. Only A, AAAA and CNAME. Every other record is refused, whoever asks. Empty: nothing can be changed."
+      de:
+        name: Einträge, die geändert werden dürfen
+        help: "Einer je Zeile, Typ und voller Name, zum Beispiel A home.example.org. Nur A, AAAA und CNAME. Jeder andere Eintrag wird abgelehnt, egal wer fragt. Leer: Es lässt sich nichts ändern."
+  tools:
+    - name: domains.list
+      title: List domains
+      de:
+        title: Domains auflisten
+        description: "Listet die Domains des Kundenkontos und ob sie auf CloudDNS liegen oder noch auf den älteren Nameservern."
+      description: Lists the domains of the customer account and whether each is on CloudDNS or still on the older name servers.
+      kind: read
+      input: { type: object, properties: {}, additionalProperties: false }
+    - name: records.list
+      title: List DNS records
+      de:
+        title: DNS-Einträge auflisten
+        description: "Listet die DNS-Einträge einer Domain mit Typ, vollem Namen, Wert und TTL und sagt, welche sich hier ändern lassen. Filter nach Typ oder einem Teil von Name oder Wert."
+      description: Lists the DNS records of a domain with type, full name, value and TTL, and says which ones may be changed here. Filter by type or part of the name or value.
+      kind: read
+      input:
+        type: object
+        properties:
+          domain:
+            {
+              type: string,
+              minLength: 3,
+              maxLength: 254,
+              description: "The domain, e.g. example.org.",
+            }
+          type:
+            {
+              type: string,
+              maxLength: 10,
+              description: "Record type, e.g. A, AAAA, CNAME, MX, TXT.",
+            }
+          query: { type: string, maxLength: 253, description: Part of the name or value. }
+        required: [domain]
+        additionalProperties: false
+    - name: records.set
+      title: Change a DNS record
+      de:
+        title: DNS-Eintrag ändern
+        description: "Gibt einem vorhandenen A-, AAAA- oder CNAME-Eintrag einen neuen Wert. Geht nur bei Einträgen, die in den Einstellungen freigegeben sind. Steht der Wert schon da, passiert nichts. Legt keine Einträge an und löscht keine."
+      description: Gives an existing A, AAAA or CNAME record a new value. Works only for records allowed in the settings. If the value is there already, nothing happens. Never creates or deletes records.
+      kind: write
+      rights: [U]
+      input:
+        type: object
+        properties:
+          name:
+            {
+              type: string,
+              minLength: 3,
+              maxLength: 254,
+              description: "The full name of the record, e.g. home.example.org.",
+            }
+          type: { type: string, enum: [A, AAAA, CNAME], description: A unless given. }
+          value:
+            {
+              type: string,
+              minLength: 2,
+              maxLength: 254,
+              description: "The new value: an IPv4 address, an IPv6 address or a full name.",
+            }
+          ttl:
+            type: integer
+            minimum: 60
+            maximum: 604800
+            description: "New TTL in seconds; stays as it is unless given. Only for domains on CloudDNS."
+        required: [name, value]
+        additionalProperties: false

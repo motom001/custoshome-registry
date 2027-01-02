@@ -211,6 +211,21 @@ packages:
         path: src/server
         known: "e18857f648f9"
 
+  netcup_dns:
+    docs: https://api.netcup.com/v1/openapi.json
+    note: The legacy API (ccp.netcup.net) names no version; netcup says it will end, but no date. Drop it from the package then.
+    watch:
+      - name: REST API
+        kind: file
+        url: https://api.netcup.com/v1/openapi.json
+        pattern: '"version":\s*"([\d.]+)"'
+        known: "2026.1111.143000"
+      - name: CloudDNS and the move of existing domains
+        kind: page
+        url: https://www.netcup.com/en/helpcenter/documentation/domain/cloud-dns
+        pattern: "We are currently developing a migration plan for existing domains"
+        known: "We are currently developing a migration plan for existing domains"
+
   network_discovery:
     docs: https://www.rfc-editor.org/rfc/rfc6762
     note: mDNS (RFC 6762), DNS-SD (RFC 6763) and SSDP (UPnP Device Architecture) are fixed standards; CustosHome speaks them, the package only asks it

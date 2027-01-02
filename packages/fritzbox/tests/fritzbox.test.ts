@@ -648,6 +648,12 @@ describe("fritzbox package", () => {
     );
   });
 
+  it("gives the public addresses as data, for scripts", async () => {
+    expect((await tools.get("fritzbox.overview")!.run({})).data).toEqual({
+      internet: { connected: true, ipv4: "203.0.113.7", ipv6: "2001:db8::7" },
+    });
+  });
+
   describe("service 1", () => {
     type Data = { items: Array<Record<string, unknown>>; sensors: Array<Record<string, unknown>> };
     const service = async (tool: string) => {

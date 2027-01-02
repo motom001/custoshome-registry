@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.0
+
+- `overview` nennt die öffentlichen Adressen auch als Daten (`internet`: `connected`, `ipv4`, `ipv6`), damit ein Skript sie lesen kann, ohne den Text zu durchsuchen, zum Beispiel um einen DNS-Eintrag aktuell zu halten. Ohne Verbindung sind sie `null`.
+
 ## 0.3.0
 
 - `service.items`, `service.sensors`, `service.wifi` und `service.phones` nennen die Adresse, unter der du die FRITZ!Box im Browser öffnest (`address`), damit ein Programm, das einen Haushalt überwacht, dorthin verlinken kann: `http://` und die IP-Adresse oder `fritz.box` der Verbindung. Bei einem anderen Namen fehlt sie.
