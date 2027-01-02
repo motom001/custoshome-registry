@@ -49,6 +49,7 @@ website:
     dns_check: waypoints
     docker: container
     domuspagina: layout-dashboard
+    domusvigil: activity
     domusvox: box
     emqx: antenna
     esphome: cpu
