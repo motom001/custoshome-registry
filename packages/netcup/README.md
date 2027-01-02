@@ -20,17 +20,17 @@ With every call the package asks netcup where the domain is and takes the right 
 1. In the CCP of netcup, under **Master data → API**, make an **API key**. It is needed in any case: it lists your domains.
 2. If a domain is not on CloudDNS yet, make a **legacy API key** and an **API password** there too.
 3. Create the record once in the CCP, for example `home` of the type A. The package changes records, it never creates or deletes any.
-4. Enter the keys in the settings of the package and save. Then choose the records under **Records that may be changed**.
+4. Enter the keys in the settings of the package and save. Then choose the records under **Records that may be changed**: **Choose from a list** shows them as a table to sort and filter, and the switch above it allows all, also future ones.
 
-| Setting                     | What                                                                                  |
-| --------------------------- | ------------------------------------------------------------------------------------- |
-| API key                     | the key of the REST API from step 1                                                   |
-| Customer number             | only for the legacy API                                                               |
-| Legacy API key              | only for the legacy API                                                               |
-| Legacy API password         | only for the legacy API; not the password of the CCP                                  |
-| Records that may be changed | one per line, such as `A home.example.org`. Empty: nothing can be changed, by anybody |
+| Setting                     | What                                                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| API key                     | the key of the REST API from step 1                                                                               |
+| Customer number             | only for the legacy API                                                                                           |
+| Legacy API key              | only for the legacy API                                                                                           |
+| Legacy API password         | only for the legacy API; not the password of the CCP                                                              |
+| Records that may be changed | one per line, such as `A home.example.org`. Empty: nothing can be changed, by anybody. `*`: all, also future ones |
 
-CustosHome keeps the keys sealed; neither the assistant nor your script sees them. At netcup a key reaches the whole customer account; the list of records is what keeps it to one.
+CustosHome keeps the keys sealed; neither the assistant nor your script sees them. At netcup a key reaches the whole customer account; the list of records is what keeps it to one. With all records allowed, the rights in CustosHome alone say who may change them.
 
 ## Tools
 

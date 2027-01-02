@@ -20,17 +20,17 @@ Bei jedem Aufruf fragt das Paket netcup, wo die Domain liegt, und nimmt den pass
 1. Im CCP von netcup unter **Stammdaten → API** einen **API-Key** anlegen. Er ist in jedem Fall nötig: Er listet deine Domains.
 2. Liegt eine Domain noch nicht auf CloudDNS, dort auch einen **Legacy-API-Key** und ein **API-Passwort** anlegen.
 3. Den Eintrag einmal im CCP anlegen, zum Beispiel `home` mit dem Typ A. Das Paket ändert Einträge, es legt keine an und löscht keine.
-4. Die Schlüssel in den Einstellungen des Pakets eintragen und speichern. Danach unter **Einträge, die geändert werden dürfen** die Einträge auswählen.
+4. Die Schlüssel in den Einstellungen des Pakets eintragen und speichern. Danach unter **Einträge, die geändert werden dürfen** die Einträge auswählen: **Aus einer Liste auswählen** zeigt sie als Tabelle zum Sortieren und Filtern, und der Schalter darüber gibt alle frei, auch künftige.
 
-| Einstellung                          | Was                                                                        |
-| ------------------------------------ | -------------------------------------------------------------------------- |
-| API-Schlüssel                        | der Schlüssel der REST-API aus Schritt 1                                   |
-| Kundennummer                         | nur für die Legacy-API                                                     |
-| Legacy-API-Key                       | nur für die Legacy-API                                                     |
-| Legacy-API-Passwort                  | nur für die Legacy-API; nicht das Passwort des CCP                         |
-| Einträge, die geändert werden dürfen | einer je Zeile, etwa `A home.example.org`. Leer: Niemand kann etwas ändern |
+| Einstellung                          | Was                                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| API-Schlüssel                        | der Schlüssel der REST-API aus Schritt 1                                                             |
+| Kundennummer                         | nur für die Legacy-API                                                                               |
+| Legacy-API-Key                       | nur für die Legacy-API                                                                               |
+| Legacy-API-Passwort                  | nur für die Legacy-API; nicht das Passwort des CCP                                                   |
+| Einträge, die geändert werden dürfen | einer je Zeile, etwa `A home.example.org`. Leer: Niemand kann etwas ändern. `*`: alle, auch künftige |
 
-CustosHome hält die Schlüssel versiegelt; weder der Assistent noch dein Skript sieht sie. Bei netcup reicht ein Schlüssel für das ganze Kundenkonto; erst die Liste der Einträge beschränkt ihn auf einen.
+CustosHome hält die Schlüssel versiegelt; weder der Assistent noch dein Skript sieht sie. Bei netcup reicht ein Schlüssel für das ganze Kundenkonto; erst die Liste der Einträge beschränkt ihn auf einen. Sind alle freigegeben, entscheiden allein die Berechtigungen in CustosHome, wer sie ändern darf.
 
 ## Werkzeuge
 

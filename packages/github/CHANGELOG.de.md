@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.10.0
+
+- Die Repositorys zum Auswählen stehen in einer Tabelle mit Besitzer und Sichtbarkeit, zum Sortieren und Filtern. „Alle Repositorys des Tokens“ ist ein Schalter darüber. Was du ausgewählt hast, bleibt. Ein älteres CustosHome zeigt die einfache Liste wie bisher.
+
 ## 0.9.0
 
 - **Alle Repositorys des Tokens:** „Erlaubte Repositorys“ darf leer bleiben. Dann zählt jedes Repository, das GitHub für den Token nennt, auch neue. Eine Verbindung mit eingetragenen Namen behält genau diese, bis du es änderst.

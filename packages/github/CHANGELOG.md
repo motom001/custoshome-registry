@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- The repositories to choose from stand in a table with owner and visibility, to sort and filter. "All repositories of the token" is a switch above it. What you chose stays as it is. An older CustosHome shows the plain list as before.
+
 ## 0.9.0
 
 - **All repositories of the token:** "Allowed repositories" may stay empty. Then every repository GitHub names for the token counts, new ones too. A connection with names keeps exactly those until you change it.

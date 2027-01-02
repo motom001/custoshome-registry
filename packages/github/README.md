@@ -32,12 +32,12 @@ Lets your assistant read the security alerts and discussions of the GitHub repos
 
 4. In CustosHome open the package and set:
 
-| Setting                               | What                                                                                                                                 |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused)                                                        |
-| Allowed repositories                  | **All repositories of the token**, or **Only chosen ones**: tick them under **Choose from a list**, or type one per line; at most 50 |
-| Warn before the token ends (days)     | 14 unless set                                                                                                                        |
-| Allow dismissing and reopening alerts | off unless you switch it on                                                                                                          |
+| Setting                               | What                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Fine-grained token                    | the token from step 3 (starts with `github_pat_`; classic tokens are refused)                                     |
+| Allowed repositories                  | **All repositories of the token**, a switch. Turned off, tick them in the table, or type one per line; at most 50 |
+| Warn before the token ends (days)     | 14 unless set                                                                                                     |
+| Allow dismissing and reopening alerts | off unless you switch it on                                                                                       |
 
 **Which repositories the token has** GitHub does not say exactly: besides those it is set up for, it always names all your public ones. The list therefore shows them too. With "All repositories of the token" the reports for other programs (`github.service.…`) leave out a public repository that refuses its code scanning alerts while another one answers; the connection test shows every one. Archived repositories come last when there are more than 50. With more than 50 that are not archived, choose the ones you want.
 

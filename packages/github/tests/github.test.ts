@@ -1912,16 +1912,22 @@ describe("the repositories to choose from in the settings", () => {
         : undefined;
     const r = await lookup({ token: TOKEN });
     expect(r.entries).toEqual([
-      { value: APP, also: `https://github.com/${APP}` },
+      {
+        value: APP,
+        also: `https://github.com/${APP}`,
+        cells: ["", APP.split("/")[0], "public"],
+      },
       {
         value: LIB,
         also: `https://github.com/${LIB}`,
+        cells: ["", LIB.split("/")[0], "private"],
         note: "private",
         de: { note: "privat" },
       },
       {
         value: "example-owner/old",
         also: "https://github.com/example-owner/old",
+        cells: ["", "example-owner", "private,archived"],
         note: "private, archived",
         de: { note: "privat, archiviert" },
       },
