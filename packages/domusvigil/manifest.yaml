@@ -1,0 +1,42 @@
+# Package manifest. Schema: schema/manifest.schema.json of @basis-app/packages.
+# A pass-through package: no code, only the description of an upstream MCP server (content kind mcpUpstream of
+# CustosHome) and its settings. CustosHome connects with them and offers the upstream tools under this package.
+# It brings no `service` on purpose: DomusVigil asks service.items.list and service.sensors.list of CustosHome and
+# would otherwise watch itself.
+schema: 1
+id: domusvigil
+name: DomusVigil
+description: Passes the reading tools of DomusVigil's own MCP server through, so the assistant sees what is broken or noticeable in the home, how each service is doing, which updates are there and what was wrong before. Read-only.
+de:
+  name: DomusVigil
+  description: Reicht die lesenden Werkzeuge des MCP-Servers von DomusVigil durch, damit der Assistent sieht, was im Zuhause kaputt oder auffällig ist, wie es jedem Dienst geht, welche Updates es gibt und was früher gestört war. Nur lesend.
+version: 0.1.0
+author:
+  name: Thomas Meissner
+  github: motom001
+licence: Apache-2.0
+app: ">=0.0.0"
+categories: [smart_home]
+icon: package
+dependencies: {}
+contents:
+  mcpUpstream: contents/upstream.yaml
+  discovery: contents/discovery.yaml
+settings:
+  - key: url
+    name: Address of DomusVigil
+    type: address
+    required: true
+    example: http://192.168.1.40:3000
+    help: The address CustosHome reaches DomusVigil at, without /mcp. Inside Docker an IP address works better than a name ending in .local.
+    de:
+      name: Adresse von DomusVigil
+      help: Die Adresse, unter der CustosHome DomusVigil erreicht, ohne /mcp. In Docker klappt eine IP-Adresse besser als ein Name auf .local.
+  - key: token
+    name: Key of DomusVigil
+    type: secret
+    required: true
+    help: Create it in the Workbench of DomusVigil. It is shown only once and only reads. A new key replaces the old one at once.
+    de:
+      name: Schlüssel von DomusVigil
+      help: Leg ihn in der Werkbank von DomusVigil an. Er wird nur einmal gezeigt und darf nur lesen. Ein neuer Schlüssel ersetzt den alten sofort.
